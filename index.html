@@ -24,20 +24,20 @@
       </div>
 
       <nav class="main-tabs" aria-label="功能模块切换">
-        <button type="button" class="tab-btn is-active" data-tab="print" aria-pressed="true">
-          <span aria-hidden="true">🖨️</span> 动态打印
+        <button type="button" class="tab-btn tab-btn--hero is-active" data-tab="practice" aria-pressed="true">
+          <span aria-hidden="true">⚡</span> 闯关
         </button>
-        <button type="button" class="tab-btn" data-tab="learn" aria-pressed="false">
-          <span aria-hidden="true">🧠</span> 凑十秘籍
-        </button>
-        <button type="button" class="tab-btn" data-tab="practice" aria-pressed="false">
-          <span aria-hidden="true">⚡</span> 平板闯关
+        <button type="button" class="tab-btn" data-tab="print" aria-pressed="false">
+          <span aria-hidden="true">🖨️</span> 打印
         </button>
         <button type="button" class="tab-btn" data-tab="diagnosis" aria-pressed="false">
-          <span aria-hidden="true">📊</span> 学情诊断
+          <span aria-hidden="true">📊</span> 诊断
         </button>
         <button type="button" class="tab-btn" data-tab="reminder" aria-pressed="false">
-          <span aria-hidden="true">⏰</span> 提醒打卡
+          <span aria-hidden="true">⏰</span> 打卡
+        </button>
+        <button type="button" class="tab-btn" data-tab="learn" aria-pressed="false">
+          <span aria-hidden="true">🧠</span> 秘籍
         </button>
       </nav>
 
@@ -71,29 +71,29 @@
 
   <main class="app-main">
     <!-- ==================== 视图 1：动态打印题单 ==================== -->
-    <section class="tab-panel is-active" id="panel-print" aria-labelledby="print-heading">
+    <section class="tab-panel" id="panel-print" hidden aria-labelledby="print-heading">
       <h2 id="print-heading" class="visually-hidden">动态打印口算题单</h2>
       <div class="print-workspace">
         <!-- 左侧配置面板（打印时隐藏） -->
         <aside class="control-sidebar no-print" aria-label="题单生成配置">
           <div class="card control-card">
             <div class="card-head">
-              <h3>1. 选择训练阶段</h3>
-              <span class="tag tag-orange">由浅入深</span>
+              <h3>1. 选择训练阶段（小学递进顺序）</h3>
+              <span class="tag tag-orange">1~8 关</span>
             </div>
 
             <div class="stage-grid" role="group" aria-label="训练阶段">
-              <button type="button" class="stage-chip" data-stage="make10">
-                <strong>第1关 · 凑十好朋友</strong>
-                <span>8+( )=10、10−6，练条件反射</span>
-              </button>
               <button type="button" class="stage-chip" data-stage="within10">
-                <strong>第2关 · 10以内加减</strong>
-                <span>打牢基础，告别掰手指</span>
+                <strong>第1关 · 10以内加减法</strong>
+                <span>3+4、7−2，一年级地基，告别掰手指</span>
+              </button>
+              <button type="button" class="stage-chip" data-stage="make10">
+                <strong>第2关 · 凑十好朋友</strong>
+                <span>8+( )=10、10−6，为进位搭桥梁</span>
               </button>
               <button type="button" class="stage-chip is-selected" data-stage="carry20">
                 <strong>第3关 · 20以内进位加 ⭐</strong>
-                <span>8+5、6+7 等单数相加(11~18)</span>
+                <span>5+8、6+7 等单数相加（11~18）</span>
               </button>
               <button type="button" class="stage-chip" data-stage="borrow20">
                 <strong>第4关 · 20以内退位减</strong>
@@ -101,7 +101,19 @@
               </button>
               <button type="button" class="stage-chip" data-stage="mix20">
                 <strong>第5关 · 20以内进退位混合</strong>
-                <span>加减互逆，综合提速</span>
+                <span>加减互逆，20以内综合通关</span>
+              </button>
+              <button type="button" class="stage-chip" data-stage="within100_basic">
+                <strong>第6关 · 100以内不进退位</strong>
+                <span>23+15、48−13，个位十位对齐算</span>
+              </button>
+              <button type="button" class="stage-chip" data-stage="carry100">
+                <strong>第7关 · 两位数进位加</strong>
+                <span>15+19、28+17，满十进一（竖式）</span>
+              </button>
+              <button type="button" class="stage-chip" data-stage="borrow100">
+                <strong>第8关 · 两位数退位减</strong>
+                <span>34−19、52−27，退一当十（竖式）</span>
               </button>
               <button type="button" class="stage-chip stage-chip--weak" data-stage="weak">
                 <strong>🎯 举一反三 · 薄弱特训卷</strong>
@@ -149,8 +161,8 @@
               <label class="radio-card is-checked">
                 <input type="radio" name="hint-mode" value="branch-blank" checked>
                 <div>
-                  <strong>枝形拆解 · 填空引导（强烈推荐）</strong>
-                  <small>印出空白分叉框，让孩子亲手拆小数凑十！</small>
+                  <strong>枝形 / 竖式 · 填空引导（强烈推荐）</strong>
+                  <small>20以内印空白凑十框，100以内印标准竖式格！</small>
                 </div>
               </label>
               <label class="radio-card">
@@ -447,33 +459,36 @@
       </div>
     </section>
 
-    <!-- ==================== 视图 3：在线互动口算 & 熟练度热力图 ==================== -->
-    <section class="tab-panel" id="panel-practice" hidden aria-labelledby="practice-heading">
-      <div class="practice-layout">
-        <!-- 儿童平板友好：在线大字闯关舞台 -->
+    <!-- ==================== 视图 3：极简儿童平板闯关（默认首页） ==================== -->
+    <section class="tab-panel is-active" id="panel-practice" aria-labelledby="practice-heading">
+      <div class="practice-layout practice-layout--clean">
+        <!-- 儿童平板友好：纯粹大字闯关舞台（去掉干扰项，保留核心功能） -->
         <div class="card quiz-card" id="quiz-card" data-theme="sky">
           <div class="quiz-topbar">
             <div class="quiz-title-group">
-              <h2 id="practice-heading">🚀 小飞船口算闯关</h2>
-              <div class="theme-switcher" role="group" aria-label="切换儿童护眼背景主题">
+              <h2 id="practice-heading" class="visually-hidden">小飞船口算闯关</h2>
+              <select id="quiz-stage-select" class="quiz-stage-select-lg" aria-label="选择闯关阶段">
+                <option value="within10">第1关 · 10以内加减（3+4）</option>
+                <option value="make10">第2关 · 凑十好朋友（8+?=10）</option>
+                <option value="carry20" selected>第3关 · 20以内进位加（5+8、6+7）</option>
+                <option value="borrow20">第4关 · 20以内退位减（13−8）</option>
+                <option value="mix20">第5关 · 20以内进退位混合</option>
+                <option value="within100_basic">第6关 · 100以内不进退位（23+15）</option>
+                <option value="carry100">第7关 · 两位数进位加（15+19）</option>
+                <option value="borrow100">第8关 · 两位数退位减（34−19）</option>
+                <option value="adaptive">🎯 举一反三 · 智能特训</option>
+              </select>
+              <button type="button" class="btn btn-sm btn-primary" id="btn-quiz-start">换一组(10题)</button>
+            </div>
+
+            <div class="quiz-controls-inline">
+              <div class="theme-switcher" role="group" aria-label="切换护眼背景">
                 <button type="button" class="theme-pill is-active" data-kid-theme="sky" aria-pressed="true">☁️ 晴空</button>
                 <button type="button" class="theme-pill" data-kid-theme="meadow" aria-pressed="false">🌿 草地</button>
                 <button type="button" class="theme-pill" data-kid-theme="space" aria-pressed="false">✨ 星空</button>
               </div>
-            </div>
-
-            <div class="quiz-controls-inline">
-              <select id="quiz-stage-select" aria-label="选择在线练习关卡">
-                <option value="adaptive">🎯 举一反三智能特训（越用越懂你）</option>
-                <option value="make10">第1关：凑十好朋友</option>
-                <option value="within10">第2关：10以内加减法</option>
-                <option value="carry20" selected>第3关：20以内进位加（8+5、6+7）</option>
-                <option value="borrow20">第4关：20以内退位减法</option>
-                <option value="weak">🎯 专练薄弱/慢题</option>
-              </select>
-              <button type="button" class="btn btn-sm btn-primary" id="btn-quiz-start">新一轮(10题)</button>
               <button type="button" class="btn btn-sm btn-accent" id="btn-kid-focus" aria-pressed="false">
-                <span aria-hidden="true">📱</span> <span id="kid-focus-label">平板大字专注</span>
+                <span aria-hidden="true">📱</span> <span id="kid-focus-label">全屏专注</span>
               </button>
             </div>
           </div>
@@ -493,39 +508,36 @@
             </div>
           </div>
 
-          <!-- 平板横屏自适应双栏舞台（容器查询：宽屏左题右键盘，竖屏上下大字） -->
+          <!-- 平板横屏自适应双栏舞台（左大题 + 右大键盘） -->
           <div class="quiz-stage" id="quiz-stage">
-            <!-- 装饰背景层（打印与辅助技术隐藏） -->
             <div class="stage-bg-decor" aria-hidden="true">
               <span class="decor-item decor-1">☁️</span>
               <span class="decor-item decor-2">⭐</span>
               <span class="decor-item decor-3">✨</span>
               <span class="decor-item decor-4">🌙</span>
             </div>
-            <!-- 答对星星烟花层 -->
             <div class="quiz-burst-layer" id="quiz-burst-layer" aria-hidden="true"></div>
 
             <div class="quiz-arena">
-              <!-- 左栏：超大题目 + 读题 + 智能凑十提示 -->
+              <!-- 左栏：超大题目 + 读题 + 小提示 -->
               <div class="quiz-main-col">
                 <div class="quiz-reason-pill" id="quiz-reason-pill" hidden></div>
                 <div class="quiz-prompt-row">
-                  <div class="quiz-prompt" id="quiz-prompt">8 + 5 = <span class="quiz-answer-slot" id="quiz-answer-slot">?</span></div>
+                  <div class="quiz-prompt" id="quiz-prompt">5 + 8 = <span class="quiz-answer-slot" id="quiz-answer-slot">?</span></div>
                 </div>
 
                 <div class="quiz-feedback" id="quiz-feedback" aria-live="polite"></div>
 
-                <!-- 智能分步提示区（思考超4秒自动温柔提示，或手动点小灯泡） -->
                 <div class="quiz-hint-bar">
                   <button type="button" class="btn speak-q-btn" id="btn-quiz-speak" aria-label="大声读出这道题">
                     <span aria-hidden="true">🔊</span> 读题
                   </button>
                   <button type="button" class="btn btn-hint" id="btn-quiz-hint">
-                    <span aria-hidden="true">💡</span> 看看凑十提示
+                    <span aria-hidden="true">💡</span> 小提示
                   </button>
                   <label class="inline-switch">
                     <input type="checkbox" id="chk-auto-hint" checked>
-                    <span>4秒没想出自动提示</span>
+                    <span>自动提示</span>
                   </label>
                 </div>
 
@@ -555,45 +567,12 @@
             </div>
           </div>
 
-          <!-- 隐藏保留用于状态计数的节点，避免旧脚本引用报错 -->
           <span id="quiz-correct-text" class="visually-hidden">0</span>
-        </div>
-
-        <!-- 家长查看：36道核心进位加法熟练度热力图（全屏专注模式下隐藏） -->
-        <div class="card heatmap-card" id="heatmap-card">
-          <div class="card-head">
-            <h3>36道核心进位加法熟练度热力图</h3>
-            <span class="tag tag-orange">点格子可手动标红</span>
-          </div>
-          <p class="heatmap-desc">
-            覆盖全部「两个数都小于10，相加在11~18之间」的进位题（如 8+5、6+7）。
-            <strong>点击任意格子</strong>可以手动切换标记为「重点加强 🔴」，然后一键打印成专属特训卷！
-          </p>
-
-          <div class="heatmap-legend">
-            <span><i class="lg-dot lg-mastered"></i>熟练（≤3.8秒）</span>
-            <span><i class="lg-dot lg-slow"></i>偏慢（&gt;3.8秒）</span>
-            <span><i class="lg-dot lg-weak"></i>易错/重点加强</span>
-            <span><i class="lg-dot lg-new"></i>未测</span>
-          </div>
-
-          <div class="heatmap-grid" id="heatmap-grid" role="grid" aria-label="20以内进位加法熟练度矩阵"></div>
-
-          <div class="heatmap-summary" id="heatmap-summary"></div>
-
-          <div class="heatmap-actions">
-            <button type="button" class="btn btn-primary" id="btn-print-weak-from-map">
-              <span aria-hidden="true">🖨️</span> 把标红/偏慢题一键生成打印卷
-            </button>
-            <button type="button" class="btn btn-sm btn-ghost" id="btn-reset-stats">
-              清空记录
-            </button>
-          </div>
         </div>
       </div>
     </section>
 
-    <!-- ==================== 视图 4：学情诊断 & 举一反三智能出题 ==================== -->
+    <!-- ==================== 视图 4：学情诊断 & 举一反三 & 热力图 ==================== -->
     <section class="tab-panel" id="panel-diagnosis" hidden aria-labelledby="diagnosis-heading">
       <div class="diag-container">
         <div class="section-intro">
@@ -678,6 +657,37 @@
             </div>
 
             <div class="adaptive-preview-list" id="adaptive-preview-list"></div>
+          </div>
+        </div>
+
+        <!-- 家长查看：36道核心进位加法熟练度热力图（从闯关页移至诊断页，保持闯关极简） -->
+        <div class="card heatmap-card" id="heatmap-card">
+          <div class="card-head">
+            <h3>🔥 36道核心进位加法熟练度热力图（5+8、6+7 等）</h3>
+            <span class="tag tag-orange">点格子可手动标红</span>
+          </div>
+          <p class="heatmap-desc">
+            覆盖全部「两个一位数相加得 11~18」的核心进位题。<strong>点击任意格子</strong>可手动标红「重点加强 🔴」，实时同步到云端并一键生成打印卷！
+          </p>
+
+          <div class="heatmap-legend">
+            <span><i class="lg-dot lg-mastered"></i>熟练（≤3.8秒）</span>
+            <span><i class="lg-dot lg-slow"></i>偏慢（&gt;3.8秒）</span>
+            <span><i class="lg-dot lg-weak"></i>易错/重点加强</span>
+            <span><i class="lg-dot lg-new"></i>未测</span>
+          </div>
+
+          <div class="heatmap-grid" id="heatmap-grid" role="grid" aria-label="20以内进位加法熟练度矩阵"></div>
+
+          <div class="heatmap-summary" id="heatmap-summary"></div>
+
+          <div class="heatmap-actions">
+            <button type="button" class="btn btn-primary" id="btn-print-weak-from-map">
+              <span aria-hidden="true">🖨️</span> 把标红/偏慢题一键生成打印卷
+            </button>
+            <button type="button" class="btn btn-sm btn-ghost" id="btn-reset-stats">
+              清空记录
+            </button>
           </div>
         </div>
 

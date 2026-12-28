@@ -93,6 +93,9 @@
   function switchTab(tabName) {
     if (tabName !== 'practice') {
       setKidFocusMode(false);
+    } else {
+      // 闯关页保持极简无干扰，隐藏顶部打卡提醒条
+      $('#smart-banner').hidden = true;
     }
     $$('.tab-btn').forEach((btn) => {
       const active = btn.dataset.tab === tabName;
@@ -104,9 +107,8 @@
       panel.hidden = !active;
       panel.classList.toggle('is-active', active);
     });
-    if (tabName === 'practice') {
+    if (tabName === 'diagnosis') {
       renderHeatmap();
-    } else if (tabName === 'diagnosis') {
       refreshDiagnosisView();
     } else if (tabName === 'reminder') {
       renderReminderUI();
@@ -633,7 +635,7 @@
     const btn = $('#btn-kid-focus');
     const label = $('#kid-focus-label');
     if (btn) btn.setAttribute('aria-pressed', String(quiz.focusMode));
-    if (label) label.textContent = quiz.focusMode ? '退出专注模式' : '平板大字专注';
+    if (label) label.textContent = quiz.focusMode ? '退出全屏' : '全屏专注';
   }
 
   function renderQuizStars() {
@@ -791,18 +793,25 @@
     if (quiz.hintLevel === 1) {
       if (a.method === 'make10') {
         hintText.textContent = `💡 提示 1：看大数 ${a.big}，它的凑十好朋友是几？从 ${a.small} 里借出这么多凑成 10！`;
+        hintVis.innerHTML = SvgHelpers.renderTenFrameSVG(p, false);
       } else if (a.method === 'break10') {
         hintText.textContent = `💡 提示 1：把 ${p.a} 分成 10 和 ${a.ones}，先算 10 − ${p.b} = ?`;
+        hintVis.innerHTML = SvgHelpers.renderTenFrameSVG(p, false);
+      } else if (a.method === 'carry100' || a.method === 'borrow100' || a.method === 'within100-basic') {
+        hintText.textContent = `💡 提示 1：${a.steps[0]}`;
+        hintVis.innerHTML = SvgHelpers.renderVerticalColumnSVG(p, 'blank');
       } else {
         hintText.textContent = `💡 提示：${a.steps[0]}`;
+        hintVis.innerHTML = SvgHelpers.renderTenFrameSVG(p, false);
       }
-      hintVis.innerHTML = SvgHelpers.renderTenFrameSVG(p, false);
     } else {
-      hintText.textContent = `💡 完整思路：${a.shortTip.replace(`=${p.ans}`, '=?')}`;
+      hintText.textContent = `💡 完整思路：${a.shortTip.replace(`=${p.ans}`, '=?').replace(`得 ${p.ans}`, '得 ?')}`;
       if (a.method === 'make10') {
         hintVis.innerHTML = SvgHelpers.renderMake10BranchSVG(p, 'full');
       } else if (a.method === 'break10') {
         hintVis.innerHTML = SvgHelpers.renderBreak10BranchSVG(p, 'full');
+      } else if (a.method === 'carry100' || a.method === 'borrow100' || a.method === 'within100-basic') {
+        hintVis.innerHTML = SvgHelpers.renderVerticalColumnSVG(p, 'blank');
       } else {
         hintVis.innerHTML = SvgHelpers.renderTenFrameSVG(p, false);
       }
@@ -892,7 +901,7 @@
       submitQuizAnswer();
       return;
     }
-    if (/^\d$/.test(key) && quiz.input.length < 2) {
+    if (/^\d$/.test(key) && quiz.input.length < 3) {
       if (quiz.firstKeyMs === 0) {
         quiz.firstKeyMs = Date.now() - quiz.qStartTime;
       }
@@ -1852,7 +1861,7 @@
         await pullActiveStudentFromCloud();
       }
     }
-    checkDailyReviewBanner();
+    // 默认首页为极简「闯关」页，不弹顶部横幅干扰小朋友
 
     ReminderKit.startReminderWatcher(
       () => state,

@@ -247,6 +247,65 @@
   }
 
   /**
+   * 渲染小学标准「竖式计算格」SVG（用于 100 以内两位数加减法，如 15 + 19、34 - 19）
+   * @param {Object} problem
+   * @param {'full'|'blank'} mode
+   */
+  function renderVerticalColumnSVG(problem, mode = 'blank') {
+    const { a, b, op, analysis } = problem;
+    const isBlank = mode === 'blank';
+    const a10 = Math.floor(a / 10);
+    const a1 = a % 10;
+    const b10 = Math.floor(b / 10);
+    const b1 = b % 10;
+    const isCarry = analysis.method === 'carry100';
+    const isBorrow = analysis.method === 'borrow100';
+    const opSym = op === '-' ? '−' : '+';
+
+    const markHTML = isCarry
+      ? `<circle cx="106" cy="59" r="7" class="svg-ten-badge" />
+         <text x="106" y="63" class="svg-ten-text" style="font-size:10px;">${isBlank ? '' : '1'}</text>`
+      : isBorrow
+        ? `<circle cx="80" cy="14" r="3.2" class="svg-split-target" />`
+        : '';
+
+    const ansTenText = isBlank ? '' : (Math.floor(problem.ans / 10) || '');
+    const ansOneText = isBlank ? '' : String(problem.ans % 10);
+
+    return `
+      <svg class="hint-svg branch-svg vertical-svg" viewBox="0 0 186 100" width="186" height="100" aria-hidden="true">
+        <!-- 顶部小字提示横式 -->
+        <text x="6" y="16" class="svg-part-num" style="text-anchor:start;font-size:11px;fill:#6e7582;">${a} ${opSym} ${b} =</text>
+        <!-- 数位标签 -->
+        <text x="80" y="12" class="svg-part-num" style="font-size:9px;fill:#8a919e;">十</text>
+        <text x="112" y="12" class="svg-part-num" style="font-size:9px;fill:#8a919e;">个</text>
+
+        <!-- 第一行被加数/被减数 -->
+        <text x="80" y="34" class="svg-num">${a10 > 0 ? a10 : ''}</text>
+        <text x="112" y="34" class="svg-num">${a1}</text>
+
+        <!-- 第二行符号与加数/减数 -->
+        <text x="52" y="58" class="svg-op">${opSym}</text>
+        <text x="80" y="58" class="svg-num">${b10 > 0 ? b10 : ''}</text>
+        <text x="112" y="58" class="svg-num">${b1}</text>
+
+        <!-- 进位小1 或 退位点 -->
+        ${markHTML}
+
+        <!-- 竖式横线 -->
+        <line x1="42" y1="67" x2="132" y2="67" class="svg-branch-line" style="stroke:#22262e;stroke-width:1.8;" />
+
+        <!-- 答案格（十位 + 个位） -->
+        <rect x="66" y="73" width="28" height="23" rx="4" class="svg-part-box" />
+        <text x="80" y="89" class="svg-part-num">${ansTenText}</text>
+
+        <rect x="98" y="73" width="28" height="23" rx="4" class="svg-part-box svg-part-need" />
+        <text x="112" y="89" class="svg-part-num">${ansOneText}</text>
+      </svg>
+    `;
+  }
+
+  /**
    * 统一入口：根据题型和提示模式渲染打印卡片内容
    */
   function renderPrintableItemHTML(problem, hintMode) {
@@ -270,11 +329,27 @@
           </div>
         `;
       }
+      if (analysis.method === 'carry100' || analysis.method === 'borrow100' || analysis.method === 'within100-basic') {
+        return `
+          <div class="print-item print-item--branch">
+            <span class="print-idx">${problem.index}.</span>
+            ${renderVerticalColumnSVG(problem, mode)}
+          </div>
+        `;
+      }
       // 10以内或好朋友题，在枝形模式下自动降级为十格阵点数辅助
       return renderTenFrameItemHTML(problem);
     }
 
     if (hintMode === 'tenframe') {
+      if (analysis.method === 'carry100' || analysis.method === 'borrow100' || analysis.method === 'within100-basic') {
+        return `
+          <div class="print-item print-item--branch">
+            <span class="print-idx">${problem.index}.</span>
+            ${renderVerticalColumnSVG(problem, 'blank')}
+          </div>
+        `;
+      }
       return renderTenFrameItemHTML(problem);
     }
 
@@ -312,6 +387,7 @@
   global.SvgHelpers = {
     renderMake10BranchSVG,
     renderBreak10BranchSVG,
+    renderVerticalColumnSVG,
     renderTenFrameSVG,
     renderPrintableItemHTML,
   };

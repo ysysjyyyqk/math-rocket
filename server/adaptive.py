@@ -58,6 +58,21 @@ SKILL_CATALOG: dict[str, dict[str, str]] = {
         "short": "20以内退位减",
         "advice": "破十法（先用10减再加个位）与「想加算减」（如算13-8想8+?=13）双向打通。",
     },
+    "within100_basic": {
+        "name": "100以内不进退位（数位对齐）",
+        "short": "100以内基础",
+        "advice": "牢记相同数位对齐：个位算个位，十位算十位，不要把个位和十位加混。",
+    },
+    "carry_100": {
+        "name": "100以内两位数进位加（满十进一）",
+        "short": "两位数进位加",
+        "advice": "从个位加起，满 10 向十位进 1，记得给十位加上进位的 1（如 15+19：5+9=14，十位 1+1+1=3）。",
+    },
+    "borrow_100": {
+        "name": "100以内两位数退位减（退一当十）",
+        "short": "两位数退位减",
+        "advice": "个位不够减向十位借 1 当 10，算十位时千万别忘先减掉借走的 1（如 34−19：14−9=5，2−1=1）。",
+    },
 }
 
 # 36道核心进位加法（单数+单数 > 10）
@@ -110,6 +125,20 @@ def extract_skill_tags(a: int, b: int, op: str, kind: str = "normal") -> list[st
 
     if op == "-" and a > 10 and b < 10 and a - b < 10:
         tags.append("borrow_20")
+        return tags
+
+    if op == "+" and (a >= 10 or b >= 10):
+        if (a % 10) + (b % 10) >= 10:
+            tags.append("carry_100")
+        else:
+            tags.append("within100_basic")
+        return tags
+
+    if op == "-" and a >= 20:
+        if (a % 10) < (b % 10):
+            tags.append("borrow_100")
+        else:
+            tags.append("within100_basic")
         return tags
 
     return ["within10_add" if op == "+" else "within10_sub"]
@@ -471,6 +500,25 @@ def _build_variations_for_fact(fact: dict[str, Any], include_borrow: bool = True
         if b != ans:
             out.append(_make_problem_obj(a, ans, "-", "normal", "commute", f"互换减数（源自 {src}）"))
         out.append(_make_problem_obj(10, b, "-", "normal", "foundation", f"破十地基（10−{b}）"))
+
+    elif op == "+" and (a >= 10 or b >= 10) and (a % 10) + (b % 10) >= 10:
+        # 100以内两位数进位加的举一反三（如 15+19 -> 个位进位地基 5+9、交换律 19+15、互逆 34-19、同个位迁移 25+19）
+        a1, b1 = a % 10, b % 10
+        if a != b:
+            out.append(_make_problem_obj(b, a, "+", "normal", "commute", f"交换律变式（源自 {src}）"))
+        out.append(_make_problem_obj(a1, b1, "+", "normal", "foundation", f"个位进位地基（为 {src} 铺路）"))
+        if include_borrow and ans <= 99:
+            out.append(_make_problem_obj(ans, b, "-", "normal", "inverse", f"加减互逆（源自 {src}）"))
+        if a + 10 + b <= 99:
+            out.append(_make_problem_obj(a + 10, b, "+", "normal", "sibling", f"同个位进位迁移（源自 {src}）"))
+
+    elif op == "-" and a >= 20 and (a % 10) < (b % 10):
+        # 100以内两位数退位减的举一反三（如 34-19 -> 20以内退位地基 14-9、想加算减 19+15）
+        a1, b1 = a % 10, b % 10
+        out.append(_make_problem_obj(10 + a1, b1, "-", "normal", "foundation", f"个位退位地基（为 {src} 铺路）"))
+        out.append(_make_problem_obj(b, ans, "+", "normal", "inverse", f"想加算减（源自 {src}）"))
+        if a + 10 <= 99:
+            out.append(_make_problem_obj(a + 10, b, "-", "normal", "sibling", f"同退位迁移（源自 {src}）"))
 
     return out
 

@@ -84,7 +84,12 @@
     }
 
     try {
-      const fam = await request('/api/family/me', { method: 'GET' });
+      const res = await request('/api/family/me', { method: 'GET' });
+      const fam = res && res.authenticated ? (res.family || res) : null;
+      if (!fam || !fam.family_code) {
+        currentFamily = null;
+        return { backendAvailable: true, family: null, activeStudent: null };
+      }
       currentFamily = fam;
       setCachedFamilyCode(fam.family_code);
       const savedId = getCachedStudentId();

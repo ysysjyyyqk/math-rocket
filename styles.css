@@ -174,16 +174,32 @@ select {
 .tab-btn {
   border: 0;
   background: transparent;
-  padding: 0.48rem 0.95rem;
-  border-radius: 9px;
+  padding: 0.48rem 0.92rem;
+  border-radius: 10px;
   font-size: 0.9rem;
   font-weight: 600;
   color: var(--text-muted);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 0.38rem;
-  transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+  gap: 0.36rem;
+  transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, transform 0.12s ease;
+}
+
+/* 主打大按钮：⚡ 闯关 */
+.tab-btn--hero {
+  padding: 0.56rem 1.38rem;
+  font-size: 1.04rem;
+  font-weight: 800;
+  border-radius: 12px;
+  color: var(--primary);
+  background: var(--primary-soft);
+  border: 1.5px solid #f7bfa8;
+}
+
+.tab-btn--hero:hover {
+  background: #ffe4d6;
+  color: var(--primary-hover);
 }
 
 .tab-btn:hover {
@@ -195,6 +211,13 @@ select {
   background: var(--surface);
   color: var(--primary);
   box-shadow: var(--shadow-sm);
+}
+
+.tab-btn--hero.is-active {
+  background: linear-gradient(135deg, #ff7a45, #e85d2a);
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 4px 14px rgb(232 93 42 / 0.32);
 }
 
 .header-badges {
@@ -1445,7 +1468,7 @@ button:focus-visible {
   font-weight: 800;
 }
 
-/* ==================== 视图 3：平板儿童大字闯关 & 热力图 ==================== */
+/* ==================== 视图 3：极简儿童平板闯关 ==================== */
 
 .practice-layout {
   display: grid;
@@ -1454,11 +1477,17 @@ button:focus-visible {
   align-items: start;
 }
 
-/* 宽桌面下如果非专注模式，给大字闯关更宽敞的舞台，热力图置底方便家长复盘 */
-@media (min-width: 1360px) {
-  .practice-layout {
-    grid-template-columns: minmax(0, 1.55fr) minmax(360px, 0.95fr);
-  }
+.practice-layout--clean {
+  max-inline-size: 1120px;
+  margin-inline: auto;
+}
+
+.quiz-stage-select-lg {
+  inline-size: auto;
+  max-inline-size: 295px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  padding-block: 0.48rem;
 }
 
 .quiz-card {

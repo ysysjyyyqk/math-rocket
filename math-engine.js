@@ -206,14 +206,87 @@
       };
     }
 
-    // 6. 其他20以内不进位/不退位
+    // 6. 100以内两位数进位加法（如 15 + 19 = 34）
+    if (op === '+' && (a >= 10 || b >= 10) && (a % 10) + (b % 10) >= 10) {
+      const a1 = a % 10;
+      const b1 = b % 10;
+      const a10 = Math.floor(a / 10);
+      const b10 = Math.floor(b / 10);
+      const onesSum = a1 + b1;
+      const onesDigit = onesSum % 10;
+      const tensDigit = a10 + b10 + 1;
+      // 如果某个数个位是 8 或 9，额外提供「凑整法」神技（如 15 + 19 = 15 + 20 - 1）
+      let altTip = '';
+      if (b1 === 9 || b1 === 8) {
+        const up = b + (10 - b1);
+        altTip = `凑整巧算：把 ${b} 看成 ${up}，先算 ${a} + ${up} = ${a + up}，再减去多加的 ${10 - b1}，得 ${ans}！`;
+      } else if (a1 === 9 || a1 === 8) {
+        const up = a + (10 - a1);
+        altTip = `凑整巧算：把 ${a} 看成 ${up}，先算 ${up} + ${b} = ${up + b}，再减去多加的 ${10 - a1}，得 ${ans}！`;
+      }
+      return {
+        method: 'carry100',
+        methodName: '满十进一（竖式/口算）',
+        a1,
+        b1,
+        a10,
+        b10,
+        onesSum,
+        onesDigit,
+        tensDigit,
+        altTip,
+        shortTip: `个位 ${a1}+${b1}=${onesSum} 写${onesDigit}进1，十位 ${a10}+${b10}+1=${tensDigit}，得 ${ans}`,
+        steps: [
+          `先算个位：${a1} + ${b1} = ${onesSum}（满 10，个位写 ${onesDigit}，向十位进 1）`,
+          `再算十位：${a10} + ${b10} + 进位的 1 = ${tensDigit}`,
+          `合起来就是 ${ans}！`,
+        ],
+      };
+    }
+
+    // 7. 100以内两位数退位减法（如 34 - 19 = 15）
+    if (op === '-' && a >= 20 && (a % 10) < (b % 10)) {
+      const a1 = a % 10;
+      const b1 = b % 10;
+      const a10 = Math.floor(a / 10);
+      const b10 = Math.floor(b / 10);
+      const borrowOnes = 10 + a1;
+      const onesDigit = borrowOnes - b1;
+      const tensDigit = a10 - 1 - b10;
+      let altTip = '';
+      if (b1 === 9 || b1 === 8) {
+        const up = b + (10 - b1);
+        altTip = `凑整巧算：先减 ${up}（${a} − ${up} = ${a - up}），再把多减的 ${10 - b1} 加回来，得 ${ans}！`;
+      }
+      return {
+        method: 'borrow100',
+        methodName: '退一当十（竖式/口算）',
+        a1,
+        b1,
+        a10,
+        b10,
+        borrowOnes,
+        onesDigit,
+        tensDigit,
+        altTip,
+        shortTip: `个位 ${a1}不够减${b1}，借1当10：${borrowOnes}−${b1}=${onesDigit}，十位 ${a10}−1−${b10}=${tensDigit}，得 ${ans}`,
+        steps: [
+          `看个位：${a1} 减 ${b1} 不够减，向十位借 1 当 10，变成 ${borrowOnes}`,
+          `算个位：${borrowOnes} − ${b1} = ${onesDigit}`,
+          `算十位：${a10} 借走 1 剩 ${a10 - 1}，${a10 - 1} − ${b10} = ${tensDigit}，合起来是 ${ans}！`,
+        ],
+      };
+    }
+
+    // 8. 100以内不进位/不退位加减（如 23 + 15 = 38，48 - 13 = 35）
     return {
-      method: 'standard',
-      methodName: '个位直接算',
-      shortTip: `十位不变，个位 ${a % 10} ${op} ${b} = ${ans % 10}`,
+      method: 'within100-basic',
+      methodName: '个位算个位，十位算十位',
+      shortTip: `个位 ${a % 10}${op}${b % 10}=${ans % 10}，十位 ${Math.floor(a / 10)}${op}${Math.floor(b / 10)}=${Math.floor(ans / 10)}，得 ${ans}`,
       steps: [
-        `先算个位，十位上的 1 保持不变`,
-        `结果是 ${ans}`,
+        `先算个位：${a % 10} ${op === '-' ? '−' : '+'} ${b % 10} = ${ans % 10}`,
+        `再算十位：${Math.floor(a / 10)} ${op === '-' ? '−' : '+'} ${Math.floor(b / 10)} = ${Math.floor(ans / 10)}`,
+        `结果是 ${ans}！`,
       ],
     };
   }
@@ -401,12 +474,76 @@
     }
 
     if (stage === 'mix20') {
-      // 阶段 3：20以内进位加 + 退位减混合
+      // 第5关：20以内进位加 + 退位减混合
       for (const f of CORE_CARRY_FACTS) {
         pool.push({ ...f, kind: 'normal', displayLeft: `${f.a} + ${f.b} =`, promptText: `${f.a} + ${f.b} = ?` });
       }
       for (const f of CORE_BORROW_FACTS) {
         pool.push({ ...f, kind: 'normal', displayLeft: `${f.a} - ${f.b} =`, promptText: `${f.a} - ${f.b} = ?` });
+      }
+      return pool;
+    }
+
+    if (stage === 'within100_basic') {
+      // 第6关：100以内不进位不退位加减（23+5、34+12、48-15等）
+      for (let a = 11; a <= 88; a++) {
+        const a1 = a % 10;
+        const a10 = Math.floor(a / 10);
+        // 加法（不进位）
+        for (let b = 2; b <= 65; b++) {
+          if (a + b >= 100) continue;
+          const b1 = b % 10;
+          if (a1 + b1 < 10 && b1 > 0 && (b < 10 || Math.floor(b / 10) >= 1)) {
+            if ((a + b) % 7 === 0 || (a * 3 + b) % 11 === 0) {
+              pool.push({ id: `${a}+${b}`, a, b, op: '+', ans: a + b, kind: 'normal', displayLeft: `${a} + ${b} =`, promptText: `${a} + ${b} = ?` });
+            }
+          }
+        }
+        // 减法（不退位）
+        for (let b = 2; b < a; b++) {
+          const b1 = b % 10;
+          if (b1 > 0 && a1 >= b1 && a10 >= Math.floor(b / 10)) {
+            if ((a - b) % 7 === 0 || (a * 5 + b) % 13 === 0) {
+              pool.push({ id: `${a}-${b}`, a, b, op: '-', ans: a - b, kind: 'normal', displayLeft: `${a} - ${b} =`, promptText: `${a} - ${b} = ?` });
+            }
+          }
+        }
+      }
+      return pool;
+    }
+
+    if (stage === 'carry100') {
+      // 第7关：100以内两位数进位加法（如 15+19、28+17、36+25）
+      for (let a = 12; a <= 79; a++) {
+        const a1 = a % 10;
+        if (a1 < 2) continue;
+        for (let b = 12; b <= 69; b++) {
+          const b1 = b % 10;
+          if (b1 < 2) continue;
+          if (a + b <= 99 && a1 + b1 >= 10) {
+            // 适度采样保持池子多样且覆盖 15+19 等高频代表题
+            if ((a === 15 && b === 19) || (a + b * 3) % 9 === 0) {
+              pool.push({ id: `${a}+${b}`, a, b, op: '+', ans: a + b, kind: 'normal', displayLeft: `${a} + ${b} =`, promptText: `${a} + ${b} = ?` });
+            }
+          }
+        }
+      }
+      return pool;
+    }
+
+    if (stage === 'borrow100') {
+      // 第8关：100以内两位数退位减法（如 34-19、52-27、41-16）
+      for (let a = 21; a <= 95; a++) {
+        const a1 = a % 10;
+        if (a1 >= 8) continue;
+        for (let b = 12; b < a - 5; b++) {
+          const b1 = b % 10;
+          if (b1 > a1 && b1 >= 2) {
+            if ((a === 34 && b === 19) || (a * 3 + b) % 11 === 0) {
+              pool.push({ id: `${a}-${b}`, a, b, op: '-', ans: a - b, kind: 'normal', displayLeft: `${a} - ${b} =`, promptText: `${a} - ${b} = ?` });
+            }
+          }
+        }
       }
       return pool;
     }
@@ -593,50 +730,71 @@
   }
 
   /**
-   * 阶段元信息（给打印标题与 UI 展示）
+   * 阶段元信息（严格遵循小学数学教学进阶顺序：10以内 -> 凑十 -> 20以内进退位 -> 100以内不进退位 -> 100以内两位数进退位）
    */
   const STAGE_META = {
-    make10: {
-      name: '第1关：凑十好朋友（10的分与合）',
-      shortName: '凑十好朋友',
-      printTitle: '10的组成与「凑十好朋友」专项训练',
-      tip: '先背熟好朋友：1-9，2-8，3-7，4-6，5-5，看到一个数马上报出它的好朋友！',
+    within10: {
+      name: '第1关：10以内加减法（一年级地基）',
+      shortName: '10以内加减',
+      printTitle: '第1关 · 10以内加减法基础口算训练',
+      tip: '先建立 1~10 的数感，打牢基础告别掰手指，建议练到每题 2 秒内张口就来！',
       defaultHintMode: 'tenframe',
     },
-    within10: {
-      name: '第2关：10以内加减法（夯实基础）',
-      shortName: '10以内加减',
-      printTitle: '10以内加减法基础口算训练',
-      tip: '10以内加减法是进位加法的地基，建议练到每题 2 秒内张口就来！',
+    make10: {
+      name: '第2关：凑十好朋友（进位桥梁）',
+      shortName: '凑十好朋友',
+      printTitle: '第2关 · 10的组成与「凑十好朋友」专项训练',
+      tip: '背熟好朋友：1↔9，2↔8，3↔7，4↔6，5↔5，为下一步 20 以内进位加法搭好桥梁！',
       defaultHintMode: 'tenframe',
     },
     carry20: {
-      name: '第3关：20以内进位加法（8+5、6+7核心）',
+      name: '第3关：20以内进位加法（5+8、6+7核心）',
       shortName: '20以内进位加',
-      printTitle: '20以内进位加法专项训练（凑十法）',
-      tip: '口诀：看大数，分小数，凑成十，算得数！例如 8+5：把5分成2和3，8+2=10，10+3=13。',
+      printTitle: '第3关 · 20以内进位加法专项训练（凑十法）',
+      tip: '口诀：看大数，分小数，凑成十，算得数！例如 5+8：把5分成3和2，8+2=10，10+3=13。',
       defaultHintMode: 'branch-blank',
     },
     borrow20: {
-      name: '第4关：20以内退位减法（十几减几）',
+      name: '第4关：20以内退位减法（13−8、15−7）',
       shortName: '20以内退位减',
-      printTitle: '20以内退位减法专项训练（破十法）',
+      printTitle: '第4关 · 20以内退位减法专项训练（破十法）',
       tip: '破十法：把十几分成10和几，先用10减，再加上剩下的个位；也可以用「想加算减」！',
       defaultHintMode: 'branch-blank',
     },
     mix20: {
-      name: '第5关：20以内进退位混合闯关',
-      shortName: '进退位混合',
-      printTitle: '20以内进位加法与退位减法综合训练',
-      tip: '看清加号（+）和减号（-），加法用凑十法，减法用破十法或想加算减！',
+      name: '第5关：20以内进退位混合通关',
+      shortName: '20以内混合',
+      printTitle: '第5关 · 20以内进位加与退位减综合通关卷',
+      tip: '看清加号（+）和减号（−），加法用凑十法，减法用破十法或想加算减！',
       defaultHintMode: 'none',
     },
+    within100_basic: {
+      name: '第6关：100以内不进位/不退位（23+15）',
+      shortName: '100以内基础',
+      printTitle: '第6关 · 100以内不进位/不退位加减法训练',
+      tip: '相同数位对齐：个位算个位，十位算十位（如 23+15：3+5=8，20+10=30，合起来 38）！',
+      defaultHintMode: 'branch-blank',
+    },
+    carry100: {
+      name: '第7关：100以内两位数进位加（15+19）',
+      shortName: '两位数进位加',
+      printTitle: '第7关 · 100以内两位数进位加法（满十进一）',
+      tip: '相同数位对齐，从个位加起，个位满 10 向十位进 1！例如 15+19：5+9=14 写4进1，十位 1+1+1=3，得 34。',
+      defaultHintMode: 'branch-blank',
+    },
+    borrow100: {
+      name: '第8关：100以内两位数退位减（34−19）',
+      shortName: '两位数退位减',
+      printTitle: '第8关 · 100以内两位数退位减法（退一当十）',
+      tip: '相同数位对齐，从个位减起，个位不够减向十位借 1 当 10！例如 34−19：14−9=5，十位 2−1=1，得 15。',
+      defaultHintMode: 'branch-blank',
+    },
     weak: {
-      name: '专属强化：薄弱错题特训卷',
-      shortName: '薄弱题特训',
-      printTitle: '专属薄弱题精准提分特训卷',
-      tip: '本卷优先精选平时思考偏慢或答错的高频题，攻克它们就能突飞猛进！',
-      defaultHintMode: 'branch-full',
+      name: '专属强化：举一反三 · 薄弱特训卷',
+      shortName: '举一反三特训',
+      printTitle: '专属薄弱项「举一反三」精准提分特训卷',
+      tip: '自动围绕孩子平时偏慢或易错的题目，生成原题 + 交换律 + 加减互逆 + 同招迁移特训卷！',
+      defaultHintMode: 'branch-blank',
     },
   };
 

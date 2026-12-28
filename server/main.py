@@ -276,8 +276,14 @@ def logout_family(response: Response) -> dict[str, bool]:
 @app.get("/api/family/me")
 def get_family_me(request: Request) -> dict[str, Any]:
     with db_session() as conn:
-        fam = _get_current_family(request, conn)
-        return _serialize_family(conn, fam)
+        code = _clean_code(request.cookies.get(COOKIE_NAME) or request.headers.get("x-family-code") or "")
+        if not code:
+            return {"authenticated": False, "family": None}
+        row = conn.execute("SELECT * FROM families WHERE family_code = ?", (code,)).fetchone()
+        if not row:
+            return {"authenticated": False, "family": None}
+        data = _serialize_family(conn, dict(row))
+        return {"authenticated": True, "family": data, **data}
 
 
 @app.post("/api/family/verify-pin")
