@@ -263,8 +263,8 @@
     const opSym = op === '-' ? '−' : '+';
 
     const markHTML = isCarry
-      ? `<circle cx="106" cy="59" r="7" class="svg-ten-badge" />
-         <text x="106" y="63" class="svg-ten-text" style="font-size:10px;">${isBlank ? '' : '1'}</text>`
+      ? `<circle cx="96" cy="59" r="6.5" class="svg-ten-badge" />
+         <text x="96" y="62.5" class="svg-ten-text" style="font-size:10px;">${isBlank ? '' : '1'}</text>`
       : isBorrow
         ? `<circle cx="80" cy="14" r="3.2" class="svg-split-target" />`
         : '';
