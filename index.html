@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="算术小飞船">
+  <title>算术小飞船 · 小学10/20以内口算动态打印 &amp; 速记训练</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23e85d2a'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='38'%3E%F0%9F%9A%80%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- 顶部主导航栏（打印时自动隐藏） -->
+  <header class="app-header no-print">
+    <div class="header-inner">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">🚀</span>
+        <div class="brand-copy">
+          <h1>算术小飞船</h1>
+          <p class="brand-sub">小学口算动态打印 · 凑十法速记 · 每日提醒打卡</p>
+        </div>
+      </div>
+
+      <nav class="main-tabs" aria-label="功能模块切换">
+        <button type="button" class="tab-btn is-active" data-tab="print" aria-pressed="true">
+          <span aria-hidden="true">🖨️</span> 动态打印题单
+        </button>
+        <button type="button" class="tab-btn" data-tab="learn" aria-pressed="false">
+          <span aria-hidden="true">🧠</span> 凑十速记秘籍
+        </button>
+        <button type="button" class="tab-btn" data-tab="practice" aria-pressed="false">
+          <span aria-hidden="true">⚡</span> 在线闯关与热力图
+        </button>
+        <button type="button" class="tab-btn" data-tab="reminder" aria-pressed="false">
+          <span aria-hidden="true">⏰</span> 提醒与打卡
+        </button>
+      </nav>
+
+      <div class="header-badges">
+        <button type="button" class="pill-stat" id="btn-sound-toggle" aria-label="切换音效开关">
+          <span id="sound-icon" aria-hidden="true">🔊</span>
+          <span id="sound-label">音效开</span>
+        </button>
+        <div class="pill-stat pill-streak" id="header-streak" title="连续打卡天数">
+          <span aria-hidden="true">🔥</span>
+          <span>连续 <strong id="streak-days">0</strong> 天</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 每日复习/定时提醒横幅（有需要时动态显示，打印时隐藏） -->
+  <div class="reminder-banner no-print" id="smart-banner" hidden role="status" aria-live="polite">
+    <div class="banner-inner">
+      <span class="banner-text" id="smart-banner-text"></span>
+      <div class="banner-actions">
+        <button type="button" class="btn btn-sm btn-primary" id="btn-banner-action">一键特训</button>
+        <button type="button" class="btn btn-sm btn-ghost" id="btn-banner-close" aria-label="关闭提醒">知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <main class="app-main">
+    <!-- ==================== 视图 1：动态打印题单 ==================== -->
+    <section class="tab-panel is-active" id="panel-print" aria-labelledby="print-heading">
+      <h2 id="print-heading" class="visually-hidden">动态打印口算题单</h2>
+      <div class="print-workspace">
+        <!-- 左侧配置面板（打印时隐藏） -->
+        <aside class="control-sidebar no-print" aria-label="题单生成配置">
+          <div class="card control-card">
+            <div class="card-head">
+              <h3>1. 选择训练阶段</h3>
+              <span class="tag tag-orange">由浅入深</span>
+            </div>
+
+            <div class="stage-grid" role="group" aria-label="训练阶段">
+              <button type="button" class="stage-chip" data-stage="make10">
+                <strong>第1关 · 凑十好朋友</strong>
+                <span>8+( )=10、10−6，练条件反射</span>
+              </button>
+              <button type="button" class="stage-chip" data-stage="within10">
+                <strong>第2关 · 10以内加减</strong>
+                <span>打牢基础，告别掰手指</span>
+              </button>
+              <button type="button" class="stage-chip is-selected" data-stage="carry20">
+                <strong>第3关 · 20以内进位加 ⭐</strong>
+                <span>8+5、6+7 等单数相加(11~18)</span>
+              </button>
+              <button type="button" class="stage-chip" data-stage="borrow20">
+                <strong>第4关 · 20以内退位减</strong>
+                <span>13−8、15−7（破十/想加算减）</span>
+              </button>
+              <button type="button" class="stage-chip" data-stage="mix20">
+                <strong>第5关 · 20以内进退位混合</strong>
+                <span>加减互逆，综合提速</span>
+              </button>
+              <button type="button" class="stage-chip stage-chip--weak" data-stage="weak">
+                <strong>🎯 薄弱错题特训卷</strong>
+                <span id="weak-chip-desc">优先抽取卡壳/标红题</span>
+              </button>
+            </div>
+
+            <!-- 阶段细化选项：20以内进位加聚焦 -->
+            <div class="sub-option" id="sub-carry-focus">
+              <label for="select-carry-focus">进位加法专项聚焦</label>
+              <select id="select-carry-focus">
+                <option value="all">全部36道核心进位题（2+9 ~ 9+9）</option>
+                <option value="9">专攻「9加几」（最容易，建立信心）</option>
+                <option value="8">专攻「8加几」（如 8+5、8+7）</option>
+                <option value="76">专攻「7加几 &amp; 6加几」（高频卡壳区：6+7、7+5）</option>
+                <option value="doubles">专攻「双胞胎 &amp; 邻居数」（6+6、6+7、7+8）</option>
+              </select>
+            </div>
+
+            <!-- 阶段细化选项：10以内加减法 -->
+            <div class="sub-option" id="sub-within10-op" hidden>
+              <label for="select-within10-op">10以内运算类型</label>
+              <select id="select-within10-op">
+                <option value="mix">加减混合</option>
+                <option value="add">只练10以内加法</option>
+                <option value="sub">只练10以内减法</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="card control-card">
+            <div class="card-head">
+              <h3>2. 记忆辅助提示（脚手架）</h3>
+              <span class="tag tag-green">提速关键</span>
+            </div>
+
+            <div class="hint-mode-list" role="radiogroup" aria-label="打印提示样式">
+              <label class="radio-card">
+                <input type="radio" name="hint-mode" value="branch-full">
+                <div>
+                  <strong>枝形拆解 · 全提示（初学速记）</strong>
+                  <small>直接印出凑十/破十拆分数字，边看边记规律</small>
+                </div>
+              </label>
+              <label class="radio-card is-checked">
+                <input type="radio" name="hint-mode" value="branch-blank" checked>
+                <div>
+                  <strong>枝形拆解 · 填空引导（强烈推荐）</strong>
+                  <small>印出空白分叉框，让孩子亲手拆小数凑十！</small>
+                </div>
+              </label>
+              <label class="radio-card">
+                <input type="radio" name="hint-mode" value="tenframe">
+                <div>
+                  <strong>十格阵点阵图（直观数感）</strong>
+                  <small>一眼看出还差几个满10，告别数手指</small>
+                </div>
+              </label>
+              <label class="radio-card">
+                <input type="radio" name="hint-mode" value="none">
+                <div>
+                  <strong>纯题冲刺卷（无提示测速）</strong>
+                  <small>标准考试排版，适合每天3~5分钟限时测速</small>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div class="card control-card">
+            <div class="card-head">
+              <h3>3. 排版与打印选项</h3>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="field">
+                <label for="select-count">每页题数</label>
+                <select id="select-count">
+                  <option value="12">12 题（大字宽松）</option>
+                  <option value="16">16 题（适合带图）</option>
+                  <option value="18" selected>18 题（推荐）</option>
+                  <option value="24">24 题（进阶）</option>
+                  <option value="30">30 题（纯题标准）</option>
+                  <option value="40">40 题（纯题强化）</option>
+                  <option value="60">60 题（纯题冲刺）</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="select-cols">排版列数</label>
+                <select id="select-cols">
+                  <option value="2">2 列（宽松易写）</option>
+                  <option value="3" selected>3 列（均衡）</option>
+                  <option value="4">4 列（纯题紧凑）</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="input-child-name">小朋友姓名（可选，印在卷头）</label>
+              <input type="text" id="input-child-name" placeholder="例如：乐乐（留空则打印下划线）" maxlength="16">
+            </div>
+
+            <div class="checkbox-stack">
+              <label class="check-row">
+                <input type="checkbox" id="chk-chant-bar" checked>
+                <span>卷头附带「凑十好朋友 &amp; 口诀小贴士」</span>
+              </label>
+              <label class="check-row">
+                <input type="checkbox" id="chk-boost-weak" checked>
+                <span>自动多抽一点孩子的薄弱/慢题</span>
+              </label>
+              <label class="check-row">
+                <input type="checkbox" id="chk-answer-key">
+                <span>附带「家长核对答案页」（另起一页）</span>
+              </label>
+              <label class="check-row">
+                <input type="checkbox" id="chk-mono-ink">
+                <span>省墨黑白打印模式</span>
+              </label>
+            </div>
+
+            <div class="action-bar">
+              <button type="button" class="btn btn-secondary" id="btn-regenerate">
+                <span aria-hidden="true">🔄</span> 换一批新题
+              </button>
+              <button type="button" class="btn btn-primary" id="btn-print-now">
+                <span aria-hidden="true">🖨️</span> 打印 / 存PDF
+              </button>
+            </div>
+
+            <details class="mini-tip">
+              <summary>家长省心打印小贴士</summary>
+              <p>点击「打印 / 存PDF」后，在打印对话框选择 <strong>A4 纵向</strong>，页边距选「默认」或「无」，勾选「背景图形」即可印出清晰柔和的辅助框。打印完可去「⏰ 提醒与打卡」开启3分钟纸质卷小闹钟！</p>
+            </details>
+          </div>
+        </aside>
+
+        <!-- 右侧：实时 A4 打印纸预览区（打印时只打印这里！） -->
+        <div class="preview-stage">
+          <div class="preview-toolbar no-print">
+            <div class="preview-info">
+              <span class="dot-live" aria-hidden="true"></span>
+              <span id="preview-meta-text">A4 实时预览 · 18 题</span>
+            </div>
+            <div class="preview-quick-actions">
+              <button type="button" class="btn btn-sm btn-ghost" id="btn-jump-timer">
+                <span aria-hidden="true">⏱️</span> 纸质卷计时
+              </button>
+              <button type="button" class="btn btn-sm btn-primary" id="btn-print-top">
+                <span aria-hidden="true">🖨️</span> 立即打印
+              </button>
+            </div>
+          </div>
+
+          <div id="print-sheet-wrapper" class="print-sheet-wrapper">
+            <article class="a4-sheet" id="a4-sheet" aria-label="可打印口算题单">
+              <header class="sheet-header">
+                <div class="sheet-title-row">
+                  <h2 class="sheet-title" id="sheet-title">20以内进位加法专项训练（凑十法）</h2>
+                  <span class="sheet-badge" id="sheet-badge">算术小飞船</span>
+                </div>
+                <div class="sheet-meta-row">
+                  <span>姓名：<strong class="meta-fill" id="sheet-name-slot">____________</strong></span>
+                  <span>日期：<strong class="meta-fill" id="sheet-date-slot"></strong></span>
+                  <span>用时：<strong class="meta-fill">_____ 分 _____ 秒</strong></span>
+                  <span>全对奖励：<strong class="meta-stars" aria-hidden="true">☆☆☆☆☆</strong></span>
+                </div>
+              </header>
+
+              <!-- 顶部口诀小贴士条（可开关） -->
+              <div class="sheet-chant-bar" id="sheet-chant-bar">
+                <div class="chant-friends">
+                  <strong>凑十好朋友：</strong>
+                  <span>1↔9</span>
+                  <span>2↔8</span>
+                  <span>3↔7</span>
+                  <span>4↔6</span>
+                  <span>5↔5</span>
+                </div>
+                <div class="chant-rule" id="sheet-rule-text">
+                  <strong>口诀：</strong>看大数，分小数，凑成十，算得数（如 8+5：把5分成2和3，8+2=10，10+3=13）
+                </div>
+              </div>
+
+              <!-- 题目网格 -->
+              <div class="sheet-problems cols-3" id="sheet-problems"></div>
+
+              <footer class="sheet-footer">
+                <span>家长签字：______________</span>
+                <span>错题标记：把算得慢或错的题圈出来，明天重点再练 3 遍！</span>
+                <span id="sheet-seed-code">卷号 #101</span>
+              </footer>
+            </article>
+
+            <!-- 可选的家长核对答案页 -->
+            <article class="a4-sheet answer-sheet" id="answer-sheet" hidden aria-label="家长核对答案页">
+              <header class="sheet-header">
+                <div class="sheet-title-row">
+                  <h2 class="sheet-title" id="answer-title">家长核对答案页</h2>
+                  <span class="sheet-badge">仅家长查看</span>
+                </div>
+                <p class="answer-subtitle">含每题得数与巧算拆分提示，方便核对并讲解给小朋友听。</p>
+              </header>
+              <div class="answer-grid" id="answer-grid"></div>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 视图 2：凑十速记秘籍 & 互动课堂 ==================== -->
+    <section class="tab-panel" id="panel-learn" hidden aria-labelledby="learn-heading">
+      <div class="learn-container">
+        <div class="section-intro">
+          <div>
+            <h2 id="learn-heading">为什么 8+5、6+7 老算慢？3步快速记住秘籍！</h2>
+            <p>不要让孩子死记硬背或一根根掰手指。按下面<strong>「1记好朋友 → 2看点子搬家 → 3用双胞胎法」</strong>玩5分钟，就能打通任督二脉！</p>
+          </div>
+          <button type="button" class="btn btn-primary" id="btn-speak-chant">
+            <span aria-hidden="true">🗣️</span> 朗读凑十歌
+          </button>
+        </div>
+
+        <!-- 凑十歌卡片 -->
+        <div class="chant-showcase card">
+          <div class="chant-verse">
+            <span class="verse-pill">一九一九好朋友</span>
+            <span class="verse-pill">二八二八手拉手</span>
+            <span class="verse-pill">三七三七真亲密</span>
+            <span class="verse-pill">四六四六一起走</span>
+            <span class="verse-pill">五五凑成一双手</span>
+          </div>
+          <p class="chant-note">💡 <strong>核心原理</strong>：只要看到 <code>8</code> 马上反应出 <code>2</code>，看到 <code>7</code> 马上反应出 <code>3</code>，看到 <code>6</code> 马上反应出 <code>4</code>，所有 20 以内进位加法都会在 1 秒内变成超简单的「10 加几」！</p>
+        </div>
+
+        <div class="learn-grid">
+          <!-- 左侧：点子搬家动画演示台 -->
+          <div class="card demo-card">
+            <div class="card-head">
+              <h3>可视化演示：「点子搬家」凑十法</h3>
+              <span class="tag tag-blue">动画演示</span>
+            </div>
+
+            <div class="demo-presets" aria-label="常见高频卡壳题快捷切换">
+              <span class="preset-label">点一道卡壳题：</span>
+              <button type="button" class="chip-btn is-active" data-demo="8,5,+">8 + 5</button>
+              <button type="button" class="chip-btn" data-demo="6,7,+">6 + 7</button>
+              <button type="button" class="chip-btn" data-demo="7,8,+">7 + 8</button>
+              <button type="button" class="chip-btn" data-demo="9,6,+">9 + 6</button>
+              <button type="button" class="chip-btn" data-demo="7,5,+">7 + 5</button>
+              <button type="button" class="chip-btn" data-demo="6,8,+">6 + 8</button>
+              <button type="button" class="chip-btn" data-demo="13,8,-">13 − 8</button>
+              <button type="button" class="chip-btn" data-demo="15,7,-">15 − 7</button>
+            </div>
+
+            <div class="demo-stage">
+              <div class="demo-equation" id="demo-equation">8 + 5 = <span class="demo-ans-box" id="demo-ans-box">?</span></div>
+
+              <!-- 动画双十格阵 -->
+              <div class="anim-frames" id="anim-frames" aria-live="polite">
+                <div class="anim-frame-wrap">
+                  <div class="anim-frame-label" id="frame-left-label">大数 8（还差 2 个满 10）</div>
+                  <div class="anim-tenframe" id="anim-frame-left"></div>
+                </div>
+                <div class="anim-plus" id="anim-op-sign">+</div>
+                <div class="anim-frame-wrap">
+                  <div class="anim-frame-label" id="frame-right-label">小数 5（借出 2 个，剩 3 个）</div>
+                  <div class="anim-tenframe" id="anim-frame-right"></div>
+                </div>
+              </div>
+
+              <div class="demo-controls">
+                <button type="button" class="btn btn-primary" id="btn-demo-animate">
+                  <span aria-hidden="true">✨</span> 演示「搬家凑十」
+                </button>
+                <button type="button" class="btn btn-secondary" id="btn-demo-reset">
+                  重置演示
+                </button>
+              </div>
+
+              <!-- 同步显示的枝形图与口诀解说 -->
+              <div class="demo-explain-box">
+                <div class="demo-branch-slot" id="demo-branch-slot"></div>
+                <div class="demo-steps" id="demo-steps"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 右侧：好朋友凑十闪电消消乐 + 双胞胎速记表 -->
+          <div class="learn-side-col">
+            <div class="card game-card">
+              <div class="card-head">
+                <h3>小游戏：「凑十好朋友」闪电配对</h3>
+                <span class="tag tag-orange">每天玩1分钟</span>
+              </div>
+              <p class="game-desc">连续点击两个加起来等于 <strong>10</strong> 的数字气泡，把它们配对消除！</p>
+
+              <div class="match-stats">
+                <span>已配对：<strong id="match-score">0</strong> / 6</span>
+                <span>用时：<strong id="match-timer">0.0</strong> 秒</span>
+                <button type="button" class="btn btn-sm btn-secondary" id="btn-match-restart">新一局</button>
+              </div>
+
+              <div class="bubble-grid" id="bubble-grid" role="group" aria-label="凑十好朋友配对气泡"></div>
+              <p class="match-feedback" id="match-feedback" aria-live="polite"></p>
+            </div>
+
+            <div class="card doubles-card">
+              <div class="card-head">
+                <h3>神技：双胞胎数 &amp; 邻居秒杀表</h3>
+                <span class="tag tag-green">6+7 专克</span>
+              </div>
+              <p class="game-desc">小朋友背双胞胎数超级快！记住左列，右列「只多1」瞬间秒答：</p>
+              <div class="doubles-list">
+                <div class="double-row">
+                  <span class="double-base">5 + 5 = <strong>10</strong></span>
+                  <span class="double-arrow" aria-hidden="true">→</span>
+                  <span class="double-near">5 + 6 = <strong>11</strong></span>
+                </div>
+                <div class="double-row">
+                  <span class="double-base">6 + 6 = <strong>12</strong></span>
+                  <span class="double-arrow" aria-hidden="true">→</span>
+                  <span class="double-near">6 + 7 = <strong>13</strong></span>
+                </div>
+                <div class="double-row">
+                  <span class="double-base">7 + 7 = <strong>14</strong></span>
+                  <span class="double-arrow" aria-hidden="true">→</span>
+                  <span class="double-near">7 + 8 = <strong>15</strong></span>
+                </div>
+                <div class="double-row">
+                  <span class="double-base">8 + 8 = <strong>16</strong></span>
+                  <span class="double-arrow" aria-hidden="true">→</span>
+                  <span class="double-near">8 + 9 = <strong>17</strong></span>
+                </div>
+                <div class="double-row">
+                  <span class="double-base">9 + 9 = <strong>18</strong></span>
+                  <span class="double-arrow" aria-hidden="true">→</span>
+                  <span class="double-near">9 + 8 = <strong>17</strong>（少1）</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 视图 3：在线互动口算 & 熟练度热力图 ==================== -->
+    <section class="tab-panel" id="panel-practice" hidden aria-labelledby="practice-heading">
+      <div class="practice-layout">
+        <!-- 儿童平板友好：在线大字闯关舞台 -->
+        <div class="card quiz-card" id="quiz-card" data-theme="sky">
+          <div class="quiz-topbar">
+            <div class="quiz-title-group">
+              <h2 id="practice-heading">🚀 小飞船口算闯关</h2>
+              <div class="theme-switcher" role="group" aria-label="切换儿童护眼背景主题">
+                <button type="button" class="theme-pill is-active" data-kid-theme="sky" aria-pressed="true">☁️ 晴空</button>
+                <button type="button" class="theme-pill" data-kid-theme="meadow" aria-pressed="false">🌿 草地</button>
+                <button type="button" class="theme-pill" data-kid-theme="space" aria-pressed="false">✨ 星空</button>
+              </div>
+            </div>
+
+            <div class="quiz-controls-inline">
+              <select id="quiz-stage-select" aria-label="选择在线练习关卡">
+                <option value="make10">第1关：凑十好朋友</option>
+                <option value="within10">第2关：10以内加减法</option>
+                <option value="carry20" selected>第3关：20以内进位加（8+5、6+7）</option>
+                <option value="borrow20">第4关：20以内退位减法</option>
+                <option value="weak">🎯 专练薄弱/慢题</option>
+              </select>
+              <button type="button" class="btn btn-sm btn-primary" id="btn-quiz-start">新一轮(10题)</button>
+              <button type="button" class="btn btn-sm btn-accent" id="btn-kid-focus" aria-pressed="false">
+                <span aria-hidden="true">📱</span> <span id="kid-focus-label">平板大字专注</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 飞船飞行轨道进度条 + 集星槽 -->
+          <div class="rocket-track-wrap">
+            <div class="quiz-status-row">
+              <span class="status-chip">🎯 <strong id="quiz-index-text">第 1 / 10 题</strong></span>
+              <span class="star-collector" id="quiz-star-row" aria-label="本轮已获星星"></span>
+              <span class="status-chip">⏱️ <strong id="quiz-sec-text">0.0s</strong></span>
+            </div>
+            <div class="quiz-progress-bar">
+              <div class="quiz-progress-fill" id="quiz-progress-fill" style="--pct: 0%;">
+                <span class="progress-rocket" aria-hidden="true">🚀</span>
+              </div>
+              <span class="progress-goal" aria-hidden="true">🪐</span>
+            </div>
+          </div>
+
+          <!-- 平板横屏自适应双栏舞台（容器查询：宽屏左题右键盘，竖屏上下大字） -->
+          <div class="quiz-stage" id="quiz-stage">
+            <!-- 装饰背景层（打印与辅助技术隐藏） -->
+            <div class="stage-bg-decor" aria-hidden="true">
+              <span class="decor-item decor-1">☁️</span>
+              <span class="decor-item decor-2">⭐</span>
+              <span class="decor-item decor-3">✨</span>
+              <span class="decor-item decor-4">🌙</span>
+            </div>
+            <!-- 答对星星烟花层 -->
+            <div class="quiz-burst-layer" id="quiz-burst-layer" aria-hidden="true"></div>
+
+            <div class="quiz-arena">
+              <!-- 左栏：超大题目 + 读题 + 智能凑十提示 -->
+              <div class="quiz-main-col">
+                <div class="quiz-prompt-row">
+                  <div class="quiz-prompt" id="quiz-prompt">8 + 5 = <span class="quiz-answer-slot" id="quiz-answer-slot">?</span></div>
+                </div>
+
+                <div class="quiz-feedback" id="quiz-feedback" aria-live="polite"></div>
+
+                <!-- 智能分步提示区（思考超4秒自动温柔提示，或手动点小灯泡） -->
+                <div class="quiz-hint-bar">
+                  <button type="button" class="btn speak-q-btn" id="btn-quiz-speak" aria-label="大声读出这道题">
+                    <span aria-hidden="true">🔊</span> 读题
+                  </button>
+                  <button type="button" class="btn btn-hint" id="btn-quiz-hint">
+                    <span aria-hidden="true">💡</span> 看看凑十提示
+                  </button>
+                  <label class="inline-switch">
+                    <input type="checkbox" id="chk-auto-hint" checked>
+                    <span>4秒没想出自动提示</span>
+                  </label>
+                </div>
+
+                <div class="quiz-hint-box" id="quiz-hint-box" hidden aria-live="polite">
+                  <div class="quiz-hint-text" id="quiz-hint-text"></div>
+                  <div class="quiz-hint-visual" id="quiz-hint-visual"></div>
+                </div>
+              </div>
+
+              <!-- 右栏：平板超大软糖触控数字键盘 -->
+              <div class="quiz-pad-col">
+                <div class="numpad" id="quiz-numpad" role="group" aria-label="大号数字输入键盘">
+                  <button type="button" class="num-key" data-key="1">1</button>
+                  <button type="button" class="num-key" data-key="2">2</button>
+                  <button type="button" class="num-key" data-key="3">3</button>
+                  <button type="button" class="num-key" data-key="4">4</button>
+                  <button type="button" class="num-key" data-key="5">5</button>
+                  <button type="button" class="num-key" data-key="6">6</button>
+                  <button type="button" class="num-key" data-key="7">7</button>
+                  <button type="button" class="num-key" data-key="8">8</button>
+                  <button type="button" class="num-key" data-key="9">9</button>
+                  <button type="button" class="num-key num-key--clear" data-key="backspace">⌫ 改一下</button>
+                  <button type="button" class="num-key" data-key="0">0</button>
+                  <button type="button" class="num-key num-key--submit" data-key="enter">确定 ✓</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 隐藏保留用于状态计数的节点，避免旧脚本引用报错 -->
+          <span id="quiz-correct-text" class="visually-hidden">0</span>
+        </div>
+
+        <!-- 家长查看：36道核心进位加法熟练度热力图（全屏专注模式下隐藏） -->
+        <div class="card heatmap-card" id="heatmap-card">
+          <div class="card-head">
+            <h3>36道核心进位加法熟练度热力图</h3>
+            <span class="tag tag-orange">点格子可手动标红</span>
+          </div>
+          <p class="heatmap-desc">
+            覆盖全部「两个数都小于10，相加在11~18之间」的进位题（如 8+5、6+7）。
+            <strong>点击任意格子</strong>可以手动切换标记为「重点加强 🔴」，然后一键打印成专属特训卷！
+          </p>
+
+          <div class="heatmap-legend">
+            <span><i class="lg-dot lg-mastered"></i>熟练（≤3.8秒）</span>
+            <span><i class="lg-dot lg-slow"></i>偏慢（&gt;3.8秒）</span>
+            <span><i class="lg-dot lg-weak"></i>易错/重点加强</span>
+            <span><i class="lg-dot lg-new"></i>未测</span>
+          </div>
+
+          <div class="heatmap-grid" id="heatmap-grid" role="grid" aria-label="20以内进位加法熟练度矩阵"></div>
+
+          <div class="heatmap-summary" id="heatmap-summary"></div>
+
+          <div class="heatmap-actions">
+            <button type="button" class="btn btn-primary" id="btn-print-weak-from-map">
+              <span aria-hidden="true">🖨️</span> 把标红/偏慢题一键生成打印卷
+            </button>
+            <button type="button" class="btn btn-sm btn-ghost" id="btn-reset-stats">
+              清空记录
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 视图 4：学习提醒、纸质卷计时器 & 打卡墙 ==================== -->
+    <section class="tab-panel" id="panel-reminder" hidden aria-labelledby="reminder-heading">
+      <div class="reminder-layout">
+        <!-- 1. 每日定时提醒配置 + 导出 .ics 日历 -->
+        <div class="card">
+          <div class="card-head">
+            <h2 id="reminder-heading">每日口算定时提醒</h2>
+            <span class="tag tag-blue">防遗忘打卡</span>
+          </div>
+          <p class="card-desc">每天固定 5 分钟比周末猛刷 1 小时有效得多！既可以开启浏览器提醒，也可以一键导入手机/电脑系统日历，关掉网页也照样准时响铃。</p>
+
+          <form class="reminder-form" id="reminder-form">
+            <div class="field-row-inline">
+              <label class="check-row check-row--bold">
+                <input type="checkbox" id="rem-enabled">
+                <span>开启网页每日定时提醒</span>
+              </label>
+              <span class="notif-badge" id="notif-permission-status">通知权限：未开启</span>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="field">
+                <label for="rem-time">每日提醒时间</label>
+                <input type="time" id="rem-time" value="19:00">
+              </div>
+              <div class="field">
+                <label for="rem-message">温馨提醒语</label>
+                <input type="text" id="rem-message" value="宝贝，今天的5分钟口算小飞船起飞啦！" maxlength="50">
+              </div>
+            </div>
+
+            <fieldset class="weekday-fieldset">
+              <legend>重复星期</legend>
+              <div class="weekday-pills" id="weekday-pills">
+                <label class="day-pill"><input type="checkbox" value="1" checked><span>周一</span></label>
+                <label class="day-pill"><input type="checkbox" value="2" checked><span>周二</span></label>
+                <label class="day-pill"><input type="checkbox" value="3" checked><span>周三</span></label>
+                <label class="day-pill"><input type="checkbox" value="4" checked><span>周四</span></label>
+                <label class="day-pill"><input type="checkbox" value="5" checked><span>周五</span></label>
+                <label class="day-pill"><input type="checkbox" value="6" checked><span>周六</span></label>
+                <label class="day-pill"><input type="checkbox" value="0" checked><span>周日</span></label>
+              </div>
+            </fieldset>
+
+            <div class="reminder-btn-group">
+              <button type="submit" class="btn btn-primary">💾 保存提醒设置</button>
+              <button type="button" class="btn btn-secondary" id="btn-test-notif">🔔 发送测试提醒</button>
+              <button type="button" class="btn btn-accent" id="btn-download-ics">📅 导出手机/Mac日历提醒 (.ics)</button>
+            </div>
+          </form>
+
+          <div class="review-advice-box" id="review-advice-box">
+            <h3>📌 艾宾浩斯今日复习建议</h3>
+            <p id="review-advice-text">正在分析练习记录…</p>
+          </div>
+        </div>
+
+        <!-- 2. 纸质卷口算小闹钟（配合打印出的题单使用） -->
+        <div class="card timer-card">
+          <div class="card-head">
+            <h3>纸质卷「口算小闹钟」</h3>
+            <span class="tag tag-orange">打印配套</span>
+          </div>
+          <p class="card-desc">打印好题单后，点下面开始倒计时！到点柔和响铃，还能直接记录用时并给今天盖章打卡。</p>
+
+          <div class="timer-presets">
+            <button type="button" class="chip-btn" data-mins="2">2 分钟</button>
+            <button type="button" class="chip-btn is-active" data-mins="3">3 分钟（推荐）</button>
+            <button type="button" class="chip-btn" data-mins="5">5 分钟</button>
+            <button type="button" class="chip-btn" data-mins="8">8 分钟</button>
+          </div>
+
+          <div class="timer-display-wrap">
+            <div class="timer-ring" id="timer-ring" style="--deg: 360deg;">
+              <div class="timer-digits" id="timer-digits">03:00</div>
+              <div class="timer-sub" id="timer-sub">准备好铅笔和题单了吗？</div>
+            </div>
+          </div>
+
+          <div class="timer-actions">
+            <button type="button" class="btn btn-primary" id="btn-timer-start">▶ 开始计时</button>
+            <button type="button" class="btn btn-secondary" id="btn-timer-reset">↺ 重置</button>
+            <button type="button" class="btn btn-accent" id="btn-paper-checkin">🏅 提前做完 · 打卡盖章</button>
+          </div>
+        </div>
+
+        <!-- 3. 最近14天打卡墙 & 成长勋章 -->
+        <div class="card checkin-card">
+          <div class="card-head">
+            <h3>14天成长打卡墙 &amp; 小勋章</h3>
+            <span class="tag tag-green" id="checkin-total-badge">累计 0 份卷</span>
+          </div>
+
+          <div class="checkin-grid" id="checkin-grid"></div>
+
+          <div class="badge-wall" id="badge-wall"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer no-print">
+    <p>算术小飞船 · 所有练习记录与提醒设置均保存在本机浏览器中，离线可用，零广告无打扰。</p>
+  </footer>
+
+  <!-- 原生模态弹窗：练习完成庆贺 / 确认清空记录 -->
+  <dialog id="app-dialog" closedby="any" aria-labelledby="dialog-title">
+    <div class="dialog-content">
+      <div class="dialog-head">
+        <h1 id="dialog-title">太棒啦！</h1>
+        <form method="dialog">
+          <button type="submit" value="close" class="icon-close-btn" aria-label="关闭弹窗">✕</button>
+        </form>
+      </div>
+      <div id="dialog-body" class="dialog-body"></div>
+      <form method="dialog" class="dialog-actions" id="dialog-actions">
+        <button type="submit" value="ok" class="btn btn-primary" autofocus>太好啦</button>
+      </form>
+    </div>
+  </dialog>
+
+  <script defer src="math-engine.js"></script>
+  <script defer src="svg-helpers.js"></script>
+  <script defer src="reminder.js"></script>
+  <script defer src="app.js"></script>
+</body>
+</html>
