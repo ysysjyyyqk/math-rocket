@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="算术小飞船">
@@ -24,20 +25,27 @@
 
       <nav class="main-tabs" aria-label="功能模块切换">
         <button type="button" class="tab-btn is-active" data-tab="print" aria-pressed="true">
-          <span aria-hidden="true">🖨️</span> 动态打印题单
+          <span aria-hidden="true">🖨️</span> 动态打印
         </button>
         <button type="button" class="tab-btn" data-tab="learn" aria-pressed="false">
-          <span aria-hidden="true">🧠</span> 凑十速记秘籍
+          <span aria-hidden="true">🧠</span> 凑十秘籍
         </button>
         <button type="button" class="tab-btn" data-tab="practice" aria-pressed="false">
-          <span aria-hidden="true">⚡</span> 在线闯关与热力图
+          <span aria-hidden="true">⚡</span> 平板闯关
+        </button>
+        <button type="button" class="tab-btn" data-tab="diagnosis" aria-pressed="false">
+          <span aria-hidden="true">📊</span> 学情诊断
         </button>
         <button type="button" class="tab-btn" data-tab="reminder" aria-pressed="false">
-          <span aria-hidden="true">⏰</span> 提醒与打卡
+          <span aria-hidden="true">⏰</span> 提醒打卡
         </button>
       </nav>
 
       <div class="header-badges">
+        <button type="button" class="pill-stat pill-sync" id="btn-family-open" aria-label="家庭同步与孩子档案">
+          <span id="header-avatar" aria-hidden="true">☁️</span>
+          <span id="header-sync-label">开启云同步</span>
+        </button>
         <button type="button" class="pill-stat" id="btn-sound-toggle" aria-label="切换音效开关">
           <span id="sound-icon" aria-hidden="true">🔊</span>
           <span id="sound-label">音效开</span>
@@ -96,8 +104,8 @@
                 <span>加减互逆，综合提速</span>
               </button>
               <button type="button" class="stage-chip stage-chip--weak" data-stage="weak">
-                <strong>🎯 薄弱错题特训卷</strong>
-                <span id="weak-chip-desc">优先抽取卡壳/标红题</span>
+                <strong>🎯 举一反三 · 薄弱特训卷</strong>
+                <span id="weak-chip-desc">自动结合慢题/错题生成举一反三题单</span>
               </button>
             </div>
 
@@ -456,6 +464,7 @@
 
             <div class="quiz-controls-inline">
               <select id="quiz-stage-select" aria-label="选择在线练习关卡">
+                <option value="adaptive">🎯 举一反三智能特训（越用越懂你）</option>
                 <option value="make10">第1关：凑十好朋友</option>
                 <option value="within10">第2关：10以内加减法</option>
                 <option value="carry20" selected>第3关：20以内进位加（8+5、6+7）</option>
@@ -499,6 +508,7 @@
             <div class="quiz-arena">
               <!-- 左栏：超大题目 + 读题 + 智能凑十提示 -->
               <div class="quiz-main-col">
+                <div class="quiz-reason-pill" id="quiz-reason-pill" hidden></div>
                 <div class="quiz-prompt-row">
                   <div class="quiz-prompt" id="quiz-prompt">8 + 5 = <span class="quiz-answer-slot" id="quiz-answer-slot">?</span></div>
                 </div>
@@ -583,7 +593,121 @@
       </div>
     </section>
 
-    <!-- ==================== 视图 4：学习提醒、纸质卷计时器 & 打卡墙 ==================== -->
+    <!-- ==================== 视图 4：学情诊断 & 举一反三智能出题 ==================== -->
+    <section class="tab-panel" id="panel-diagnosis" hidden aria-labelledby="diagnosis-heading">
+      <div class="diag-container">
+        <div class="section-intro">
+          <div>
+            <h2 id="diagnosis-heading">📊 学情诊断与「举一反三」智能特训</h2>
+            <p id="diag-subtitle">自动追踪每道题的思考反应时间、退格犹豫、提示依赖与错误模式，越用越懂孩子的薄弱点。</p>
+          </div>
+          <div class="diag-head-actions">
+            <button type="button" class="btn btn-secondary" id="btn-diag-refresh">🔄 刷新诊断</button>
+            <button type="button" class="btn btn-primary" id="btn-diag-open-sync">☁️ 家庭同步管理</button>
+          </div>
+        </div>
+
+        <!-- 尚未开启云同步时的温馨引导条 -->
+        <div class="card diag-cloud-cta" id="diag-cloud-cta" hidden>
+          <div class="cta-copy">
+            <h3>开启家庭同步码，平板做题 ↔ 电脑一键打印错题卷！</h3>
+            <p>免费生成一个 6 位家庭同步码，即可把小朋友在 iPad 的每道慢题、错题与举一反三画像永久存到你的云端数据库，跨设备实时同步。</p>
+          </div>
+          <button type="button" class="btn btn-primary" id="btn-cta-enable-cloud">🚀 立即免费开启云同步</button>
+        </div>
+
+        <!-- 4 张核心学情 KPI -->
+        <div class="diag-kpi-grid" id="diag-kpi-grid">
+          <div class="card kpi-card">
+            <span class="kpi-label">累计在线作答</span>
+            <strong class="kpi-value" id="kpi-total">0 题</strong>
+            <small class="kpi-sub" id="kpi-carry">进位核心已掌握 0 / 36</small>
+          </div>
+          <div class="card kpi-card">
+            <span class="kpi-label">一次答对率</span>
+            <strong class="kpi-value kpi-green" id="kpi-acc">--</strong>
+            <small class="kpi-sub">独立一次做对占比</small>
+          </div>
+          <div class="card kpi-card">
+            <span class="kpi-label">独立秒答率</span>
+            <strong class="kpi-value kpi-blue" id="kpi-fast">--</strong>
+            <small class="kpi-sub">≤3.6秒·无提示·无退格</small>
+          </div>
+          <div class="card kpi-card">
+            <span class="kpi-label">平均首键反应</span>
+            <strong class="kpi-value kpi-orange" id="kpi-first-sec">--</strong>
+            <small class="kpi-sub" id="kpi-weak-cnt">待攻克薄弱题 0 道</small>
+          </div>
+        </div>
+
+        <!-- 智能诊断结论卡 -->
+        <div class="card diag-insights-card">
+          <div class="card-head">
+            <h3>🧠 家长专属学情结论</h3>
+            <span class="tag tag-orange">自动归因</span>
+          </div>
+          <ul class="diag-insight-list" id="diag-insight-list">
+            <li>正在分析学习记录…</li>
+          </ul>
+        </div>
+
+        <div class="diag-main-grid">
+          <!-- 左：知识点薄弱度排行 -->
+          <div class="card">
+            <div class="card-head">
+              <h3>知识点掌握雷达（由弱到强）</h3>
+              <span class="tag tag-blue">找准根因</span>
+            </div>
+            <div class="skill-list" id="diag-skill-list">
+              <p class="empty-hint">让孩子在「平板闯关」做完 1 组 10 题，这里会自动列出最薄弱的知识点与指导建议。</p>
+            </div>
+          </div>
+
+          <!-- 右：举一反三智能组卷预览 -->
+          <div class="card">
+            <div class="card-head">
+              <h3>🎯 举一反三智能题组（4-3-2-1 配比）</h3>
+              <span class="tag tag-green">越用越精准</span>
+            </div>
+            <p class="card-desc">自动围绕孩子的薄弱原题，按 <strong>40% 薄弱原题 + 30% 交换律/互逆/同招/地基变式 + 20% 拓展 + 10% 信心保底</strong> 实时生成。</p>
+
+            <div class="adaptive-actions">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-adaptive-regen">🔄 换一组题</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-adaptive-quiz">⚡ 马上平板闯关</button>
+              <button type="button" class="btn btn-accent btn-sm" id="btn-adaptive-print">🖨️ 生成举一反三打印卷</button>
+            </div>
+
+            <div class="adaptive-preview-list" id="adaptive-preview-list"></div>
+          </div>
+        </div>
+
+        <!-- 最近慢题/错题作答明细 -->
+        <div class="card">
+          <div class="card-head">
+            <h3>📝 最近卡壳 / 错题 / 犹豫作答明细</h3>
+            <span class="tag tag-orange">看清错因</span>
+          </div>
+          <div class="notable-table-wrap" role="region" aria-label="最近卡壳与错题明细" tabindex="0">
+            <table class="notable-table">
+              <thead>
+                <tr>
+                  <th>算式</th>
+                  <th>结果</th>
+                  <th>首键思考 / 总耗时</th>
+                  <th>退格与提示</th>
+                  <th>孩子曾错填</th>
+                </tr>
+              </thead>
+              <tbody id="diag-notable-tbody">
+                <tr><td colspan="5" class="empty-td">暂无作答明细</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 视图 5：学习提醒、纸质卷计时器 & 打卡墙 ==================== -->
     <section class="tab-panel" id="panel-reminder" hidden aria-labelledby="reminder-heading">
       <div class="reminder-layout">
         <!-- 1. 每日定时提醒配置 + 导出 .ics 日历 -->
@@ -685,8 +809,136 @@
   </main>
 
   <footer class="app-footer no-print">
-    <p>算术小飞船 · 所有练习记录与提醒设置均保存在本机浏览器中，离线可用，零广告无打扰。</p>
+    <p>算术小飞船 · 支持家庭云同步与本地离线使用，零广告无打扰。</p>
   </footer>
+
+  <!-- 原生模态弹窗：家庭同步码 & 多孩子档案管理 -->
+  <dialog id="family-dialog" closedby="any" aria-labelledby="family-dialog-title">
+    <div class="dialog-content family-dialog-content">
+      <div class="dialog-head">
+        <h1 id="family-dialog-title">☁️ 家庭同步与孩子档案</h1>
+        <form method="dialog">
+          <button type="submit" value="close" class="icon-close-btn" aria-label="关闭窗口">✕</button>
+        </form>
+      </div>
+
+      <!-- 未连接家庭码视图 -->
+      <div id="family-setup-view">
+        <p class="card-desc">创建一个 <strong>6 位家庭同步码</strong>，在 iPad / 手机 / 电脑输入同一个码即可实时同步孩子的错题热力图、薄弱诊断与举一反三题单。</p>
+
+        <div class="family-tabs" role="tablist">
+          <button type="button" class="chip-btn is-active" data-fam-mode="create">✨ 首次创建家庭码</button>
+          <button type="button" class="chip-btn" data-fam-mode="join">🔗 已有家庭码（跨设备绑定）</button>
+        </div>
+
+        <form id="form-family-create" class="family-form">
+          <div class="field">
+            <label for="fam-child-name">小朋友昵称</label>
+            <input type="text" id="fam-child-name" placeholder="例如：乐乐" value="乐乐" maxlength="16" required>
+          </div>
+          <div class="field">
+            <label>选择小朋友头像</label>
+            <div class="avatar-picker" id="create-avatar-picker" role="group" aria-label="选择头像">
+              <button type="button" class="avatar-opt is-selected" data-avatar="🚀">🚀</button>
+              <button type="button" class="avatar-opt" data-avatar="🐱">🐱</button>
+              <button type="button" class="avatar-opt" data-avatar="🐶">🐶</button>
+              <button type="button" class="avatar-opt" data-avatar="🐼">🐼</button>
+              <button type="button" class="avatar-opt" data-avatar="🦊">🦊</button>
+              <button type="button" class="avatar-opt" data-avatar="🐰">🐰</button>
+              <button type="button" class="avatar-opt" data-avatar="🦁">🦁</button>
+              <button type="button" class="avatar-opt" data-avatar="🦄">🦄</button>
+            </div>
+          </div>
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="fam-grade">年级</label>
+              <select id="fam-grade">
+                <option value="幼小衔接">幼小衔接</option>
+                <option value="一年级" selected>一年级</option>
+                <option value="二年级">二年级</option>
+                <option value="三年级">三年级</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="fam-pin">家长锁（可选 4 位数字）</label>
+              <input type="text" id="fam-pin" inputmode="numeric" pattern="[0-9]*" placeholder="留空不设锁" maxlength="6">
+            </div>
+          </div>
+          <p class="form-err" id="fam-create-err" hidden></p>
+          <button type="submit" class="btn btn-primary full-btn">🚀 创建并自动同步本机数据</button>
+        </form>
+
+        <form id="form-family-join" class="family-form" hidden>
+          <div class="field">
+            <label for="fam-join-code">输入 6 位家庭同步码</label>
+            <input type="text" id="fam-join-code" placeholder="例如：K7M9P2" maxlength="16" autocomplete="off" required>
+          </div>
+          <p class="form-err" id="fam-join-err" hidden></p>
+          <button type="submit" class="btn btn-primary full-btn">🔗 绑定家庭并同步数据</button>
+        </form>
+      </div>
+
+      <!-- 已连接家庭码视图：头像切换 + 添加二宝 + 家长锁 -->
+      <div id="family-manage-view" hidden>
+        <div class="family-code-box">
+          <div>
+            <small>家庭同步码（在平板/手机输入即可同步）</small>
+            <strong id="display-family-code">------</strong>
+          </div>
+          <button type="button" class="btn btn-sm btn-secondary" id="btn-copy-code">📋 复制</button>
+        </div>
+
+        <h2 class="sub-head">点击头像切换小朋友</h2>
+        <div class="student-cards" id="student-cards"></div>
+
+        <details class="mini-tip" id="add-student-details">
+          <summary>➕ 添加新的小朋友档案（多娃切换）</summary>
+          <form id="form-add-student" class="family-form compact-form">
+            <div class="form-grid-2">
+              <div class="field">
+                <label for="add-st-name">昵称</label>
+                <input type="text" id="add-st-name" placeholder="例如：果果" maxlength="16" required>
+              </div>
+              <div class="field">
+                <label for="add-st-avatar">头像</label>
+                <select id="add-st-avatar">
+                  <option value="🐱">🐱 小猫</option>
+                  <option value="🐶">🐶 小狗</option>
+                  <option value="🐼">🐼 熊猫</option>
+                  <option value="🐰">🐰 兔子</option>
+                  <option value="🦊">🦊 狐狸</option>
+                  <option value="🚀">🚀 飞船</option>
+                </select>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-sm btn-primary">确认添加</button>
+          </form>
+        </details>
+
+        <details class="mini-tip">
+          <summary>🔒 家长数字锁设置（防止孩子误清空记录）</summary>
+          <form id="form-set-pin" class="family-form compact-form">
+            <div class="form-grid-2">
+              <div class="field" id="old-pin-field" hidden>
+                <label for="pin-old">原密码</label>
+                <input type="text" id="pin-old" inputmode="numeric" maxlength="6" placeholder="原4位数字">
+              </div>
+              <div class="field">
+                <label for="pin-new">新家长锁（留空可关闭）</label>
+                <input type="text" id="pin-new" inputmode="numeric" maxlength="6" placeholder="例如：1234">
+              </div>
+            </div>
+            <p class="form-err" id="pin-msg" hidden></p>
+            <button type="submit" class="btn btn-sm btn-secondary">保存家长锁</button>
+          </form>
+        </details>
+
+        <div class="family-footer-actions">
+          <button type="button" class="btn btn-sm btn-ghost" id="btn-family-logout">退出本设备同步</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
 
   <!-- 原生模态弹窗：练习完成庆贺 / 确认清空记录 -->
   <dialog id="app-dialog" closedby="any" aria-labelledby="dialog-title">
@@ -707,6 +959,7 @@
   <script defer src="math-engine.js"></script>
   <script defer src="svg-helpers.js"></script>
   <script defer src="reminder.js"></script>
+  <script defer src="api-client.js"></script>
   <script defer src="app.js"></script>
 </body>
 </html>

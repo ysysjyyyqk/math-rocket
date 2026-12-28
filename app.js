@@ -5,11 +5,13 @@
 (function () {
   'use strict';
 
-  const { MathEngine, SvgHelpers, ReminderKit } = window;
+  const { MathEngine, SvgHelpers, ReminderKit, ApiClient } = window;
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
   let state = MathEngine.loadState();
+  let lastAdaptiveSet = null; // 缓存最近一次服务端生成的「举一反三」题组
+  let selectedCreateAvatar = '🚀';
 
   // 当前打印配置状态
   const printConfig = {
@@ -37,17 +39,22 @@
   let dialogResolve = null;
 
   // Modern Web Guidance: closedby="any" 在 Safari 上的 light-dismiss 降级方案
-  if (dialogEl && !('closedBy' in HTMLDialogElement.prototype)) {
+  function attachLightDismissFallback(dlg) {
+    if (!dlg || ('closedBy' in HTMLDialogElement.prototype)) return;
     const outside = (e) => {
-      const r = dialogEl.getBoundingClientRect();
+      const r = dlg.getBoundingClientRect();
       return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
     };
     let pressedOutside = false;
-    dialogEl.addEventListener('pointerdown', (e) => { pressedOutside = outside(e); });
-    dialogEl.addEventListener('pointerup', (e) => {
-      if (pressedOutside && outside(e)) dialogEl.close('');
+    dlg.addEventListener('pointerdown', (e) => { pressedOutside = outside(e); });
+    dlg.addEventListener('pointerup', (e) => {
+      if (pressedOutside && outside(e)) dlg.close('');
     });
   }
+
+  attachLightDismissFallback(dialogEl);
+  const familyDialogEl = $('#family-dialog');
+  attachLightDismissFallback(familyDialogEl);
 
   if (dialogEl) {
     dialogEl.addEventListener('close', () => {
@@ -99,6 +106,8 @@
     });
     if (tabName === 'practice') {
       renderHeatmap();
+    } else if (tabName === 'diagnosis') {
+      refreshDiagnosisView();
     } else if (tabName === 'reminder') {
       renderReminderUI();
       renderCheckinWall();
@@ -110,13 +119,27 @@
     $('#sound-icon').textContent = state.soundEnabled ? '🔊' : '🔇';
     $('#sound-label').textContent = state.soundEnabled ? '音效开' : '已静音';
 
+    const syncBtn = $('#btn-family-open');
+    const avatarEl = $('#header-avatar');
+    const syncLabelEl = $('#header-sync-label');
+    const activeStudent = ApiClient && ApiClient.getActiveStudent();
+    if (activeStudent) {
+      syncBtn.classList.add('is-connected');
+      avatarEl.textContent = activeStudent.avatar || '🚀';
+      syncLabelEl.textContent = `${activeStudent.name} · 已同步`;
+    } else {
+      syncBtn.classList.remove('is-connected');
+      avatarEl.textContent = '☁️';
+      syncLabelEl.textContent = ApiClient && ApiClient.isBackendAvailable() ? '开启云同步' : '本地模式';
+    }
+
     const weakList = MathEngine.getWeakAndSlowFacts(state);
     const weakDesc = $('#weak-chip-desc');
     if (weakList.length > 0) {
       const sample = weakList.slice(0, 3).map((w) => w.id).join('、');
-      weakDesc.textContent = `已发现 ${weakList.length} 道需加强（如 ${sample}）`;
+      weakDesc.textContent = `已发现 ${weakList.length} 道需加强（如 ${sample}），支持举一反三`;
     } else {
-      weakDesc.textContent = '暂无标红题，将精选高频易错进位题';
+      weakDesc.textContent = '结合慢题/错题智能生成举一反三题单';
     }
   }
 
@@ -185,8 +208,21 @@
     $('#chk-mono-ink').checked = printConfig.monoInk;
   }
 
-  function regeneratePrintSheet() {
+  async function regeneratePrintSheet() {
     printConfig.seedCode = Math.floor(100 + Math.random() * 899);
+    const activeStudent = ApiClient && ApiClient.getActiveStudent();
+    if (printConfig.stage === 'weak' && activeStudent && ApiClient.isBackendAvailable()) {
+      try {
+        const res = await ApiClient.fetchAdaptiveSet(activeStudent.id, printConfig.count, true);
+        if (res && Array.isArray(res.problems) && res.problems.length > 0) {
+          currentPrintProblems = hydrateServerProblems(res.problems);
+          renderPrintSheet('举一反三 · 专属薄弱特训卷');
+          return;
+        }
+      } catch {
+        // fallback to local
+      }
+    }
     currentPrintProblems = MathEngine.generateProblems(
       printConfig.stage,
       printConfig.count,
@@ -200,14 +236,32 @@
     renderPrintSheet();
   }
 
-  function renderPrintSheet() {
+  function hydrateServerProblems(serverProblems) {
+    return serverProblems.map((p, idx) => {
+      const item = {
+        id: p.id,
+        a: p.a,
+        b: p.b,
+        op: p.op,
+        ans: p.ans,
+        kind: p.kind || 'normal',
+        reasonTag: p.reason_tag || '',
+        reasonLabel: p.reason_label || '',
+        index: idx + 1,
+      };
+      item.analysis = MathEngine.analyzeProblem(item);
+      return item;
+    });
+  }
+
+  function renderPrintSheet(overrideTitle = '') {
     const meta = MathEngine.STAGE_META[printConfig.stage] || MathEngine.STAGE_META.carry20;
     const sheet = $('#a4-sheet');
     const answerSheet = $('#answer-sheet');
     const problemsGrid = $('#sheet-problems');
 
     // 标题与日期
-    let title = meta.printTitle;
+    let title = overrideTitle || meta.printTitle;
     if (printConfig.stage === 'carry20' && printConfig.carryFocus !== 'all') {
       const focusLabels = {
         '9': '20以内进位加法（专攻9加几 · 凑十法）',
@@ -280,6 +334,10 @@
 
   function handlePrintAction() {
     MathEngine.recordPrintOrPaperCheckin(state);
+    const activeStudent = ApiClient && ApiClient.getActiveStudent();
+    if (activeStudent && ApiClient.isBackendAvailable()) {
+      ApiClient.logPaperCheckin(activeStudent.id, null, MathEngine.getTodayStr()).catch(() => {});
+    }
     updateHeaderStats();
     window.print();
   }
@@ -519,6 +577,9 @@
     correctCount: 0,
     wrongIds: [],
     qStartTime: 0,
+    firstKeyMs: 0,
+    backspaceCount: 0,
+    currentWrongInputs: [],
     qTimerId: null,
     hintTimerId: null,
     hintLevel: 0,
@@ -540,6 +601,11 @@
     const valid = ['sky', 'meadow', 'space'].includes(theme) ? theme : 'sky';
     state.kidTheme = valid;
     MathEngine.saveState(state);
+
+    const activeStudent = ApiClient && ApiClient.getActiveStudent();
+    if (activeStudent && ApiClient.isBackendAvailable() && activeStudent.kid_theme !== valid) {
+      ApiClient.updateStudent(activeStudent.id, { kid_theme: valid }).catch(() => {});
+    }
 
     const card = $('#quiz-card');
     if (card) card.dataset.theme = valid;
@@ -614,11 +680,29 @@
     }
   }
 
-  function startQuizSession() {
+  async function startQuizSession(customProblems = null) {
     clearInterval(quiz.qTimerId);
     clearTimeout(quiz.hintTimerId);
     const stage = $('#quiz-stage-select').value;
-    quiz.problems = MathEngine.generateProblems(stage, 10, { boostWeak: true }, state);
+
+    if (Array.isArray(customProblems) && customProblems.length > 0) {
+      quiz.problems = customProblems;
+    } else if (stage === 'adaptive') {
+      const activeStudent = ApiClient && ApiClient.getActiveStudent();
+      if (activeStudent && ApiClient.isBackendAvailable()) {
+        try {
+          const res = await ApiClient.fetchAdaptiveSet(activeStudent.id, 10, true);
+          quiz.problems = hydrateServerProblems(res.problems || []);
+        } catch {
+          quiz.problems = MathEngine.generateProblems('weak', 10, { boostWeak: true }, state);
+        }
+      } else {
+        quiz.problems = MathEngine.generateProblems('weak', 10, { boostWeak: true }, state);
+      }
+    } else {
+      quiz.problems = MathEngine.generateProblems(stage, 10, { boostWeak: true }, state);
+    }
+
     quiz.active = true;
     quiz.idx = 0;
     quiz.input = '';
@@ -641,6 +725,19 @@
     quiz.input = '';
     quiz.hintLevel = 0;
     quiz.qStartTime = Date.now();
+    quiz.firstKeyMs = 0;
+    quiz.backspaceCount = 0;
+    quiz.currentWrongInputs = [];
+
+    const reasonPill = $('#quiz-reason-pill');
+    if (reasonPill) {
+      if (p.reasonLabel) {
+        reasonPill.textContent = `🎯 ${p.reasonLabel}`;
+        reasonPill.hidden = false;
+      } else {
+        reasonPill.hidden = true;
+      }
+    }
 
     const pct = Math.round((quiz.idx / quiz.problems.length) * 100);
     $('#quiz-progress-fill').style.setProperty('--pct', `${pct}%`);
@@ -730,6 +827,26 @@
         $('#quiz-correct-text').textContent = String(quiz.correctCount);
       }
       MathEngine.recordAnswer(state, p.id, isFirstTry, elapsedMs);
+      const activeStudent = ApiClient && ApiClient.getActiveStudent();
+      if (activeStudent && ApiClient.isBackendAvailable()) {
+        ApiClient.logAttempt(activeStudent.id, {
+          fact_id: p.id,
+          a: p.a,
+          b: p.b,
+          op: p.op,
+          ans: p.ans,
+          kind: p.kind || 'normal',
+          stage: $('#quiz-stage-select').value || 'carry20',
+          is_correct: isFirstTry,
+          first_key_ms: quiz.firstKeyMs || elapsedMs,
+          total_ms: elapsedMs,
+          backspace_count: quiz.backspaceCount,
+          hint_level: quiz.hintLevel,
+          wrong_inputs: quiz.currentWrongInputs,
+          source: 'online',
+          date_str: MathEngine.getTodayStr(),
+        }).catch(() => {});
+      }
       updateHeaderStats();
       renderHeatmap();
 
@@ -746,6 +863,7 @@
         showCurrentQuizQuestion();
       }, 720);
     } else {
+      quiz.currentWrongInputs.push(val);
       if (!quiz.wrongIds.includes(p.id)) {
         quiz.wrongIds.push(p.id);
         MathEngine.recordAnswer(state, p.id, false, elapsedMs);
@@ -765,6 +883,7 @@
       startQuizSession();
     }
     if (key === 'backspace') {
+      if (quiz.input.length > 0) quiz.backspaceCount += 1;
       quiz.input = quiz.input.slice(0, -1);
       renderQuizPrompt();
       return;
@@ -774,6 +893,9 @@
       return;
     }
     if (/^\d$/.test(key) && quiz.input.length < 2) {
+      if (quiz.firstKeyMs === 0) {
+        quiz.firstKeyMs = Date.now() - quiz.qStartTime;
+      }
       quiz.input += key;
       renderQuizPrompt();
     }
@@ -867,8 +989,235 @@
     }
     state.stats[factId] = prev;
     MathEngine.saveState(state);
+    const activeStudent = ApiClient && ApiClient.getActiveStudent();
+    if (activeStudent && ApiClient.isBackendAvailable()) {
+      const m = factId.match(/^(\d+)([+-])(\d+)$/);
+      if (m) {
+        const a = Number(m[1]);
+        const op = m[2];
+        const b = Number(m[3]);
+        ApiClient.markFact(activeStudent.id, {
+          fact_id: factId,
+          a,
+          b,
+          op,
+          ans: op === '+' ? a + b : a - b,
+          kind: 'normal',
+          manual_mark: prev.manualMark,
+        }).catch(() => {});
+      }
+    }
     updateHeaderStats();
     renderHeatmap();
+  }
+
+  /* ==================== 视图 4：云端学情诊断 & 举一反三 ==================== */
+
+  function buildLocalDiagnosisFallback() {
+    const weakList = MathEngine.getWeakAndSlowFacts(state);
+    let totalAttempts = 0;
+    let totalCorrect = 0;
+    let totalMs = 0;
+    let masteredCarry = 0;
+
+    for (const f of MathEngine.CORE_CARRY_FACTS) {
+      const st = state.stats[f.id];
+      if (MathEngine.getFactStatus(st) === 'mastered') masteredCarry++;
+    }
+    for (const st of Object.values(state.stats || {})) {
+      totalAttempts += st.attempts || 0;
+      totalCorrect += st.correct || 0;
+      totalMs += st.totalMs || 0;
+    }
+    const insights = totalAttempts === 0
+      ? ['开启上方「家庭同步码」并让孩子在平板闯关做 1 组 10 题后，这里会自动呈现知识点根因分析与举一反三专属题组！']
+      : [`本地已记录 ${totalAttempts} 次作答，发现 ${weakList.length} 道需加强题。开启云同步后可记录每次首键耗时、退格犹豫与错填模式，并在所有设备实时同步！`];
+
+    return {
+      summary: {
+        total_attempts: totalAttempts,
+        accuracy_pct: totalAttempts ? Math.round((totalCorrect / totalAttempts) * 100) : 0,
+        fast_independent_pct: 0,
+        avg_first_sec: totalAttempts ? Number((totalMs / totalAttempts / 1000).toFixed(1)) : 0,
+        mastered_carry_count: masteredCarry,
+        total_carry_count: 36,
+        weak_fact_count: weakList.length,
+      },
+      insights,
+      skills: [],
+      recent_notable: [],
+    };
+  }
+
+  async function refreshDiagnosisView() {
+    const activeStudent = ApiClient && ApiClient.getActiveStudent();
+    const isCloud = Boolean(activeStudent && ApiClient.isBackendAvailable());
+    $('#diag-cloud-cta').hidden = isCloud || !(ApiClient && ApiClient.isBackendAvailable());
+
+    let report;
+    if (isCloud) {
+      try {
+        report = await ApiClient.fetchDiagnosis(activeStudent.id);
+      } catch {
+        report = buildLocalDiagnosisFallback();
+      }
+    } else {
+      report = buildLocalDiagnosisFallback();
+    }
+
+    const s = report.summary;
+    $('#kpi-total').textContent = `${s.total_attempts} 题`;
+    $('#kpi-carry').textContent = `进位核心已掌握 ${s.mastered_carry_count} / ${s.total_carry_count}`;
+    $('#kpi-acc').textContent = s.total_attempts ? `${s.accuracy_pct}%` : '--';
+    $('#kpi-fast').textContent = (isCloud && s.total_attempts) ? `${s.fast_independent_pct}%` : '--';
+    $('#kpi-first-sec').textContent = s.total_attempts ? `${s.avg_first_sec}s` : '--';
+    $('#kpi-weak-cnt').textContent = `待攻克薄弱/慢题 ${s.weak_fact_count} 道`;
+
+    $('#diag-insight-list').innerHTML = (report.insights || [])
+      .map((line) => `<li>${line}</li>`)
+      .join('');
+
+    const skillListEl = $('#diag-skill-list');
+    if (report.skills && report.skills.length > 0) {
+      skillListEl.innerHTML = report.skills
+        .map((sk) => {
+          const exHtml = sk.weak_examples && sk.weak_examples.length > 0
+            ? `<div class="skill-examples">${sk.weak_examples.map((ex) => `<span class="skill-ex-chip">${ex}</span>`).join('')}</div>`
+            : '';
+          const metaParts = [`掌握 ${sk.mastery_score} 分`];
+          if (sk.accuracy_pct !== null) metaParts.push(`正确率 ${sk.accuracy_pct}%`);
+          if (sk.avg_first_sec !== null) metaParts.push(`首键 ${sk.avg_first_sec}s`);
+          return `
+            <div class="skill-row">
+              <div class="skill-row-head">
+                <strong>${sk.name}</strong>
+                <span class="skill-meta">${metaParts.join(' · ')}</span>
+              </div>
+              <div class="skill-bar">
+                <div class="skill-bar-fill is-${sk.level}" style="--score: ${Math.max(8, Math.min(100, sk.mastery_score))}%;"></div>
+              </div>
+              <p class="skill-advice">${sk.advice}</p>
+              ${exHtml}
+            </div>
+          `;
+        })
+        .join('');
+    } else {
+      skillListEl.innerHTML = '<p class="empty-hint">孩子在云同步状态下完成 1 组「平板闯关」后，这里会按知识点列出薄弱度雷达和针对性教学建议。</p>';
+    }
+
+    const tbody = $('#diag-notable-tbody');
+    if (report.recent_notable && report.recent_notable.length > 0) {
+      tbody.innerHTML = report.recent_notable
+        .map((n) => {
+          const resBadge = n.is_correct ? '🟡 偏慢/用提示' : '🔴 答错';
+          const wrongs = n.wrong_inputs && n.wrong_inputs.length > 0 ? n.wrong_inputs.join('、') : '—';
+          const hintLabel = n.hint_level === 0 ? '无提示' : `${n.hint_level}级提示`;
+          return `
+            <tr>
+              <td><strong>${n.fact_id} = ${n.ans}</strong></td>
+              <td>${resBadge}</td>
+              <td>${n.first_sec}s / ${n.total_sec}s</td>
+              <td>退格 ${n.backspace_count} 次 · ${hintLabel}</td>
+              <td>${wrongs}</td>
+            </tr>
+          `;
+        })
+        .join('');
+    } else {
+      tbody.innerHTML = '<tr><td colspan="5" class="empty-td">暂无卡壳或错题记录</td></tr>';
+    }
+
+    await loadAdaptivePreview();
+  }
+
+  async function loadAdaptivePreview() {
+    const activeStudent = ApiClient && ApiClient.getActiveStudent();
+    let problems = [];
+    if (activeStudent && ApiClient.isBackendAvailable()) {
+      try {
+        const res = await ApiClient.fetchAdaptiveSet(activeStudent.id, 12, true);
+        problems = hydrateServerProblems(res.problems || []);
+      } catch {
+        problems = MathEngine.generateProblems('weak', 12, { boostWeak: true }, state);
+      }
+    } else {
+      problems = MathEngine.generateProblems('weak', 12, { boostWeak: true }, state);
+    }
+
+    lastAdaptiveSet = problems;
+    const container = $('#adaptive-preview-list');
+    container.innerHTML = problems
+      .map((p) => {
+        const expr = p.kind === 'make10-blank'
+          ? `${p.a} + ( ) = 10`
+          : `${p.a} ${p.op === '-' ? '−' : '+'} ${p.b} = ?`;
+        const tagCls = p.reasonTag || 'core';
+        const tagLabel = p.reasonLabel || '精选薄弱加强';
+        return `
+          <div class="adapt-chip">
+            <strong>${expr}</strong>
+            <span class="adapt-tag adapt-tag--${tagCls}">${tagLabel}</span>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  /* ==================== 家庭同步码与多孩子档案管理 ==================== */
+
+  function renderFamilyDialog() {
+    const fam = ApiClient && ApiClient.getFamily();
+    const setupView = $('#family-setup-view');
+    const manageView = $('#family-manage-view');
+
+    if (!fam) {
+      setupView.hidden = false;
+      manageView.hidden = true;
+      return;
+    }
+
+    setupView.hidden = true;
+    manageView.hidden = false;
+    $('#display-family-code').textContent = fam.family_code;
+    $('#old-pin-field').hidden = !fam.has_parent_pin;
+
+    const active = ApiClient.getActiveStudent();
+    const cardsEl = $('#student-cards');
+    cardsEl.innerHTML = fam.students
+      .map((st) => `
+        <button type="button" class="student-card-btn ${active && st.id === active.id ? 'is-active' : ''}" data-student-id="${st.id}">
+          <span class="student-card-avatar" aria-hidden="true">${st.avatar}</span>
+          <span class="student-card-name">${st.name}</span>
+          <span class="student-card-grade">${st.grade}</span>
+        </button>
+      `)
+      .join('');
+  }
+
+  async function pullActiveStudentFromCloud() {
+    const st = ApiClient && ApiClient.getActiveStudent();
+    if (!st || !ApiClient.isBackendAvailable()) return;
+    try {
+      const cloud = await ApiClient.fetchStudentState(st.id);
+      state.childName = cloud.student.name;
+      state.kidTheme = cloud.student.kid_theme || state.kidTheme || 'sky';
+      state.soundEnabled = cloud.student.sound_enabled !== false;
+      state.stats = cloud.stats || {};
+      state.checkins = cloud.checkins || {};
+      state.totalPrintedSheets = cloud.totalPrintedSheets || 0;
+      MathEngine.saveState(state);
+
+      $('#input-child-name').value = state.childName || '';
+      applyKidTheme(state.kidTheme);
+      updateHeaderStats();
+      renderPrintSheet();
+      renderHeatmap();
+      renderCheckinWall();
+      renderReminderUI();
+    } catch {
+      // keep local state if offline
+    }
   }
 
   /* ==================== 视图 4：学习提醒、纸质卷闹钟 & 打卡墙 ==================== */
@@ -1016,8 +1365,153 @@
     $('#btn-sound-toggle').addEventListener('click', () => {
       state.soundEnabled = !state.soundEnabled;
       MathEngine.saveState(state);
+      const st = ApiClient && ApiClient.getActiveStudent();
+      if (st && ApiClient.isBackendAvailable()) {
+        ApiClient.updateStudent(st.id, { sound_enabled: state.soundEnabled }).catch(() => {});
+      }
       updateHeaderStats();
       if (state.soundEnabled) ReminderKit.playSound('correct', true);
+    });
+
+    // 家庭同步弹窗打开与切换
+    const openFamilyDialog = () => {
+      renderFamilyDialog();
+      familyDialogEl.showModal();
+    };
+    $('#btn-family-open').addEventListener('click', openFamilyDialog);
+    $('#btn-diag-open-sync').addEventListener('click', openFamilyDialog);
+    $('#btn-cta-enable-cloud').addEventListener('click', openFamilyDialog);
+
+    $$('[data-fam-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.famMode;
+        $$('[data-fam-mode]').forEach((b) => b.classList.toggle('is-active', b === btn));
+        $('#form-family-create').hidden = mode !== 'create';
+        $('#form-family-join').hidden = mode !== 'join';
+      });
+    });
+
+    $('#create-avatar-picker').addEventListener('click', (e) => {
+      const btn = e.target.closest('.avatar-opt');
+      if (!btn) return;
+      selectedCreateAvatar = btn.dataset.avatar;
+      $$('#create-avatar-picker .avatar-opt').forEach((b) => b.classList.toggle('is-selected', b === btn));
+    });
+
+    $('#form-family-create').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errEl = $('#fam-create-err');
+      errEl.hidden = true;
+      try {
+        const { activeStudent } = await ApiClient.createFamily({
+          child_name: $('#fam-child-name').value.trim() || '乐乐',
+          avatar: selectedCreateAvatar,
+          grade: $('#fam-grade').value,
+          parent_pin: $('#fam-pin').value.trim(),
+        });
+        if (activeStudent) {
+          await ApiClient.syncLocalToCloud(activeStudent.id, state).catch(() => {});
+        }
+        await pullActiveStudentFromCloud();
+        renderFamilyDialog();
+        refreshDiagnosisView();
+      } catch (err) {
+        errEl.textContent = err.message || '创建失败，请检查网络连接';
+        errEl.hidden = false;
+      }
+    });
+
+    $('#form-family-join').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errEl = $('#fam-join-err');
+      errEl.hidden = true;
+      try {
+        await ApiClient.joinFamily($('#fam-join-code').value.trim());
+        await pullActiveStudentFromCloud();
+        renderFamilyDialog();
+        refreshDiagnosisView();
+      } catch (err) {
+        errEl.textContent = err.message || '绑定失败，请核对家庭码';
+        errEl.hidden = false;
+      }
+    });
+
+    $('#btn-copy-code').addEventListener('click', async () => {
+      const code = $('#display-family-code').textContent.trim();
+      try {
+        await navigator.clipboard.writeText(code);
+        $('#btn-copy-code').textContent = '✅ 已复制';
+        setTimeout(() => { $('#btn-copy-code').textContent = '📋 复制'; }, 1600);
+      } catch {
+        // fallback ignored
+      }
+    });
+
+    $('#student-cards').addEventListener('click', async (e) => {
+      const btn = e.target.closest('.student-card-btn');
+      if (!btn) return;
+      ApiClient.setActiveStudentId(Number(btn.dataset.studentId));
+      await pullActiveStudentFromCloud();
+      renderFamilyDialog();
+      refreshDiagnosisView();
+    });
+
+    $('#form-add-student').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = $('#add-st-name').value.trim();
+      if (!name) return;
+      await ApiClient.addStudent({ name, avatar: $('#add-st-avatar').value, grade: '一年级' });
+      $('#add-st-name').value = '';
+      $('#add-student-details').open = false;
+      await pullActiveStudentFromCloud();
+      renderFamilyDialog();
+    });
+
+    $('#form-set-pin').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msgEl = $('#pin-msg');
+      msgEl.hidden = true;
+      try {
+        await ApiClient.setParentPin($('#pin-old').value.trim(), $('#pin-new').value.trim());
+        $('#pin-old').value = '';
+        $('#pin-new').value = '';
+        renderFamilyDialog();
+        msgEl.textContent = '✅ 家长锁已更新';
+        msgEl.style.color = 'var(--green)';
+        msgEl.hidden = false;
+      } catch (err) {
+        msgEl.textContent = err.message || '更新失败';
+        msgEl.style.color = 'var(--red)';
+        msgEl.hidden = false;
+      }
+    });
+
+    $('#btn-family-logout').addEventListener('click', async () => {
+      await ApiClient.logoutFamily();
+      updateHeaderStats();
+      renderFamilyDialog();
+      refreshDiagnosisView();
+    });
+
+    // 学情诊断与举一反三操作
+    $('#btn-diag-refresh').addEventListener('click', refreshDiagnosisView);
+    $('#btn-adaptive-regen').addEventListener('click', loadAdaptivePreview);
+
+    $('#btn-adaptive-quiz').addEventListener('click', () => {
+      $('#quiz-stage-select').value = 'adaptive';
+      switchTab('practice');
+      const setForQuiz = lastAdaptiveSet ? lastAdaptiveSet.slice(0, 10) : null;
+      startQuizSession(setForQuiz);
+    });
+
+    $('#btn-adaptive-print').addEventListener('click', async () => {
+      printConfig.stage = 'weak';
+      printConfig.hintMode = 'branch-blank';
+      printConfig.count = 18;
+      printConfig.cols = 3;
+      syncPrintControlsFromConfig();
+      await regeneratePrintSheet();
+      switchTab('print');
     });
 
     // 关闭顶部提示横幅
@@ -1206,15 +1700,30 @@
     $('#btn-print-weak-from-map').addEventListener('click', jumpToWeakPrint);
 
     $('#btn-reset-stats').addEventListener('click', async () => {
+      const fam = ApiClient && ApiClient.getFamily();
+      const needPin = Boolean(fam && fam.has_parent_pin);
+      const pinHtml = needPin
+        ? '<p>已开启家长锁，请输入 4~6 位数字密码确认：</p><input type="password" id="modal-pin-input" inputmode="numeric" placeholder="输入家长锁密码" style="margin-top:6px;">'
+        : '';
       const choice = await openModal({
         title: '确认清空所有熟练度记录？',
-        html: '<p>清空后，36道进位题的热力图将恢复为「未测」，但每日打卡天数和提醒设置会保留。</p>',
+        html: `<p>清空后，36道进位题的热力图与云端诊断记录将恢复为「未测」，每日打卡天数会保留。</p>${pinHtml}`,
         buttons: [
           { label: '先留着', value: 'cancel', cls: 'btn btn-secondary', autofocus: true },
           { label: '确认清空', value: 'confirm', cls: 'btn btn-primary' },
         ],
       });
       if (choice === 'confirm') {
+        const pinVal = needPin ? ($('#modal-pin-input')?.value || '') : '';
+        const st = ApiClient && ApiClient.getActiveStudent();
+        if (st && ApiClient.isBackendAvailable()) {
+          try {
+            await ApiClient.resetStats(st.id, pinVal);
+          } catch (err) {
+            await openModal({ title: '清空未通过', html: `<p>${err.message || '家长锁密码错误'}</p>` });
+            return;
+          }
+        }
         state.stats = {};
         MathEngine.saveState(state);
         updateHeaderStats();
@@ -1302,6 +1811,10 @@
       paperTimer.running = false;
       const usedSec = Math.max(1, paperTimer.totalSec - paperTimer.remainSec);
       MathEngine.recordPrintOrPaperCheckin(state, usedSec);
+      const st = ApiClient && ApiClient.getActiveStudent();
+      if (st && ApiClient.isBackendAvailable()) {
+        ApiClient.logPaperCheckin(st.id, usedSec, MathEngine.getTodayStr()).catch(() => {});
+      }
       updateHeaderStats();
       renderCheckinWall();
       updatePaperTimerUI();
@@ -1317,7 +1830,7 @@
 
   /* ==================== 初始化入口 ==================== */
 
-  function init() {
+  async function init() {
     $('#input-child-name').value = state.childName || '';
     bindEvents();
     applyKidTheme(state.kidTheme || 'sky');
@@ -1331,6 +1844,14 @@
     renderReminderUI();
     renderCheckinWall();
     updatePaperTimerUI();
+
+    if (ApiClient) {
+      const cloudInfo = await ApiClient.initCloud();
+      updateHeaderStats();
+      if (cloudInfo.activeStudent) {
+        await pullActiveStudentFromCloud();
+      }
+    }
     checkDailyReviewBanner();
 
     ReminderKit.startReminderWatcher(

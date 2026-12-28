@@ -232,6 +232,18 @@ button.pill-stat:hover {
   color: #8f5600;
 }
 
+.pill-sync {
+  background: var(--blue-soft);
+  border-color: #b5d5f4;
+  color: #165ca3;
+}
+
+.pill-sync.is-connected {
+  background: var(--green-soft);
+  border-color: #9be0bf;
+  color: #0f6b44;
+}
+
 /* ==================== 顶部复习提醒横幅 ==================== */
 
 .reminder-banner {
@@ -1781,6 +1793,23 @@ button:focus-visible {
   min-inline-size: 0;
 }
 
+.quiz-reason-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.25rem 0.85rem;
+  border-radius: 999px;
+  font-size: 0.84rem;
+  font-weight: 800;
+  background: rgb(255 255 255 / 0.88);
+  border: 1.5px solid var(--slot-border);
+  color: var(--slot-text);
+}
+
+.quiz-reason-pill[hidden] {
+  display: none;
+}
+
 .quiz-prompt-row {
   display: flex;
   flex-wrap: wrap;
@@ -2174,7 +2203,394 @@ body.is-kid-focus .num-key--submit {
   gap: 0.6rem;
 }
 
-/* ==================== 视图 4：提醒、闹钟与打卡墙 ==================== */
+/* ==================== 视图 4：学情诊断 & 举一反三 ==================== */
+
+.diag-container {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+
+.diag-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.diag-cloud-cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  background: linear-gradient(135deg, #eef7ff, #f6fff9);
+  border-color: #b7daf6;
+}
+
+.diag-cloud-cta[hidden] {
+  display: none;
+}
+
+.diag-cloud-cta h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1.04rem;
+  color: #164e87;
+}
+
+.diag-cloud-cta p {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--text-muted);
+}
+
+.diag-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0.9rem;
+}
+
+.kpi-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.kpi-label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.kpi-value {
+  font-family: var(--font-math);
+  font-size: 1.85rem;
+  font-weight: 900;
+  line-height: 1.15;
+  color: var(--text);
+}
+
+.kpi-green { color: var(--green); }
+.kpi-blue { color: var(--blue); }
+.kpi-orange { color: var(--primary); }
+
+.kpi-sub {
+  font-size: 0.76rem;
+  color: var(--text-light);
+}
+
+.diag-insights-card {
+  background: linear-gradient(135deg, #fffdf8, #fff6eb);
+  border-color: #f0d3a5;
+}
+
+.diag-insight-list {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.48rem;
+  font-size: 0.92rem;
+  color: #46341d;
+}
+
+.diag-main-grid {
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  gap: 1.15rem;
+  align-items: start;
+}
+
+.skill-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.72rem;
+}
+
+.skill-row {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0.7rem 0.85rem;
+  background: var(--surface-soft);
+}
+
+.skill-row-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  margin-block-end: 0.38rem;
+}
+
+.skill-row-head strong {
+  font-size: 0.92rem;
+}
+
+.skill-meta {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.skill-bar {
+  block-size: 8px;
+  border-radius: 999px;
+  background: #eae3d4;
+  overflow: clip;
+  margin-block-end: 0.45rem;
+}
+
+.skill-bar-fill {
+  block-size: 100%;
+  inline-size: var(--score, 50%);
+  border-radius: 999px;
+}
+
+.skill-bar-fill.is-weak { background: var(--red); }
+.skill-bar-fill.is-slow { background: var(--amber); }
+.skill-bar-fill.is-strong { background: var(--green); }
+
+.skill-advice {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.skill-examples {
+  margin-block-start: 0.35rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.skill-ex-chip {
+  font-family: var(--font-math);
+  font-size: 0.76rem;
+  font-weight: 800;
+  padding: 0.1rem 0.48rem;
+  border-radius: 6px;
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+.adaptive-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block-end: 0.85rem;
+}
+
+.adaptive-preview-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  gap: 0.5rem;
+}
+
+.adapt-chip {
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  padding: 0.45rem 0.65rem;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+}
+
+.adapt-chip strong {
+  font-family: var(--font-math);
+  font-size: 1.02rem;
+}
+
+.adapt-tag {
+  display: inline-block;
+  align-self: flex-start;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.08rem 0.45rem;
+  border-radius: 999px;
+}
+
+.adapt-tag--weak { background: var(--red-soft); color: #b52a2a; }
+.adapt-tag--commute,
+.adapt-tag--inverse,
+.adapt-tag--sibling { background: var(--blue-soft); color: #165ca3; }
+.adapt-tag--foundation { background: var(--amber-soft); color: #8c5300; }
+.adapt-tag--confidence { background: var(--green-soft); color: #117549; }
+.adapt-tag--frontier,
+.adapt-tag--core,
+.adapt-tag--practice { background: #f2eee6; color: var(--text-muted); }
+
+.notable-table-wrap {
+  overflow-x: auto;
+}
+
+.notable-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.notable-table th,
+.notable-table td {
+  text-align: start;
+  padding: 0.55rem 0.7rem;
+  border-block-end: 1px solid var(--border);
+}
+
+.notable-table th {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  background: var(--bg);
+}
+
+.empty-td,
+.empty-hint {
+  color: var(--text-light);
+  font-size: 0.86rem;
+  margin: 0;
+}
+
+/* ==================== 家庭同步与孩子档案弹窗 ==================== */
+
+.family-dialog-content {
+  max-inline-size: 500px;
+}
+
+.family-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block-end: 0.9rem;
+}
+
+.family-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.compact-form {
+  margin-block-start: 0.65rem;
+}
+
+.avatar-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.avatar-opt {
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: 12px;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  font-size: 1.35rem;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.avatar-opt.is-selected {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.full-btn {
+  inline-size: 100%;
+  margin-block-start: 0.35rem;
+}
+
+.form-err {
+  margin: 0.2rem 0 0.4rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--red);
+}
+
+.form-err[hidden] {
+  display: none;
+}
+
+.family-code-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.8rem 1rem;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #eef7ff, #fff9ee);
+  border: 1.5px solid #bcdbf6;
+  margin-block-end: 1rem;
+}
+
+.family-code-box small {
+  display: block;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.family-code-box strong {
+  font-family: var(--font-math);
+  font-size: 1.65rem;
+  letter-spacing: 0.14em;
+  color: #165394;
+}
+
+.sub-head {
+  margin: 0 0 0.55rem;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.student-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 0.6rem;
+  margin-block-end: 0.9rem;
+}
+
+.student-card-btn {
+  border: 2px solid var(--border);
+  border-radius: 14px;
+  padding: 0.65rem 0.5rem;
+  background: var(--surface);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.student-card-btn.is-active {
+  border-color: var(--green);
+  background: var(--green-soft);
+}
+
+.student-card-avatar {
+  font-size: 1.9rem;
+  line-height: 1.1;
+}
+
+.student-card-name {
+  font-weight: 800;
+  font-size: 0.92rem;
+}
+
+.student-card-grade {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.family-footer-actions {
+  margin-block-start: 0.9rem;
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* ==================== 视图 5：提醒、闹钟与打卡墙 ==================== */
 
 .reminder-layout {
   display: grid;
@@ -2493,6 +2909,7 @@ dialog::backdrop {
 
   .learn-grid,
   .practice-layout,
+  .diag-main-grid,
   .reminder-layout {
     grid-template-columns: 1fr;
   }
@@ -2548,6 +2965,7 @@ dialog::backdrop {
   .app-footer,
   #panel-learn,
   #panel-practice,
+  #panel-diagnosis,
   #panel-reminder {
     display: none !important;
   }
