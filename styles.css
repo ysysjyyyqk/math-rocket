@@ -91,6 +91,31 @@ body {
   flex-direction: column;
 }
 
+/* 防止部分平板/手机浏览器（Chrome/夸克/微信等）在深色模式下强行反色替换背景 */
+@media (prefers-color-scheme: dark) {
+  :root,
+  html,
+  body {
+    color-scheme: only light;
+    background-color: #faf7f0;
+    color: #22262e;
+  }
+
+  .app-header,
+  .card,
+  .a4-sheet,
+  dialog:modal {
+    background-color: #ffffff;
+    color: #22262e;
+  }
+
+  .quiz-card[data-theme="space"] {
+    color-scheme: only dark;
+    background-color: #1a2340;
+    color: #f2f5ff;
+  }
+}
+
 img,
 svg {
   display: block;
