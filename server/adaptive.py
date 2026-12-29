@@ -56,7 +56,27 @@ SKILL_CATALOG: dict[str, dict[str, str]] = {
     "borrow_20": {
         "name": "20以内退位减法（十几减几）",
         "short": "20以内退位减",
-        "advice": "破十法（先用10减再加个位）与「想加算减」（如算13-8想8+?=13）双向打通。",
+        "advice": "破十法（先用10减再加个位）、平十法（连减到10）与「想加算减」双向打通。",
+    },
+    "unknown_20": {
+        "name": "20以内括号填空（求未知数）",
+        "short": "括号填空",
+        "advice": "先看清括号在加号旁还是减号最前面：求未知加数用总数减已知数，求被减数把两数合起来。",
+    },
+    "chain_20": {
+        "name": "20以内连加连减 / 加减混合",
+        "short": "连加连减",
+        "advice": "训练分步记忆：先把前两个数算稳记住，再看清第二个运算符号接着算。",
+    },
+    "compare_20": {
+        "name": "20以内算式比大小（> < =）",
+        "short": "算式比大小",
+        "advice": "引导先观察两边有没有相同数字或交换律，再动笔算得数比较，培养数感。",
+    },
+    "within100_1d": {
+        "name": "两位数 ± 一位数进退位（28+5、43−8）",
+        "short": "两位±一位进退",
+        "advice": "20以内到100以内的关键桥接：加法个位满十进一，减法从十位拆出一个十再减。",
     },
     "within100_basic": {
         "name": "100以内不进退位（数位对齐）",
@@ -95,6 +115,12 @@ CORE_BORROW_FACTS: list[dict[str, Any]] = [
 def extract_skill_tags(a: int, b: int, op: str, kind: str = "normal") -> list[str]:
     """为任意算式自动打上知识点技能标签，用于多维薄弱项归因。"""
     tags: list[str] = []
+    if kind.startswith("unknown-"):
+        return ["unknown_20"]
+    if kind == "chain":
+        return ["chain_20"]
+    if kind == "compare" or op == "cmp":
+        return ["compare_20"]
     if kind == "make10-blank" or (op == "-" and a == 10):
         tags.append("make10_friends")
         return tags
@@ -126,6 +152,12 @@ def extract_skill_tags(a: int, b: int, op: str, kind: str = "normal") -> list[st
     if op == "-" and a > 10 and b < 10 and a - b < 10:
         tags.append("borrow_20")
         return tags
+
+    if op == "+" and a >= 10 and b < 10 and (a % 10) + b >= 10:
+        return ["within100_1d"]
+
+    if op == "-" and a >= 20 and b < 10 and (a % 10) < b:
+        return ["within100_1d"]
 
     if op == "+" and (a >= 10 or b >= 10):
         if (a % 10) + (b % 10) >= 10:
@@ -288,10 +320,13 @@ def build_diagnosis_report(conn: sqlite3.Connection, student_id: int) -> dict[st
 
     weak_facts: list[dict[str, Any]] = []
     mastered_carry = 0
+    mastered_borrow = 0
     for row in mastery_rows:
         status = classify_mastery_status(row)
         if row["op"] == "+" and row["a"] < 10 and row["b"] < 10 and row["ans"] > 10 and status == "mastered":
             mastered_carry += 1
+        elif row["op"] == "-" and 10 < row["a"] <= 18 and row["b"] < 10 and row["ans"] < 10 and status == "mastered":
+            mastered_borrow += 1
 
         tags = extract_skill_tags(row["a"], row["b"], row["op"], row["kind"])
         attempts = int(row["attempts"])
@@ -352,25 +387,69 @@ def build_diagnosis_report(conn: sqlite3.Connection, student_id: int) -> dict[st
         )
     skills_report.sort(key=lambda x: (x["mastery_score"], -(x["attempts"] or 0)))
 
-    # 错答模式根因分析
+    # 错答模式根因分析（覆盖小学口算 5 大经典错因）
+    sign_confusion = 0
     off_by_one = 0
     forgot_ten = 0
+    carry_borrow_ten_err = 0
+    borrow_inverted = 0
     hint_dependent = 0
     hesitant_correct = 0
+    pattern_examples: dict[str, list[str]] = {
+        "sign_confusion": [],
+        "off_by_one": [],
+        "forgot_ten": [],
+        "carry_borrow_ten_err": [],
+        "borrow_inverted": [],
+    }
     recent_notable: list[dict[str, Any]] = []
+
+    def _add_ex(key: str, text: str) -> None:
+        if text not in pattern_examples[key] and len(pattern_examples[key]) < 3:
+            pattern_examples[key].append(text)
 
     for att in recent_attempts:
         wrongs = json.loads(att["wrong_inputs_json"] or "[]")
         ans = int(att["ans"])
+        a_val = int(att["a"])
+        b_val = int(att["b"])
+        op_val = str(att["op"])
+        kind_val = str(att["kind"] or "normal")
+        fid = str(att["fact_id"])
+
         for w in wrongs:
             try:
                 wv = int(w)
             except (TypeError, ValueError):
                 continue
-            if abs(wv - ans) == 1:
-                off_by_one += 1
-            elif ans >= 10 and wv == ans - 10:
+
+            # 1. 20 以内进位漏写十位 1（优先于符号看混，避免 8+5=13 填 3 同时命中 8-5=3 与 13-10=3）
+            if kind_val == "normal" and op_val == "+" and a_val < 10 and b_val < 10 and ans >= 10 and wv == ans - 10:
                 forgot_ten += 1
+                _add_ex("forgot_ten", f"{fid} 错填 {wv}")
+            # 2. 加减符号看混（如 13-5 填 18，或 9+6 填 3）
+            elif kind_val == "normal" and (
+                (op_val == "-" and wv == a_val + b_val)
+                or (op_val == "+" and a_val != b_val and wv == abs(a_val - b_val))
+            ):
+                sign_confusion += 1
+                _add_ex("sign_confusion", f"{fid} 错填 {wv}")
+            # 3. 两位数退位“倒减”（如 34-19 算成 25）
+            elif op_val == "-" and a_val >= 20 and (a_val % 10) < (b_val % 10) and wv == (a_val // 10 - b_val // 10) * 10 + ((b_val % 10) - (a_val % 10)):
+                borrow_inverted += 1
+                _add_ex("borrow_inverted", f"{fid} 错填 {wv}")
+            # 4. 两位数进位忘加 1 / 退位忘减 1
+            elif (
+                (op_val == "+" and (a_val >= 10 or b_val >= 10) and (a_val % 10) + (b_val % 10) >= 10 and wv == ans - 10)
+                or (op_val == "-" and a_val >= 20 and (a_val % 10) < (b_val % 10) and wv == ans + 10)
+            ):
+                carry_borrow_ten_err += 1
+                _add_ex("carry_borrow_ten_err", f"{fid} 错填 {wv}")
+            # 5. 结果差 1
+            elif kind_val != "compare" and abs(wv - ans) == 1:
+                off_by_one += 1
+                _add_ex("off_by_one", f"{fid} 错填 {wv}")
+
         if int(att["hint_level"]) >= 1:
             hint_dependent += 1
         if int(att["is_correct"]) == 1 and (int(att["backspace_count"]) > 0 or int(att["total_ms"]) > 4200):
@@ -379,8 +458,9 @@ def build_diagnosis_report(conn: sqlite3.Connection, student_id: int) -> dict[st
         if (int(att["is_correct"]) == 0 or int(att["total_ms"]) > 4000 or int(att["hint_level"]) > 0) and len(recent_notable) < 12:
             recent_notable.append(
                 {
-                    "fact_id": att["fact_id"],
+                    "fact_id": fid,
                     "ans": ans,
+                    "kind": kind_val,
                     "is_correct": bool(att["is_correct"]),
                     "first_sec": round(int(att["first_key_ms"]) / 1000.0, 1),
                     "total_sec": round(int(att["total_ms"]) / 1000.0, 1),
@@ -391,6 +471,25 @@ def build_diagnosis_report(conn: sqlite3.Connection, student_id: int) -> dict[st
                 }
             )
 
+    error_patterns: list[dict[str, Any]] = []
+    pattern_defs = [
+        ("sign_confusion", "👀 加减符号看混", sign_confusion, "混合运算中容易按惯性算，提醒做题前先盯住加减号再动笔。"),
+        ("borrow_inverted", "🔄 两位数退位倒减", borrow_inverted, "个位不够减时误用大个位减小个位（如 34−19 算成 25），需强化竖式借位点。"),
+        ("carry_borrow_ten_err", "⚡ 进退位忘加/忘减十位", carry_borrow_ten_err, "个位进 1 或借 1 后算十位漏掉处理，建议先用竖式格把进位小 1 和退位点写出来。"),
+        ("off_by_one", "🤏 结果经常差 1", off_by_one, "暗数或拆小数余数偏差，建议用枝形填空卷把拆数一步步稳下来。"),
+        ("forgot_ten", "🔟 满十漏写十位 1", forgot_ten, "凑满 10 后只写了剩下的个位，提醒进位后先写十位的 1。"),
+    ]
+    for code, label, cnt, advice in pattern_defs:
+        if cnt > 0:
+            error_patterns.append({
+                "code": code,
+                "label": label,
+                "count": cnt,
+                "advice": advice,
+                "examples": pattern_examples[code],
+            })
+    error_patterns.sort(key=lambda x: -x["count"])
+
     insights: list[str] = []
     if total_attempts == 0:
         insights.append("还没有云端在线作答记录哦！让小朋友用平板做完 1 组（10题），系统就会自动生成专属薄弱项分析与举一反三题单。")
@@ -399,6 +498,15 @@ def build_diagnosis_report(conn: sqlite3.Connection, student_id: int) -> dict[st
             top = skills_report[0]
             ex = f"（例如 {'、'.join(top['weak_examples'])}）" if top["weak_examples"] else ""
             insights.append(f"当前头号薄弱区：【{top['name']}】{ex}，掌握度 {top['mastery_score']} 分。{top['advice']}")
+        if sign_confusion >= 1:
+            ex_str = f"（{'、'.join(pattern_examples['sign_confusion'])}）" if pattern_examples["sign_confusion"] else ""
+            insights.append(f"粗心错因：出现 {sign_confusion} 次「加减符号看混」{ex_str}，说明在混合题中容易顺手按惯性算，闯关页已开启变号视觉提醒帮助纠正。")
+        if borrow_inverted >= 1:
+            ex_str = f"（{'、'.join(pattern_examples['borrow_inverted'])}）" if pattern_examples["borrow_inverted"] else ""
+            insights.append(f"高频误区：出现 {borrow_inverted} 次「退位倒减」{ex_str}，把个位反过来用大数减小数了！建议打印第 12 关竖式填空卷专项巩固借位。")
+        if carry_borrow_ten_err >= 1:
+            ex_str = f"（{'、'.join(pattern_examples['carry_borrow_ten_err'])}）" if pattern_examples["carry_borrow_ten_err"] else ""
+            insights.append(f"高频误区：出现 {carry_borrow_ten_err} 次「进位忘加 1 / 退位忘减 1」{ex_str}，提醒在竖式里把进位小 1 和退位点标清楚再算十位。")
         if off_by_one >= 2:
             insights.append(f"错因发现：最近出现 {off_by_one} 次「结果差 1」（如把 13 算成 12 或 14），说明孩子还在心底暗数或拆小数时余数易错，建议打印「枝形填空引导卷」强化拆分准确度。")
         if forgot_ten >= 1:
@@ -408,7 +516,7 @@ def build_diagnosis_report(conn: sqlite3.Connection, student_id: int) -> dict[st
         if hint_dependent >= 3:
             insights.append(f"独立性提醒：最近有 {hint_dependent} 题依赖了小提示，建议在打印卷使用「枝形填空引导」，让孩子亲手拆数逐步脱离提示。")
         if not insights:
-            insights.append("太棒了！当前做题既准确又迅速，可以点击下方「举一反三智能特训」稳步向 20 以内退位减法和进退位混合进阶！")
+            insights.append("太棒了！当前做题既准确又迅速，可以向括号填空、连加连减、比大小与两位数进退位稳步进阶！")
 
     weak_facts.sort(key=lambda x: (0 if x["status"] == "weak" else 1, x["mastery_score"]))
 
@@ -421,16 +529,28 @@ def build_diagnosis_report(conn: sqlite3.Connection, student_id: int) -> dict[st
             "avg_total_sec": avg_total_sec,
             "mastered_carry_count": mastered_carry,
             "total_carry_count": len(CORE_CARRY_FACTS),
+            "mastered_borrow_count": mastered_borrow,
+            "total_borrow_count": len(CORE_BORROW_FACTS),
             "weak_fact_count": len(weak_facts),
         },
         "insights": insights,
+        "error_patterns": error_patterns,
         "skills": skills_report,
         "weak_facts": weak_facts[:16],
         "recent_notable": recent_notable,
     }
 
 
-def _make_problem_obj(a: int, b: int, op: str, kind: str, reason_tag: str, reason_label: str) -> dict[str, Any]:
+def _make_problem_obj(
+    a: int,
+    b: int,
+    op: str,
+    kind: str,
+    reason_tag: str,
+    reason_label: str,
+    fact_id: str = "",
+    ans_override: int | None = None,
+) -> dict[str, Any]:
     if kind == "make10-blank":
         ans = 10 - a
         return {
@@ -440,6 +560,17 @@ def _make_problem_obj(a: int, b: int, op: str, kind: str, reason_tag: str, reaso
             "op": "+",
             "ans": ans,
             "kind": "make10-blank",
+            "reason_tag": reason_tag,
+            "reason_label": reason_label,
+        }
+    if kind.startswith("unknown-") and ans_override is not None:
+        return {
+            "id": fact_id or f"unk:{a}{op}?={b}",
+            "a": a,
+            "b": b,
+            "op": op,
+            "ans": ans_override,
+            "kind": kind,
             "reason_tag": reason_tag,
             "reason_label": reason_label,
         }
@@ -465,8 +596,12 @@ def _build_variations_for_fact(fact: dict[str, Any], include_borrow: bool = True
     4. 地基回补题（8+5 弱 -> 8+( )=10、5-2）
     """
     a, b, op, ans = int(fact["a"]), int(fact["b"]), fact["op"], int(fact["ans"])
+    kind = str(fact.get("kind") or "normal")
     src = fact["fact_id"]
     out: list[dict[str, Any]] = []
+
+    if kind != "normal":
+        return out
 
     if op == "+" and a < 10 and b < 10 and ans > 10:
         big = max(a, b)
@@ -548,6 +683,8 @@ def generate_adaptive_set(
     mastered_pool: list[dict[str, Any]] = []
 
     for r in rows:
+        if r["kind"] not in ("normal", "make10-blank") and not str(r["kind"]).startswith("unknown-"):
+            continue
         status = classify_mastery_status(r)
         if status in ("weak", "slow") or (int(r["next_review_at"]) > 0 and int(r["next_review_at"]) <= now_ts and status != "mastered"):
             weak_due.append(
@@ -598,7 +735,10 @@ def generate_adaptive_set(
         seen_ids.add(w["fact_id"])
         label = "薄弱原题" if w["status"] == "weak" else ("提速复习题" if w["status"] == "slow" else "高频核心题")
         tag = "weak" if w["status"] in ("weak", "slow") else "core"
-        obj = _make_problem_obj(w["a"], w["b"], w["op"], w["kind"], tag, label)
+        obj = _make_problem_obj(
+            w["a"], w["b"], w["op"], w["kind"], tag, label,
+            fact_id=w["fact_id"], ans_override=w["ans"],
+        )
         chosen.append(obj)
         picked_weak_seeds.append(w)
 
@@ -628,7 +768,10 @@ def generate_adaptive_set(
             continue
         seen_ids.add(mp["fact_id"])
         conf_items.append(
-            _make_problem_obj(int(mp["a"]), int(mp["b"]), mp["op"], mp["kind"], "confidence", "信心保底题")
+            _make_problem_obj(
+                int(mp["a"]), int(mp["b"]), mp["op"], mp["kind"], "confidence", "信心保底题",
+                fact_id=str(mp["fact_id"]), ans_override=int(mp["ans"]),
+            )
         )
 
     # 4. 20%（以及其余空位）用未测/待拓展核心进位题补齐

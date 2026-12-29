@@ -22,10 +22,11 @@
 
   /**
    * 播放柔和的合成音效（无需任何外部音频文件）
-   * @param {'correct'|'wrong'|'match'|'celebrate'|'bell'} type
+   * @param {'tap'|'tap-back'|'correct'|'combo'|'wrong'|'match'|'celebrate'|'bell'} type
    * @param {boolean} enabled
+   * @param {number} comboStreak 连击数（用于音高渐升正反馈）
    */
-  function playSound(type, enabled = true) {
+  function playSound(type, enabled = true, comboStreak = 1) {
     if (!enabled) return;
     const ctx = ensureAudioCtx();
     if (!ctx) return;
@@ -37,7 +38,7 @@
       osc.type = wave;
       osc.frequency.setValueAtTime(freq, start);
       gain.gain.setValueAtTime(0.001, start);
-      gain.gain.exponentialRampToValueAtTime(vol, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(vol, start + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
       osc.connect(gain);
       gain.connect(ctx.destination);
@@ -45,9 +46,21 @@
       osc.stop(start + duration + 0.02);
     };
 
-    if (type === 'correct') {
-      playTone(587.33, now, 0.14, 0.12, 'triangle'); // D5
-      playTone(880.0, now + 0.08, 0.22, 0.14, 'triangle'); // A5
+    if (type === 'tap') {
+      // 极轻触控确认音（类似柔和木琴水滴）
+      playTone(540, now, 0.048, 0.055, 'sine');
+    } else if (type === 'tap-back') {
+      playTone(370, now, 0.052, 0.048, 'sine');
+    } else if (type === 'correct') {
+      // 随连击温柔升调（最多升 5 个半音，始终清脆悦耳）
+      const semi = Math.min(Math.max(0, (comboStreak || 1) - 1), 5);
+      const mult = Math.pow(2, semi / 12);
+      playTone(587.33 * mult, now, 0.13, 0.12, 'triangle');
+      playTone(880.0 * mult, now + 0.075, 0.21, 0.14, 'triangle');
+    } else if (type === 'combo') {
+      playTone(659.25, now, 0.11, 0.11, 'triangle');
+      playTone(783.99, now + 0.065, 0.11, 0.12, 'triangle');
+      playTone(1046.5, now + 0.13, 0.24, 0.14, 'triangle');
     } else if (type === 'match') {
       playTone(523.25, now, 0.12, 0.12, 'sine'); // C5
       playTone(659.25, now + 0.07, 0.12, 0.12, 'sine'); // E5

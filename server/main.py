@@ -78,10 +78,10 @@ class StudentUpdateReq(BaseModel):
 
 
 class AttemptReq(BaseModel):
-    fact_id: str = Field(..., min_length=2, max_length=24)
+    fact_id: str = Field(..., min_length=2, max_length=48)
     a: int
     b: int
-    op: str = Field(..., pattern=r"^[+-]$")
+    op: str = Field(..., pattern=r"^([+-]{1,2}|cmp)$")
     ans: int
     kind: str = Field(default="normal", max_length=24)
     stage: str = Field(default="carry20", max_length=24)
@@ -90,16 +90,16 @@ class AttemptReq(BaseModel):
     total_ms: int = Field(default=0, ge=0, le=120000)
     backspace_count: int = Field(default=0, ge=0, le=50)
     hint_level: int = Field(default=0, ge=0, le=3)
-    wrong_inputs: list[int] = Field(default_factory=list)
+    wrong_inputs: list[int | str] = Field(default_factory=list)
     source: str = Field(default="online", max_length=20)
     date_str: str = Field(default="", max_length=16)
 
 
 class ManualMarkReq(BaseModel):
-    fact_id: str = Field(..., min_length=2, max_length=24)
+    fact_id: str = Field(..., min_length=2, max_length=48)
     a: int
     b: int
-    op: str = Field(..., pattern=r"^[+-]$")
+    op: str = Field(..., pattern=r"^([+-]{1,2}|cmp)$")
     ans: int
     kind: str = Field(default="normal", max_length=24)
     manual_mark: str = Field(default="", pattern=r"^(|weak|mastered)$")
@@ -417,7 +417,7 @@ def log_attempt(student_id: int, req: AttemptReq, request: Request) -> dict[str,
     now = int(time.time())
     date_str = req.date_str if re.match(r"^\d{4}-\d{2}-\d{2}$", req.date_str or "") else _today_str()
     tags = extract_skill_tags(req.a, req.b, req.op, req.kind)
-    wrongs = [int(x) for x in (req.wrong_inputs or [])[:8]]
+    wrongs = [x if isinstance(x, int) else str(x)[:8] for x in (req.wrong_inputs or [])[:8]]
 
     with db_session() as conn:
         fam = _get_current_family(request, conn)

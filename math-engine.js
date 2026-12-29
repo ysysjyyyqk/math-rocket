@@ -1,5 +1,5 @@
 /* ==========================================================================
-   math-engine.js — 小学低年级口算引擎（10以内加减、凑十好朋友、20以内进退位）
+   math-engine.js — 小学低年级口算引擎（1~12关课标进阶、精准错因诊断、巧算拆解）
    ========================================================================== */
 
 (function (global) {
@@ -9,7 +9,6 @@
 
   /**
    * 36道核心20以内进位加法（两个加数均小于10，和在11~18之间）
-   * 正好覆盖用户提到的 8+5、6+7 等全部单数进位题
    */
   const CORE_CARRY_FACTS = [];
   for (let a = 2; a <= 9; a++) {
@@ -46,25 +45,79 @@
   }
 
   /**
-   * 默认本地状态（熟练度、错题本、打卡记录、提醒配置）
+   * 经典「加减一家亲（Fact Family）」核心三元组（记1组会4题）
+   */
+  const CORE_FACT_FAMILIES = [
+    { a: 8, b: 5, sum: 13 },
+    { a: 6, b: 7, sum: 13 },
+    { a: 7, b: 8, sum: 15 },
+    { a: 6, b: 8, sum: 14 },
+    { a: 9, b: 6, sum: 15 },
+    { a: 7, b: 5, sum: 12 },
+    { a: 9, b: 4, sum: 13 },
+    { a: 8, b: 4, sum: 12 },
+    { a: 9, b: 7, sum: 16 },
+    { a: 8, b: 9, sum: 17 },
+    { a: 7, b: 4, sum: 11 },
+    { a: 6, b: 5, sum: 11 },
+  ];
+
+  /**
+   * 课标进阶关卡顺序（用于“挑战下一关”和提示延时分级）
+   */
+  const STAGE_ORDER = [
+    'within10',
+    'make10',
+    'carry20',
+    'borrow20',
+    'mix20',
+    'unknown20',
+    'chain20',
+    'compare20',
+    'within100_1d',
+    'within100_basic',
+    'carry100',
+    'borrow100',
+  ];
+
+  const STAGE_NUDGE_MS = {
+    within10: 6000,
+    make10: 6000,
+    carry20: 8000,
+    borrow20: 8500,
+    mix20: 8500,
+    unknown20: 9500,
+    chain20: 11500,
+    compare20: 10500,
+    within100_1d: 11500,
+    within100_basic: 11500,
+    carry100: 15000,
+    borrow100: 15000,
+    adaptive: 9000,
+    weak: 9000,
+  };
+
+  /**
+   * 默认本地状态（熟练度、错题本、打卡记录、提醒配置、错因计数、个人最佳纪录）
    */
   function getDefaultState() {
     return {
       childName: '',
-      // factId -> { attempts, correct, wrong, totalMs, lastSeen, manualMark: ''|'weak'|'mastered' }
       stats: {},
-      // 每日打卡: { 'YYYY-MM-DD': { onlineCount, printedCount, bestTimeSec } }
       checkins: {},
       totalPrintedSheets: 0,
       reminder: {
         enabled: false,
         time: '19:00',
-        days: [1, 2, 3, 4, 5, 6, 0], // 0=周日 .. 6=周六
+        days: [1, 2, 3, 4, 5, 6, 0],
         message: '宝贝，今天的5分钟口算小飞船起飞啦！',
         lastNotifiedDate: '',
       },
       soundEnabled: true,
-      kidTheme: 'sky', // 'sky' | 'space' | 'meadow'
+      kidTheme: 'sky',
+      showQuizTimer: false,
+      bestRoundSec: {},
+      localErrorLogs: [], // 本地最近 60 条错答记录，离线也能看错因分析
     };
   }
 
@@ -80,6 +133,8 @@
         reminder: { ...def.reminder, ...(parsed.reminder || {}) },
         stats: parsed.stats || {},
         checkins: parsed.checkins || {},
+        bestRoundSec: parsed.bestRoundSec || {},
+        localErrorLogs: Array.isArray(parsed.localErrorLogs) ? parsed.localErrorLogs.slice(-60) : [],
       };
     } catch {
       return getDefaultState();
@@ -102,10 +157,120 @@
   }
 
   /**
-   * 分析一道题的巧算策略（凑十法 / 破十法 / 双胞胎近倍法 / 凑十好朋友）
+   * 比较符数值互转（数据库 ans 字段保持整数兼容）
+   */
+  function compareSymbolToInt(sym) {
+    if (sym === '>') return 1;
+    if (sym === '<') return -1;
+    return 0;
+  }
+
+  function compareIntToSymbol(val) {
+    if (val > 0) return '>';
+    if (val < 0) return '<';
+    return '=';
+  }
+
+  /**
+   * 分析一道题的巧算策略（凑十法 / 破十法 / 平十法 / 双胞胎近倍法 / 逆向填空 / 连算分步 / 比大小 / 两位数巧算）
    */
   function analyzeProblem(problem) {
     const { a, b, op, ans, kind } = problem;
+
+    // 0A. 20以内括号填空（求未知数）
+    if (kind === 'unknown-add-right') {
+      // a + ( ) = b, ans = b - a
+      return {
+        method: 'unknown20',
+        methodName: '想加算减 / 补数法',
+        shortTip: `想 ${a} 加几等于 ${b}，也可以用 ${b} − ${a} = ${ans}`,
+        steps: [
+          `先看等号右边是总数 ${b}，左边已有 ${a}`,
+          `想一想：${a} 再添上几凑到 ${b}？（或算 ${b} − ${a}）`,
+          `算出来括号里填 ${ans}！`,
+        ],
+      };
+    }
+    if (kind === 'unknown-add-left') {
+      // ( ) + a = b, ans = b - a
+      return {
+        method: 'unknown20',
+        methodName: '想加算减 / 补数法',
+        shortTip: `想几加 ${a} 等于 ${b}，可以用 ${b} − ${a} = ${ans}`,
+        steps: [
+          `等号右边是总数 ${b}，其中一个加数是 ${a}`,
+          `求另一个加数，就用总数减已知数：${b} − ${a}`,
+          `算出来括号里填 ${ans}！`,
+        ],
+      };
+    }
+    if (kind === 'unknown-sub-right') {
+      // a - ( ) = b, ans = a - b
+      return {
+        method: 'unknown20',
+        methodName: '被减数减差',
+        shortTip: `${a} 拿走几还剩 ${b}？用 ${a} − ${b} = ${ans}`,
+        steps: [
+          `原来有 ${a}，拿走一部分后还剩 ${b}`,
+          `求拿走了多少，用 ${a} − ${b} 就能算出来`,
+          `算出来括号里填 ${ans}！`,
+        ],
+      };
+    }
+    if (kind === 'unknown-sub-left') {
+      // ( ) - a = b, ans = a + b
+      return {
+        method: 'unknown20',
+        methodName: '倒推合起来',
+        shortTip: `拿走 ${a} 还剩 ${b}，原来一共有 ${a} + ${b} = ${ans}`,
+        steps: [
+          `括号在减号前面，它代表原来的总数（最大的那个数！）`,
+          `把拿走的 ${a} 和剩下的 ${b} 合起来：${a} + ${b}`,
+          `算出来括号里填 ${ans}！`,
+        ],
+      };
+    }
+
+    // 0B. 20以内连加连减 / 加减混合
+    if (kind === 'chain') {
+      const s1 = problem.op1 === '-' ? '−' : '+';
+      const s2 = problem.op2 === '-' ? '−' : '+';
+      return {
+        method: 'chain20',
+        methodName: '从左往右分步算',
+        step1Expr: `${problem.a} ${s1} ${problem.b}`,
+        mid: problem.mid,
+        shortTip: `先算 ${problem.a}${s1}${problem.b}=${problem.mid}，再算 ${problem.mid}${s2}${problem.c}=${ans}`,
+        steps: [
+          `第 1 步（看前两个数）：先算 ${problem.a} ${s1} ${problem.b} = ${problem.mid}`,
+          `心里记住中间得数 ${problem.mid}！`,
+          `第 2 步（看清第二个符号）：再算 ${problem.mid} ${s2} ${problem.c} = ${ans}`,
+        ],
+      };
+    }
+
+    // 0C. 20以内比大小（> < =）
+    if (kind === 'compare') {
+      const sym = problem.ansSymbol || compareIntToSymbol(ans);
+      const shortcut = problem.shortcutTip || '';
+      return {
+        method: 'compare20',
+        methodName: shortcut ? '观察规律巧比大小' : '先算两边再比大小',
+        altTip: shortcut,
+        shortTip: `左边 ${problem.leftExpr} = ${problem.leftVal}，右边 ${problem.rightExpr} = ${problem.rightVal}，填 ${sym}`,
+        steps: shortcut
+          ? [
+              `巧观察：${shortcut}`,
+              `也可以分别算：左边 = ${problem.leftVal}，右边 = ${problem.rightVal}`,
+              `因为 ${problem.leftVal} ${sym} ${problem.rightVal}，所以填「${sym}」！`,
+            ]
+          : [
+              `先算左边：${problem.leftExpr} = ${problem.leftVal}`,
+              `再看右边：${problem.rightExpr}${problem.rightExpr.includes('+') || problem.rightExpr.includes('−') || problem.rightExpr.includes('-') ? ` = ${problem.rightVal}` : ''}`,
+              `比较 ${problem.leftVal} 和 ${problem.rightVal}，应填「${sym}」！`,
+            ],
+      };
+    }
 
     // 1. 凑十好朋友填空题，如 8 + ( ) = 10
     if (kind === 'make10-blank') {
@@ -140,7 +305,7 @@
       return {
         method: 'make10',
         methodName: '凑十法',
-        splitSide, // 'right' 表示拆 b 凑 a，'left' 表示拆 a 凑 b
+        splitSide,
         big,
         small,
         need,
@@ -148,6 +313,7 @@
         isDouble,
         isNearDouble,
         altTip,
+        factFamily: [a, b, ans],
         shortTip: `把${small}分成${need}和${rest}，${big}+${need}=10，10+${rest}=${ans}`,
         steps: [
           `看大数 ${big}：它离 10 还差几？（好朋友是 ${need}）`,
@@ -158,21 +324,36 @@
       };
     }
 
-    // 3. 20以内退位减法（11<=a<=18, b<10, a-b<10）
+    // 3. 20以内退位减法（11<=a<=18, b<10, a-b<10）——同时提供破十法、平十法、想加算减
     if (op === '-' && a > 10 && b < 10 && a - b < 10) {
       const ones = a - 10;
       const tenMinusB = 10 - b;
+      const flatRest = b - ones;
       return {
         method: 'break10',
-        methodName: '破十法',
+        methodName: '破十法 / 平十法',
         ones,
         ten: 10,
         tenMinusB,
-        altTip: `想加算减：想 ${b} + (?) = ${a}，因为 ${b}+${ans}=${a}，所以得 ${ans}！`,
-        shortTip: `把${a}分成10和${ones}，10-${b}=${tenMinusB}，${tenMinusB}+${ones}=${ans}`,
+        flatPart1: ones,
+        flatPart2: flatRest,
+        factFamily: [ans, b, a],
+        altTip: `平十法：把 ${b} 分成 ${ones} 和 ${flatRest}，${a}−${ones}=10，10−${flatRest}=${ans}；或想加算减：${b}+${ans}=${a}！`,
+        flatTip: `把${b}分成${ones}和${flatRest}，${a}−${ones}=10，10−${flatRest}=${ans}`,
+        flatSteps: [
+          `平十：看被减数 ${a} 的个位是 ${ones}，先把 ${b} 分成 ${ones} 和 ${flatRest}`,
+          `先减到整十：${a} − ${ones} = 10`,
+          `再减剩下的：10 − ${flatRest} = ${ans}`,
+        ],
+        add2subSteps: [
+          `想加算减：看到 ${a} − ${b}，反过来想「${b} 加几等于 ${a}？」`,
+          `因为 ${b} + ${ans} = ${a}`,
+          `所以 ${a} − ${b} = ${ans}！`,
+        ],
+        shortTip: `把${a}分成10和${ones}，10−${b}=${tenMinusB}，${tenMinusB}+${ones}=${ans}`,
         steps: [
           `破十：把 ${a} 分成 10 和 ${ones}`,
-          `先用 10 减：10 - ${b} = ${tenMinusB}`,
+          `先用 10 减：10 − ${b} = ${tenMinusB}`,
           `再加上剩下的个位：${tenMinusB} + ${ones} = ${ans}`,
         ],
       };
@@ -185,7 +366,7 @@
       return {
         method: 'within10-add',
         methodName: '接着数 / 数的组成',
-        shortTip: `记住 ${big}，再往后数 ${small} 个，或者想 ${a} 和 ${b} 组成 ${ans}`,
+        shortTip: `记住 ${big}，再往后数 ${small} 个，或想 ${a} 和 ${b} 组成 ${ans}`,
         steps: [
           `记住大数 ${big}，往后接着数 ${small} 个数`,
           `${a} 和 ${b} 合起来组成 ${ans}`,
@@ -206,7 +387,61 @@
       };
     }
 
-    // 6. 100以内两位数进位加法（如 15 + 19 = 34）
+    // 6A. 两位数加一位数进位（如 28 + 5 = 33）
+    if (op === '+' && a >= 10 && b < 10 && (a % 10) + b >= 10) {
+      const a1 = a % 10;
+      const a10 = Math.floor(a / 10);
+      const need = 10 - a1;
+      const rest = b - need;
+      const nextTen = (a10 + 1) * 10;
+      const onesSum = a1 + b;
+      return {
+        method: 'carry100_1d',
+        methodName: '两位数加一位数进位',
+        a1,
+        b1: b,
+        a10,
+        b10: 0,
+        onesSum,
+        onesDigit: onesSum % 10,
+        tensDigit: a10 + 1,
+        altTip: `凑整十口算：把 ${b} 分成 ${need} 和 ${rest}，${a} + ${need} = ${nextTen}，${nextTen} + ${rest} = ${ans}！`,
+        shortTip: `个位 ${a1}+${b}=${onesSum}，${a10 * 10}+${onesSum}=${ans}（或凑整 ${a}+${need}=${nextTen}，再+${rest}）`,
+        steps: [
+          `方法一（先算个位）：${a1} + ${b} = ${onesSum}，再加上 ${a10 * 10} 得 ${ans}`,
+          `方法二（凑整十）：把 ${b} 分成 ${need} 和 ${rest}，${a} + ${need} = ${nextTen}，${nextTen} + ${rest} = ${ans}`,
+        ],
+      };
+    }
+
+    // 6B. 两位数减一位数退位（如 43 - 8 = 35）
+    if (op === '-' && a >= 20 && b < 10 && (a % 10) < b) {
+      const a1 = a % 10;
+      const a10 = Math.floor(a / 10);
+      const borrowTen = (a10 - 1) * 10;
+      const teen = 10 + a1;
+      const onesDiff = teen - b;
+      return {
+        method: 'borrow100_1d',
+        methodName: '两位数减一位数退位',
+        a1,
+        b1: b,
+        a10,
+        b10: 0,
+        borrowOnes: teen,
+        onesDigit: onesDiff,
+        tensDigit: a10 - 1,
+        altTip: `平十法：把 ${b} 分成 ${a1} 和 ${b - a1}，先算 ${a} − ${a1} = ${a10 * 10}，再减 ${b - a1} 得 ${ans}！`,
+        shortTip: `把 ${a} 分成 ${borrowTen} 和 ${teen}，先算 ${teen}−${b}=${onesDiff}，再算 ${borrowTen}+${onesDiff}=${ans}`,
+        steps: [
+          `看个位：${a1} 减 ${b} 不够减，从 ${a} 里拆出 1 个十变成 ${borrowTen} 和 ${teen}`,
+          `先算 20 以内退位减：${teen} − ${b} = ${onesDiff}`,
+          `再合起来：${borrowTen} + ${onesDiff} = ${ans}！`,
+        ],
+      };
+    }
+
+    // 7. 100以内两位数进位加法（如 15 + 19 = 34）
     if (op === '+' && (a >= 10 || b >= 10) && (a % 10) + (b % 10) >= 10) {
       const a1 = a % 10;
       const b1 = b % 10;
@@ -215,7 +450,6 @@
       const onesSum = a1 + b1;
       const onesDigit = onesSum % 10;
       const tensDigit = a10 + b10 + 1;
-      // 如果某个数个位是 8 或 9，额外提供「凑整法」神技（如 15 + 19 = 15 + 20 - 1）
       let altTip = '';
       if (b1 === 9 || b1 === 8) {
         const up = b + (10 - b1);
@@ -244,7 +478,7 @@
       };
     }
 
-    // 7. 100以内两位数退位减法（如 34 - 19 = 15）
+    // 8. 100以内两位数退位减法（如 34 - 19 = 15）
     if (op === '-' && a >= 20 && (a % 10) < (b % 10)) {
       const a1 = a % 10;
       const b1 = b % 10;
@@ -278,7 +512,7 @@
       };
     }
 
-    // 8. 100以内不进位/不退位加减（如 23 + 15 = 38，48 - 13 = 35）
+    // 9. 100以内不进位/不退位加减
     return {
       method: 'within100-basic',
       methodName: '个位算个位，十位算十位',
@@ -292,8 +526,185 @@
   }
 
   /**
+   * 精准错因一句话诊断（直击“不仔细”与经典计算误区）
+   * 返回 { code, message }
+   */
+  function diagnoseWrongInput(problem, wrongVal) {
+    const { a, b, op, ans, kind } = problem;
+    const methodName = problem.analysis?.methodName || '巧算';
+
+    // 1. 比大小题
+    if (kind === 'compare') {
+      const sym = String(wrongVal);
+      if (problem.leftVal === problem.rightVal) {
+        return {
+          code: 'compare_eq',
+          message: `👀 仔细算一算，左边和右边其实一样大哦（都是 ${problem.leftVal}）！`,
+        };
+      }
+      if (sym === '=') {
+        return {
+          code: 'compare_neq',
+          message: `🔍 两边不一样大哦！再分别算一算左边和右边分别是几～`,
+        };
+      }
+      return {
+        code: 'compare_flip',
+        message: `🐊 鳄鱼大嘴要朝向大的那边哦！再核对一下左边和右边谁更大！`,
+      };
+    }
+
+    const val = Number(wrongVal);
+
+    // 2. 括号填空题（求未知数）
+    if (kind === 'unknown-add-right' || kind === 'unknown-add-left') {
+      if (val === a + b) {
+        return {
+          code: 'unknown_reverse',
+          message: `👀 问号在等号左边哦！想「${a} 加几等于 ${b}」，不是算 ${a}+${b}！`,
+        };
+      }
+    } else if (kind === 'unknown-sub-right') {
+      if (val === a + b) {
+        return {
+          code: 'sign_confusion',
+          message: `👀 看清减号哦！想「${a} 减几等于 ${b}」，用 ${a}−${b} 来算！`,
+        };
+      }
+    } else if (kind === 'unknown-sub-left') {
+      if (val === Math.abs(b - a)) {
+        return {
+          code: 'unknown_reverse',
+          message: `👀 问号在减号最前面，它比 ${a} 和 ${b} 都大！要把它们合起来哦！`,
+        };
+      }
+    }
+
+    // 3. 连加连减 / 加减混合
+    if (kind === 'chain') {
+      const s1 = problem.op1 === '-' ? '−' : '+';
+      const s2 = problem.op2 === '-' ? '−' : '+';
+      if (val === problem.mid) {
+        return {
+          code: 'chain_half',
+          message: `🧩 你只算了第一步（${a}${s1}${b}=${problem.mid}），别忘了继续算「${s2}${problem.c}」哦！`,
+        };
+      }
+      const flip2 = problem.op2 === '-' ? problem.mid + problem.c : problem.mid - problem.c;
+      if (val === flip2) {
+        return {
+          code: 'sign_confusion',
+          message: `👀 第二步看错符号啦！后面是「${problem.op2 === '-' ? '减号 −' : '加号 +'}」不是反过来哦！`,
+        };
+      }
+      const flipMid = problem.op1 === '-' ? a + b : a - b;
+      const flip1 = problem.op2 === '-' ? flipMid - problem.c : flipMid + problem.c;
+      if (val === flip1) {
+        return {
+          code: 'sign_confusion',
+          message: `👀 第一步看错符号啦！前面是「${problem.op1 === '-' ? '减号 −' : '加号 +'}」哦！`,
+        };
+      }
+    }
+
+    // 4. 20 以内进位加法：漏写十位 1（优先于符号看混，避免 8+5 填 3 同时命中 8-5=3 与 13-10=3）
+    if (kind === 'normal' && op === '+' && a < 10 && b < 10 && ans >= 10 && val === ans - 10) {
+      return {
+        code: 'forgot_ten',
+        message: `🔟 已经满十啦！别忘了写十位上的「1」哦！`,
+      };
+    }
+
+    // 5. 加减符号看混（经典粗心！）
+    if (kind === 'normal') {
+      if (op === '-' && val === a + b) {
+        return {
+          code: 'sign_confusion',
+          message: `👀 看错符号啦！这道是减号「−」，不是加号哦！`,
+        };
+      }
+      if (op === '+' && val === Math.abs(a - b) && a !== b) {
+        return {
+          code: 'sign_confusion',
+          message: `👀 看错符号啦！这道是加号「+」，不是减号哦！`,
+        };
+      }
+    }
+
+    // 6. 两位数退位减法：倒减（如 34 - 19 = 25）与退位忘减 1
+    if (op === '-' && a >= 20 && (a % 10) < (b % 10)) {
+      const a1 = a % 10;
+      const b1 = b % 10;
+      const a10 = Math.floor(a / 10);
+      const b10 = Math.floor(b / 10);
+      const invertedVal = (a10 - b10) * 10 + (b1 - a1);
+      if (val === invertedVal) {
+        return {
+          code: 'borrow_inverted',
+          message: `🔄 个位 ${a1} 不够减 ${b1}，要向十位借 1 当 10，不能反着用 ${b1}−${a1} 哦！`,
+        };
+      }
+      if (val === ans + 10) {
+        return {
+          code: 'borrow_forgot_ten',
+          message: `⚡ 个位借走了十位的 1，算十位时记得先减 1 哦！`,
+        };
+      }
+    }
+
+    // 7. 两位数进位加法：进位忘加 1
+    if (op === '+' && (a >= 10 || b >= 10) && (a % 10) + (b % 10) >= 10) {
+      if (val === ans - 10) {
+        return {
+          code: 'carry_forgot_ten',
+          message: `⚡ 个位满十要向十位进 1，十位别忘加上这个 1 哦！`,
+        };
+      }
+      if (val === ans + 10) {
+        return {
+          code: 'ten_slip',
+          message: `🔎 个位算对啦，十位多加了 1 个十，再核对一下！`,
+        };
+      }
+    }
+
+    // 8. 结果差 1（暗数/拆数偏移）
+    if (Math.abs(val - ans) === 1) {
+      return {
+        code: 'off_by_one',
+        message: `🤏 只差 1 个数啦！静下心再仔细核对一遍～`,
+      };
+    }
+
+    // 9. 十位差 10（其他两位数十位粗心）
+    if (ans >= 10 && Math.abs(val - ans) === 10) {
+      return {
+        code: 'ten_slip',
+        message: `🔎 个位算对啦，十位差了 1 个十，再看一眼十位！`,
+      };
+    }
+
+    // 10. 按本题实际方法兜底（不再一律说“凑十提示”）
+    return {
+      code: 'other',
+      message: `差一点点哦，看看下面的「${methodName}」小提示再算一次！`,
+    };
+  }
+
+  /**
+   * 获取合理的最大输入位数（防手滑多敲出 133 等荒谬值，但保留捕捉看错符号的空间）
+   */
+  function getMaxInputDigits(problem) {
+    if (!problem || problem.kind === 'compare') return 1;
+    if (problem.kind === 'make10-blank') return 2;
+    const maxPossible = problem.kind === 'chain'
+      ? (problem.a + problem.b + problem.c)
+      : (problem.a + problem.b);
+    return maxPossible >= 100 || problem.ans >= 100 ? 3 : 2;
+  }
+
+  /**
    * 评估某道题当前的掌握状态
-   * 返回: 'mastered' | 'slow' | 'weak' | 'new'
    */
   function getFactStatus(stat) {
     if (!stat) return 'new';
@@ -309,7 +720,7 @@
   }
 
   /**
-   * 获取薄弱题/慢题列表（用于复习提醒与特训打印）
+   * 获取薄弱题/慢题列表
    */
   function getWeakAndSlowFacts(state) {
     const result = [];
@@ -341,7 +752,6 @@
       }
     }
 
-    // 易错排前面，其次偏慢
     result.sort((x, y) => {
       if (x.status !== y.status) return x.status === 'weak' ? -1 : 1;
       return (y.wrong - x.wrong) || ((Number(y.avgSec) || 0) - (Number(x.avgSec) || 0));
@@ -359,19 +769,18 @@
   }
 
   /**
-   * 构建不同阶段的题库池
+   * 构建不同阶段的题库池（全量均匀采样，无取模偏斜）
    */
   function buildProblemPool(stage, options = {}, state = null) {
     const {
-      carryFocus = 'all', // 'all' | '9' | '8' | '76' | 'doubles'
-      within10Op = 'mix', // 'add' | 'sub' | 'mix'
-      excludeTrivial = true, // 排除 +0 / -0 / +1 / -1（可选）
+      carryFocus = 'all',
+      within10Op = 'mix',
+      excludeTrivial = true,
     } = options;
 
     const pool = [];
 
     if (stage === 'make10') {
-      // 阶段 1A：凑十好朋友（1~9 凑成 10）
       for (let a = 1; a <= 9; a++) {
         const ans = 10 - a;
         pool.push({
@@ -399,7 +808,6 @@
     }
 
     if (stage === 'within10') {
-      // 阶段 1B：10以内加减法
       const minVal = excludeTrivial ? 2 : 1;
       if (within10Op === 'add' || within10Op === 'mix') {
         for (let a = minVal; a <= 9; a++) {
@@ -440,7 +848,6 @@
     }
 
     if (stage === 'carry20') {
-      // 阶段 2A：20以内进位加法（两个加数都小于10，和在11~18）
       for (const f of CORE_CARRY_FACTS) {
         let keep = true;
         if (carryFocus === '9') keep = f.a === 9 || f.b === 9;
@@ -461,7 +868,6 @@
     }
 
     if (stage === 'borrow20') {
-      // 阶段 2B：20以内退位减法（十几减一位数，差<10）
       for (const f of CORE_BORROW_FACTS) {
         pool.push({
           ...f,
@@ -474,7 +880,6 @@
     }
 
     if (stage === 'mix20') {
-      // 第5关：20以内进位加 + 退位减混合
       for (const f of CORE_CARRY_FACTS) {
         pool.push({ ...f, kind: 'normal', displayLeft: `${f.a} + ${f.b} =`, promptText: `${f.a} + ${f.b} = ?` });
       }
@@ -484,28 +889,265 @@
       return pool;
     }
 
+    if (stage === 'unknown20') {
+      // 第6关：20以内括号填空（求未知数），涵盖 4 种典型逆向位置
+      for (const f of CORE_CARRY_FACTS) {
+        // a + ( ) = sum
+        pool.push({
+          id: `unk:${f.a}+?=${f.ans}`,
+          a: f.a,
+          b: f.ans,
+          op: '+',
+          ans: f.b,
+          kind: 'unknown-add-right',
+          displayLeft: `${f.a} + (  ) = ${f.ans}`,
+          promptText: `${f.a} + ( ? ) = ${f.ans}`,
+        });
+        // ( ) + b = sum
+        pool.push({
+          id: `unk:?+${f.b}=${f.ans}`,
+          a: f.b,
+          b: f.ans,
+          op: '+',
+          ans: f.a,
+          kind: 'unknown-add-left',
+          displayLeft: `(  ) + ${f.b} = ${f.ans}`,
+          promptText: `( ? ) + ${f.b} = ${f.ans}`,
+        });
+      }
+      for (const f of CORE_BORROW_FACTS) {
+        // a - ( ) = ans
+        pool.push({
+          id: `unk:${f.a}-?=${f.ans}`,
+          a: f.a,
+          b: f.ans,
+          op: '-',
+          ans: f.b,
+          kind: 'unknown-sub-right',
+          displayLeft: `${f.a} − (  ) = ${f.ans}`,
+          promptText: `${f.a} − ( ? ) = ${f.ans}`,
+        });
+        // ( ) - b = ans (原数在 11~18)
+        pool.push({
+          id: `unk:?-${f.b}=${f.ans}`,
+          a: f.b,
+          b: f.ans,
+          op: '-',
+          ans: f.a,
+          kind: 'unknown-sub-left',
+          displayLeft: `(  ) − ${f.b} = ${f.ans}`,
+          promptText: `( ? ) − ${f.b} = ${f.ans}`,
+        });
+      }
+      return pool;
+    }
+
+    if (stage === 'chain20') {
+      // 第7关：20以内连加连减与加减混合（训练工作记忆与看清两步符号）
+      const seen = new Set();
+      const pushChain = (a, op1, b, op2, c) => {
+        const mid = op1 === '+' ? a + b : a - b;
+        const ans = op2 === '+' ? mid + c : mid - c;
+        if (mid < 2 || mid > 18 || ans < 2 || ans > 19) return;
+        const id = `${a}${op1}${b}${op2}${c}`;
+        if (seen.has(id)) return;
+        seen.add(id);
+        const s1 = op1 === '-' ? '−' : '+';
+        const s2 = op2 === '-' ? '−' : '+';
+        pool.push({
+          id,
+          a,
+          b,
+          c,
+          op: `${op1}${op2}`,
+          op1,
+          op2,
+          mid,
+          ans,
+          kind: 'chain',
+          displayLeft: `${a} ${s1} ${b} ${s2} ${c} =`,
+          promptText: `${a} ${s1} ${b} ${s2} ${c} = ?`,
+        });
+      };
+
+      // 进位加再减（如 8 + 5 - 4 = 9）
+      for (const f of CORE_CARRY_FACTS) {
+        for (let c = 2; c <= 8; c++) {
+          if (f.ans - c >= 2 && f.ans - c <= 14) {
+            pushChain(f.a, '+', f.b, '-', c);
+          }
+        }
+      }
+      // 退位减再加（如 14 - 6 + 5 = 13）
+      for (const f of CORE_BORROW_FACTS) {
+        for (let c = 3; c <= 9; c++) {
+          if (f.ans + c > 10 && f.ans + c <= 18) {
+            pushChain(f.a, '-', f.b, '+', c);
+          }
+        }
+      }
+      // 连加（含凑十巧算，如 6 + 4 + 7 = 17, 5 + 7 + 4 = 16）
+      for (let a = 3; a <= 9; a++) {
+        for (let b = 2; b <= 8; b++) {
+          if (a + b >= 8 && a + b <= 14) {
+            for (let c = 2; c <= 7; c++) {
+              if (a + b + c > 11 && a + b + c <= 19) {
+                pushChain(a, '+', b, '+', c);
+              }
+            }
+          }
+        }
+      }
+      // 连减（如 16 - 7 - 4 = 5）
+      for (let a = 12; a <= 19; a++) {
+        for (let b = 3; b <= 9; b++) {
+          const mid = a - b;
+          if (mid >= 5 && mid <= 11) {
+            for (let c = 2; c <= mid - 2; c++) {
+              pushChain(a, '-', b, '-', c);
+            }
+          }
+        }
+      }
+      return pool;
+    }
+
+    if (stage === 'compare20') {
+      // 第8关：20以内算式比大小（>、<、=），平衡三类结果并混入规律观察题
+      const seen = new Set();
+      const addCmp = (leftExpr, rightExpr, leftVal, rightVal, shortcutTip = '') => {
+        const sym = leftVal > rightVal ? '>' : (leftVal < rightVal ? '<' : '=');
+        const key = `cmp:${leftExpr.replace(/\s+/g, '')}|${rightExpr.replace(/\s+/g, '')}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        pool.push({
+          id: key,
+          a: leftVal,
+          b: rightVal,
+          op: 'cmp',
+          ans: compareSymbolToInt(sym),
+          ansSymbol: sym,
+          leftExpr,
+          rightExpr,
+          leftVal,
+          rightVal,
+          shortcutTip,
+          kind: 'compare',
+          displayLeft: `${leftExpr}  ○  ${rightExpr}`,
+          promptText: `${leftExpr} ? ${rightExpr}`,
+        });
+      };
+
+      // A. 算式 vs 数字（进位加 & 退位减）
+      for (const f of shuffle(CORE_CARRY_FACTS).slice(0, 18)) {
+        for (const delta of [-2, -1, 0, 1, 2]) {
+          const target = f.ans + delta;
+          if (target >= 10 && target <= 19) {
+            addCmp(`${f.a} + ${f.b}`, String(target), f.ans, target);
+          }
+        }
+      }
+      for (const f of shuffle(CORE_BORROW_FACTS).slice(0, 16)) {
+        for (const delta of [-1, 0, 1, 2]) {
+          const target = f.ans + delta;
+          if (target >= 2 && target <= 11) {
+            addCmp(`${f.a} − ${f.b}`, String(target), f.ans, target);
+          }
+        }
+      }
+
+      // B. 算式 vs 算式（数感观察：同加数、交换律、同被减数、混合比大小）
+      for (const f of shuffle(CORE_CARRY_FACTS).slice(0, 16)) {
+        // 交换律相等
+        if (f.a !== f.b) {
+          addCmp(`${f.a} + ${f.b}`, `${f.b} + ${f.a}`, f.ans, f.ans, `两边加数只是交换了位置，和一定相等！`);
+        }
+        // 同加数比较（6+7 vs 6+8）
+        if (f.b + 1 <= 9) {
+          addCmp(`${f.a} + ${f.b}`, `${f.a} + ${f.b + 1}`, f.ans, f.ans + 1, `两边都有 ${f.a}，直接比 ${f.b} 和 ${f.b + 1} 就能看出来！`);
+        }
+        if (f.b - 1 >= 2) {
+          addCmp(`${f.a} + ${f.b}`, `${f.a} + ${f.b - 1}`, f.ans, f.ans - 1, `两边都有 ${f.a}，直接比 ${f.b} 和 ${f.b - 1} 就能看出来！`);
+        }
+        // 同和不同式（如 8+5 vs 6+7）
+        const sameSum = CORE_CARRY_FACTS.find((o) => o.ans === f.ans && o.a !== f.a && o.a !== f.b);
+        if (sameSum) {
+          addCmp(`${f.a} + ${f.b}`, `${sameSum.a} + ${sameSum.b}`, f.ans, sameSum.ans);
+        }
+      }
+      for (const f of shuffle(CORE_BORROW_FACTS).slice(0, 14)) {
+        // 同被减数比较（减得越多，剩得越少！）
+        if (f.b + 1 <= 9 && f.a - (f.b + 1) >= 2) {
+          addCmp(`${f.a} − ${f.b}`, `${f.a} − ${f.b + 1}`, f.ans, f.ans - 1, `都是 ${f.a} 去减，减得越少剩得越多哦！`);
+        }
+        if (f.b - 1 >= 2 && f.a - (f.b - 1) <= 9) {
+          addCmp(`${f.a} − ${f.b}`, `${f.a} − ${f.b - 1}`, f.ans, f.ans + 1, `都是 ${f.a} 去减，减得越多剩得越少哦！`);
+        }
+      }
+
+      // 平衡三类符号比例（> / < / = 大约各 1/3）
+      const gt = shuffle(pool.filter((p) => p.ansSymbol === '>')).slice(0, 22);
+      const lt = shuffle(pool.filter((p) => p.ansSymbol === '<')).slice(0, 22);
+      const eq = shuffle(pool.filter((p) => p.ansSymbol === '=')).slice(0, 18);
+      return shuffle([...gt, ...lt, ...eq]);
+    }
+
+    if (stage === 'within100_1d') {
+      // 第9关：两位数 ± 一位数进位/退位（20→100 最关键的课标桥接关！）
+      for (let a = 12; a <= 89; a++) {
+        const a1 = a % 10;
+        if (a1 >= 2) {
+          for (let b = 10 - a1; b <= 9; b++) {
+            if (a + b <= 98) {
+              pool.push({
+                id: `${a}+${b}`,
+                a,
+                b,
+                op: '+',
+                ans: a + b,
+                kind: 'normal',
+                displayLeft: `${a} + ${b} =`,
+                promptText: `${a} + ${b} = ?`,
+              });
+            }
+          }
+        }
+        if (a >= 21 && a1 <= 7) {
+          for (let b = a1 + 1; b <= 9; b++) {
+            if (b >= 2) {
+              pool.push({
+                id: `${a}-${b}`,
+                a,
+                b,
+                op: '-',
+                ans: a - b,
+                kind: 'normal',
+                displayLeft: `${a} - ${b} =`,
+                promptText: `${a} - ${b} = ?`,
+              });
+            }
+          }
+        }
+      }
+      return pool;
+    }
+
     if (stage === 'within100_basic') {
-      // 第6关：100以内不进位不退位加减（23+5、34+12、48-15等）
+      // 第10关：100以内不进位不退位加减（全量无偏采样）
       for (let a = 11; a <= 88; a++) {
         const a1 = a % 10;
         const a10 = Math.floor(a / 10);
-        // 加法（不进位）
         for (let b = 2; b <= 65; b++) {
           if (a + b >= 100) continue;
           const b1 = b % 10;
           if (a1 + b1 < 10 && b1 > 0 && (b < 10 || Math.floor(b / 10) >= 1)) {
-            if ((a + b) % 7 === 0 || (a * 3 + b) % 11 === 0) {
-              pool.push({ id: `${a}+${b}`, a, b, op: '+', ans: a + b, kind: 'normal', displayLeft: `${a} + ${b} =`, promptText: `${a} + ${b} = ?` });
-            }
+            pool.push({ id: `${a}+${b}`, a, b, op: '+', ans: a + b, kind: 'normal', displayLeft: `${a} + ${b} =`, promptText: `${a} + ${b} = ?` });
           }
         }
-        // 减法（不退位）
         for (let b = 2; b < a; b++) {
           const b1 = b % 10;
           if (b1 > 0 && a1 >= b1 && a10 >= Math.floor(b / 10)) {
-            if ((a - b) % 7 === 0 || (a * 5 + b) % 13 === 0) {
-              pool.push({ id: `${a}-${b}`, a, b, op: '-', ans: a - b, kind: 'normal', displayLeft: `${a} - ${b} =`, promptText: `${a} - ${b} = ?` });
-            }
+            pool.push({ id: `${a}-${b}`, a, b, op: '-', ans: a - b, kind: 'normal', displayLeft: `${a} - ${b} =`, promptText: `${a} - ${b} = ?` });
           }
         }
       }
@@ -513,7 +1155,7 @@
     }
 
     if (stage === 'carry100') {
-      // 第7关：100以内两位数进位加法（如 15+19、28+17、36+25）
+      // 第11关：100以内两位数进位加法（全量无偏采样）
       for (let a = 12; a <= 79; a++) {
         const a1 = a % 10;
         if (a1 < 2) continue;
@@ -521,10 +1163,7 @@
           const b1 = b % 10;
           if (b1 < 2) continue;
           if (a + b <= 99 && a1 + b1 >= 10) {
-            // 适度采样保持池子多样且覆盖 15+19 等高频代表题
-            if ((a === 15 && b === 19) || (a + b * 3) % 9 === 0) {
-              pool.push({ id: `${a}+${b}`, a, b, op: '+', ans: a + b, kind: 'normal', displayLeft: `${a} + ${b} =`, promptText: `${a} + ${b} = ?` });
-            }
+            pool.push({ id: `${a}+${b}`, a, b, op: '+', ans: a + b, kind: 'normal', displayLeft: `${a} + ${b} =`, promptText: `${a} + ${b} = ?` });
           }
         }
       }
@@ -532,16 +1171,14 @@
     }
 
     if (stage === 'borrow100') {
-      // 第8关：100以内两位数退位减法（如 34-19、52-27、41-16）
+      // 第12关：100以内两位数退位减法（全量无偏采样）
       for (let a = 21; a <= 95; a++) {
         const a1 = a % 10;
         if (a1 >= 8) continue;
         for (let b = 12; b < a - 5; b++) {
           const b1 = b % 10;
           if (b1 > a1 && b1 >= 2) {
-            if ((a === 34 && b === 19) || (a * 3 + b) % 11 === 0) {
-              pool.push({ id: `${a}-${b}`, a, b, op: '-', ans: a - b, kind: 'normal', displayLeft: `${a} - ${b} =`, promptText: `${a} - ${b} = ?` });
-            }
+            pool.push({ id: `${a}-${b}`, a, b, op: '-', ans: a - b, kind: 'normal', displayLeft: `${a} - ${b} =`, promptText: `${a} - ${b} = ?` });
           }
         }
       }
@@ -549,7 +1186,6 @@
     }
 
     if (stage === 'weak') {
-      // 薄弱题专项强化：先拉取所有标红和慢题，不够则补充最容易错的 6/7/8 进位加法
       const weakFacts = state ? getWeakAndSlowFacts(state) : [];
       for (const wf of weakFacts) {
         pool.push({
@@ -564,7 +1200,6 @@
           promptText: `${wf.a} ${wf.op} ${wf.b} = ?`,
         });
       }
-      // 补充经典高频易错题（8+5, 6+7, 7+8, 6+8, 7+5, 8+6, 9+6, 7+4, 8+7, 13-8, 13-6, 15-7 等）
       const classicHard = [
         [8, '+', 5], [6, '+', 7], [7, '+', 8], [8, '+', 7], [6, '+', 8], [7, '+', 5],
         [5, '+', 8], [7, '+', 6], [8, '+', 6], [5, '+', 7], [9, '+', 6], [6, '+', 9],
@@ -604,7 +1239,6 @@
     let selected = [];
 
     if (stage === 'weak') {
-      // 薄弱题优先全部排入，然后再洗牌补足
       const priority = pool.filter((p) => p.isWeakPriority);
       const fallback = shuffle(pool.filter((p) => !p.isWeakPriority));
       const base = [...shuffle(priority), ...fallback];
@@ -616,7 +1250,6 @@
         }
       }
     } else {
-      // 如果开启薄弱题加权，先把当前池子里命中的薄弱题多放一份
       let weightedPool = shuffle(pool);
       if (boostWeak && state && state.stats) {
         const poolWeak = pool.filter((p) => {
@@ -628,7 +1261,6 @@
         }
       }
 
-      // 优先不重复抽取；若题数大于池大小则循环洗牌补足
       const usedFirstPass = new Set();
       for (const item of weightedPool) {
         if (selected.length >= count) break;
@@ -641,7 +1273,6 @@
         const extra = shuffle(pool);
         for (const item of extra) {
           if (selected.length >= count) break;
-          // 尽量避免紧挨着完全相同的题
           if (selected.length > 0 && selected[selected.length - 1].id === item.id && pool.length > 1) {
             continue;
           }
@@ -658,9 +1289,20 @@
   }
 
   /**
-   * 记录一次在线作答结果，并更新今日打卡
+   * 生成「一图四式 / 加减一家亲」打印题组
    */
-  function recordAnswer(state, factId, isCorrect, elapsedMs) {
+  function generateFactFamilies(count = 6) {
+    const picked = shuffle(CORE_FACT_FAMILIES).slice(0, Math.min(count, CORE_FACT_FAMILIES.length));
+    return picked.map((f, idx) => ({
+      ...f,
+      index: idx + 1,
+    }));
+  }
+
+  /**
+   * 记录一次完整的在线作答结果（每题只记一次，修复重复计错隐患），并记录本地错因日志
+   */
+  function recordAnswer(state, factId, isCorrect, elapsedMs, meta = null) {
     const now = Date.now();
     const prev = state.stats[factId] || {
       attempts: 0,
@@ -670,7 +1312,7 @@
       lastSeen: 0,
       manualMark: '',
     };
-    const clampedMs = Math.min(Math.max(elapsedMs, 400), 20000);
+    const clampedMs = Math.min(Math.max(elapsedMs, 400), 25000);
     const next = {
       ...prev,
       attempts: prev.attempts + 1,
@@ -678,12 +1320,25 @@
       wrong: prev.wrong + (isCorrect ? 0 : 1),
       totalMs: prev.totalMs + clampedMs,
       lastSeen: now,
-      // 如果答错了自动取消手动已掌握标记；连续答对且快则清除手动薄弱标记
       manualMark: !isCorrect
         ? (prev.manualMark === 'mastered' ? '' : prev.manualMark)
         : (clampedMs <= 3200 && prev.manualMark === 'weak' ? '' : prev.manualMark),
     };
     state.stats[factId] = next;
+
+    if (meta && meta.errorCode) {
+      if (!Array.isArray(state.localErrorLogs)) state.localErrorLogs = [];
+      state.localErrorLogs.push({
+        factId,
+        code: meta.errorCode,
+        wrongVal: meta.wrongVal,
+        ans: meta.ans,
+        ts: now,
+      });
+      if (state.localErrorLogs.length > 60) {
+        state.localErrorLogs = state.localErrorLogs.slice(-60);
+      }
+    }
 
     const today = getTodayStr();
     const dayLog = state.checkins[today] || { onlineCount: 0, printedCount: 0, bestTimeSec: null };
@@ -715,7 +1370,6 @@
     const checkins = state.checkins || {};
     let streak = 0;
     const d = new Date();
-    // 如果今天还没打卡，允许从昨天开始算连续
     let key = getTodayStr(d);
     if (!checkins[key] || (checkins[key].onlineCount === 0 && checkins[key].printedCount === 0)) {
       d.setDate(d.getDate() - 1);
@@ -730,7 +1384,7 @@
   }
 
   /**
-   * 阶段元信息（严格遵循小学数学教学进阶顺序：10以内 -> 凑十 -> 20以内进退位 -> 100以内不进退位 -> 100以内两位数进退位）
+   * 1~12 关完整课标进阶元信息
    */
   const STAGE_META = {
     within10: {
@@ -757,36 +1411,64 @@
     borrow20: {
       name: '第4关：20以内退位减法（13−8、15−7）',
       shortName: '20以内退位减',
-      printTitle: '第4关 · 20以内退位减法专项训练（破十法）',
-      tip: '破十法：把十几分成10和几，先用10减，再加上剩下的个位；也可以用「想加算减」！',
+      printTitle: '第4关 · 20以内退位减法专项训练（破十/平十法）',
+      tip: '破十法（先用10减再加个位）、平十法（先减个位到10再继续减）与「想加算减」任选顺手的一种！',
       defaultHintMode: 'branch-blank',
     },
     mix20: {
       name: '第5关：20以内进退位混合通关',
       shortName: '20以内混合',
       printTitle: '第5关 · 20以内进位加与退位减综合通关卷',
-      tip: '看清加号（+）和减号（−），加法用凑十法，减法用破十法或想加算减！',
+      tip: '先看清加号（+）和减号（−）再动笔！加法用凑十法，减法用破十法或想加算减！',
       defaultHintMode: 'none',
     },
+    unknown20: {
+      name: '第6关：20以内括号填空（求未知数）',
+      shortName: '括号填空',
+      printTitle: '第6关 · 20以内括号填空（求未知数）专项训练',
+      tip: '看清括号的位置：在加号旁用“总数−已知数”，在减号最前面把两个数合起来！',
+      defaultHintMode: 'none',
+    },
+    chain20: {
+      name: '第7关：20以内连加连减 / 加减混合',
+      shortName: '连加连减混合',
+      printTitle: '第7关 · 20以内连加连减与加减混合训练',
+      tip: '从左往右分两步算！先把前两个数的得数写在小括号/横线下面，再看清第二个符号接着算！',
+      defaultHintMode: 'branch-blank',
+    },
+    compare20: {
+      name: '第8关：20以内算式比大小（>、<、=）',
+      shortName: '算式比大小',
+      printTitle: '第8关 · 20以内算式比大小专项训练（填 >、<、=）',
+      tip: '先观察有没有相同数字或交换律可以一眼看出来；否则先算出两边得数写在下面再比大小！',
+      defaultHintMode: 'branch-blank',
+    },
+    within100_1d: {
+      name: '第9关：两位数 ± 一位数进退位（28+5、43−8）',
+      shortName: '两位±一位进退',
+      printTitle: '第9关 · 100以内两位数加减一位数进退位专项训练',
+      tip: '20以内向100以内的关键桥梁！加法满十进一（28+5→33），减法不够减拆出一个十（43−8→30+13−8=35）！',
+      defaultHintMode: 'branch-blank',
+    },
     within100_basic: {
-      name: '第6关：100以内不进位/不退位（23+15）',
+      name: '第10关：100以内不进位/不退位（23+15）',
       shortName: '100以内基础',
-      printTitle: '第6关 · 100以内不进位/不退位加减法训练',
+      printTitle: '第10关 · 100以内不进位/不退位加减法训练',
       tip: '相同数位对齐：个位算个位，十位算十位（如 23+15：3+5=8，20+10=30，合起来 38）！',
       defaultHintMode: 'branch-blank',
     },
     carry100: {
-      name: '第7关：100以内两位数进位加（15+19）',
+      name: '第11关：100以内两位数进位加（15+19）',
       shortName: '两位数进位加',
-      printTitle: '第7关 · 100以内两位数进位加法（满十进一）',
+      printTitle: '第11关 · 100以内两位数进位加法（满十进一）',
       tip: '相同数位对齐，从个位加起，个位满 10 向十位进 1！例如 15+19：5+9=14 写4进1，十位 1+1+1=3，得 34。',
       defaultHintMode: 'branch-blank',
     },
     borrow100: {
-      name: '第8关：100以内两位数退位减（34−19）',
+      name: '第12关：100以内两位数退位减（34−19）',
       shortName: '两位数退位减',
-      printTitle: '第8关 · 100以内两位数退位减法（退一当十）',
-      tip: '相同数位对齐，从个位减起，个位不够减向十位借 1 当 10！例如 34−19：14−9=5，十位 2−1=1，得 15。',
+      printTitle: '第12关 · 100以内两位数退位减法（退一当十）',
+      tip: '相同数位对齐，从个位减起，个位不够减向十位借 1 当 10！切记不能反着用大个位减小个位！',
       defaultHintMode: 'branch-blank',
     },
     weak: {
@@ -801,14 +1483,22 @@
   global.MathEngine = {
     CORE_CARRY_FACTS,
     CORE_BORROW_FACTS,
+    CORE_FACT_FAMILIES,
+    STAGE_ORDER,
+    STAGE_NUDGE_MS,
     STAGE_META,
     loadState,
     saveState,
     getTodayStr,
+    compareSymbolToInt,
+    compareIntToSymbol,
     analyzeProblem,
+    diagnoseWrongInput,
+    getMaxInputDigits,
     getFactStatus,
     getWeakAndSlowFacts,
     generateProblems,
+    generateFactFamilies,
     recordAnswer,
     recordPrintOrPaperCheckin,
     getStreakDays,

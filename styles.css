@@ -3579,6 +3579,826 @@ dialog::backdrop {
   }
 }
 
+/* ==================== 儿童体验升级 & 教师课标进阶新增样式 ==================== */
+
+/* 1. 运算符号色彩区分 + 变号微弹跳（专治不仔细看错加减号） */
+.prompt-op {
+  display: inline-block;
+  font-weight: 900;
+  padding-inline: 0.04em;
+  border-radius: 0.2em;
+}
+
+.prompt-op--plus {
+  color: #e2641a;
+}
+
+.prompt-op--minus {
+  color: #2563eb;
+}
+
+.quiz-card[data-theme="space"] .prompt-op--plus {
+  color: #ffb84d;
+}
+
+.quiz-card[data-theme="space"] .prompt-op--minus {
+  color: #60c5ff;
+}
+
+.prompt-op.is-op-flip {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: op-flip-pop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+}
+
+@keyframes op-flip-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.45) rotate(-6deg); }
+  75% { transform: scale(0.95) rotate(3deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+/* 长算式（连加连减 / 比大小）自适应防溢出 */
+.quiz-prompt.is-long-prompt {
+  font-size: clamp(1.38rem, min(6.5cqi, 12cqh), 3.6rem);
+  gap: 0.2em;
+}
+
+.cmp-prompt-side {
+  white-space: nowrap;
+}
+
+.quiz-answer-slot--cmp {
+  min-inline-size: clamp(48px, min(11cqi, 16cqh), 88px);
+  block-size: clamp(46px, min(11cqi, 16cqh), 82px);
+  border-radius: 999px;
+}
+
+/* 错数短闪抖动效果（420ms 内让孩子看清刚才填的数） */
+.quiz-answer-slot.is-wrong-shake {
+  border-color: #e04f4f;
+  background-color: #fff0f0;
+  color: #c72626;
+  box-shadow: 0 4px 16px rgb(224 79 79 / 0.28);
+  @media (prefers-reduced-motion: no-preference) {
+    animation: slot-wrong-shake 0.38s ease-in-out;
+  }
+}
+
+@keyframes slot-wrong-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-7px); }
+  45% { transform: translateX(7px); }
+  70% { transform: translateX(-4px); }
+}
+
+/* 2. 默认静默计时开关芯片 + 连击徽章 + 火箭喷火加速 */
+.numpad[hidden] {
+  display: none !important;
+}
+
+.status-chip--timer {
+  border: 1.5px solid transparent;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: 1.25;
+  min-block-size: 0;
+  min-inline-size: 0;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.status-chip--timer:hover {
+  border-color: var(--primary);
+}
+
+.status-chip--timer.is-timer-on {
+  background-color: #fff2de;
+  border-color: #f0b254;
+  color: #964e08;
+}
+
+.quiz-card[data-theme="space"] .status-chip--timer.is-timer-on {
+  background-color: #362f5a;
+  border-color: #ffd166;
+  color: #ffe394;
+}
+
+.combo-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.16rem 0.56rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  white-space: nowrap;
+  background: linear-gradient(135deg, #fff1d6, #ffd89b);
+  color: #9c3b00;
+  border: 1.5px solid #f5a623;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: combo-pop 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+}
+
+.combo-pill.is-super {
+  background: linear-gradient(135deg, #ff7a3d, #f54e6b);
+  color: #ffffff;
+  border-color: #e03c55;
+  box-shadow: 0 3px 10px rgb(245 78 107 / 0.35);
+}
+
+.combo-pill[hidden] {
+  display: none;
+}
+
+@keyframes combo-pop {
+  0% { transform: scale(0.75); opacity: 0.4; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.progress-rocket.is-boosted {
+  filter: drop-shadow(-4px 2px 6px rgb(255 120 30 / 0.85));
+  @media (prefers-reduced-motion: no-preference) {
+    animation: rocket-boost 0.7s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes rocket-boost {
+  0% { transform: translateY(-54%) rotate(45deg) scale(1.06); }
+  100% { transform: translateY(-58%) rotate(47deg) scale(1.22); }
+}
+
+/* 金星 vs 银星（加油星）区分 */
+.star-slot.is-gold {
+  color: #f5a623;
+  transform: scale(1.18);
+  text-shadow: 0 2px 6px rgb(245 166 35 / 0.38);
+}
+
+.star-slot.is-silver {
+  color: #5b9bd5;
+  transform: scale(1.08);
+  text-shadow: 0 2px 6px rgb(91 155 213 / 0.32);
+}
+
+.quiz-card[data-theme="space"] .star-slot.is-silver {
+  color: #7cc4ff;
+}
+
+/* 温和提示按钮呼吸发光（到时间只柔和提醒，不强行弹窗打断） */
+.btn-hint.is-nudge {
+  border-color: #f59e0b;
+  background-color: #ffe8a3;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: hint-gentle-nudge 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes hint-gentle-nudge {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 3px 0 #e0aa40, 0 0 0 0 rgb(245 158 11 / 0.42);
+  }
+  50% {
+    transform: scale(1.05);
+    box-shadow: 0 3px 0 #e0aa40, 0 0 0 8px rgb(245 158 11 / 0);
+  }
+}
+
+/* 3. 第 8 关「比大小」专属 3 大软糖按键 */
+.compare-pad {
+  inline-size: 100%;
+  block-size: 100%;
+  max-inline-size: min(100%, 440px);
+  max-block-size: min(100%, 260px);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(10px, 2.2cqi, 18px);
+  align-items: stretch;
+}
+
+.compare-pad[hidden] {
+  display: none !important;
+}
+
+.cmp-key {
+  border-radius: clamp(16px, 3.2cqh, 24px);
+  border: 2.5px solid var(--key-border);
+  background-color: var(--key-bg);
+  color: var(--key-text);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  cursor: pointer;
+  box-shadow: 0 5px 0 var(--key-shadow);
+  transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.12s ease;
+}
+
+.cmp-key:active {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 var(--key-shadow);
+}
+
+.cmp-sym {
+  font-family: var(--font-math);
+  font-size: clamp(2.2rem, min(9cqh, 9cqi), 4.2rem);
+  font-weight: 900;
+  line-height: 1;
+}
+
+.cmp-key small {
+  font-size: clamp(0.8rem, 2.6cqh, 1rem);
+  font-weight: 800;
+  opacity: 0.86;
+}
+
+.cmp-key--gt {
+  background: linear-gradient(180deg, #fff5eb, #ffe4cc);
+  border-color: #f3a25f;
+  color: #b84b00;
+  box-shadow: 0 5px 0 #e08d47;
+}
+
+.cmp-key--eq {
+  background: linear-gradient(180deg, #ebfbf3, #cef4e2);
+  border-color: #4cc38a;
+  color: #0e6f46;
+  box-shadow: 0 5px 0 #35a872;
+}
+
+.cmp-key--lt {
+  background: linear-gradient(180deg, #edf5ff, #d4e7ff);
+  border-color: #69a7f5;
+  color: #1a54a6;
+  box-shadow: 0 5px 0 #4d8ce0;
+}
+
+/* 4. 闯关结算孩子战报卡 */
+.battle-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+  margin-block-end: 0.9rem;
+}
+
+.battle-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.18rem;
+  padding: 0.65rem 0.45rem;
+  border-radius: 14px;
+  background-color: #f8f5ee;
+  border: 1.5px solid #e7dfd1;
+}
+
+.battle-stat strong {
+  font-size: 1.12rem;
+  font-weight: 900;
+  color: #1f242d;
+}
+
+.battle-stat span {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #636b78;
+}
+
+.battle-stat.is-gold {
+  background-color: #fff9e8;
+  border-color: #f3d280;
+}
+
+.battle-stat.is-combo {
+  background-color: #fff2ea;
+  border-color: #f5b994;
+}
+
+.battle-stat.is-time {
+  background-color: #edf6ff;
+  border-color: #b5d5fa;
+}
+
+/* 5. 秘籍页：退位减法策略切换 & 加减一家亲互动卡片 */
+.demo-sub-methods {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin-block-start: -0.25rem;
+  margin-block-end: 0.8rem;
+}
+
+.demo-sub-methods[hidden] {
+  display: none;
+}
+
+.add2sub-badge-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 0.7rem 1rem;
+  border-radius: 12px;
+  background-color: #f0f8ff;
+  border: 1.5px dashed #7ab6f2;
+  min-inline-size: 170px;
+}
+
+.add2sub-badge-box strong {
+  font-size: 0.78rem;
+  color: #2161a8;
+}
+
+.add2sub-badge-box span {
+  font-family: var(--font-math);
+  font-size: 1.35rem;
+  font-weight: 900;
+  color: #1a2130;
+}
+
+.add2sub-badge-box em {
+  font-style: normal;
+  color: #e2641a;
+  padding: 0 0.25rem;
+  border-radius: 6px;
+  background-color: #fff1db;
+}
+
+.add2sub-badge-box small {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #167a50;
+}
+
+.family-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-block: 0.55rem 0.85rem;
+}
+
+.ff-learn-layout {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+  padding: 0.85rem;
+  border-radius: 14px;
+  background-color: #fbf8f1;
+  border: 1.5px solid #eae2d3;
+}
+
+.ff-triangle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.65rem;
+  border-radius: 12px;
+  background-color: #ffffff;
+  border: 1.5px solid #dfd6c7;
+}
+
+.ff-triangle--lg {
+  padding: 0.7rem 1rem;
+  gap: 0.55rem;
+}
+
+.ff-node-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.ff-node {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: 999px;
+  font-family: var(--font-math);
+  font-weight: 900;
+  font-size: 0.98rem;
+  background-color: #eef5ff;
+  color: #1d57a3;
+  border: 1.5px solid #a8c9f5;
+}
+
+.ff-node--sum {
+  background-color: #fff0db;
+  color: #c24b08;
+  border-color: #f2b46b;
+}
+
+.ff-learn-eqs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(110px, 1fr));
+  gap: 0.45rem;
+}
+
+.ff-learn-eq {
+  font-family: var(--font-math);
+  font-size: 1.02rem;
+  font-weight: 700;
+  padding: 0.42rem 0.65rem;
+  border-radius: 10px;
+  text-align: center;
+  background-color: #ffffff;
+  border: 1.5px solid #e4dccd;
+}
+
+.ff-learn-eq.is-add strong {
+  color: #d95b12;
+}
+
+.ff-learn-eq.is-sub strong {
+  color: #2161c7;
+}
+
+/* 6. 打印卷新增题型样式（比大小、一图四式、连加连减） */
+.print-item--compare {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+  padding: 0.55rem 0.45rem;
+  border-radius: 8px;
+}
+
+.cmp-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.cmp-expr-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-family: var(--font-math);
+  font-size: 1.08rem;
+  font-weight: 800;
+  color: #1c2028;
+  white-space: nowrap;
+}
+
+.cmp-circle {
+  display: inline-block;
+  inline-size: 24px;
+  block-size: 24px;
+  border-radius: 999px;
+  border: 1.8px solid #525a68;
+  flex-shrink: 0;
+}
+
+.cmp-helper-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  padding-inline: 0.25rem;
+}
+
+.cmp-helper-box {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 30px;
+  block-size: 18px;
+  border-radius: 4px;
+  border: 1px dashed #a8b0bd;
+  font-family: var(--font-math);
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #6b7280;
+}
+
+.cmp-helper-box.is-empty-placeholder {
+  visibility: hidden;
+}
+
+.cmp-helper-gap {
+  inline-size: 22px;
+}
+
+.expr-row--chain {
+  font-size: 1.04rem;
+}
+
+.print-item--family {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.7rem 0.75rem;
+  border: 1.5px solid #ddd6c9;
+  border-radius: 10px;
+  background-color: #fffdfa;
+}
+
+.ff-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+.ff-eqs {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.35rem;
+  font-family: var(--font-math);
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: #1d222b;
+}
+
+.ff-eq {
+  display: flex;
+  align-items: center;
+  gap: 0.28rem;
+}
+
+.ff-blank {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 21px;
+  border-radius: 4px;
+  border: 1.4px solid #6b7380;
+  font-size: 0.9rem;
+}
+
+.sheet--mono .ff-node,
+.sheet--mono .ff-node--sum {
+  background-color: #ffffff;
+  color: #111111;
+  border-color: #333333;
+}
+
+/* 7. 诊断页：双热力图切换 & 5 维错因卡片 */
+.heatmap-mode-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.error-pattern-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.75rem;
+  margin-block-start: 0.9rem;
+}
+
+.error-pattern-grid[hidden] {
+  display: none;
+}
+
+.error-pattern-card {
+  padding: 0.75rem 0.9rem;
+  border-radius: 12px;
+  background-color: #fffaf3;
+  border: 1.5px solid #f2d5ad;
+}
+
+.ep-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-block-end: 0.35rem;
+}
+
+.ep-head strong {
+  font-size: 0.92rem;
+  color: #242934;
+}
+
+.ep-count {
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  background-color: #fde3d9;
+  color: #b8331a;
+}
+
+.ep-advice {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: #4f5766;
+}
+
+.ep-examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-block-start: 0.45rem;
+}
+
+.ep-examples span {
+  font-family: var(--font-math);
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 0.12rem 0.45rem;
+  border-radius: 6px;
+  background-color: #ffffff;
+  border: 1px solid #e7d7bf;
+  color: #7c4211;
+}
+
+/* 8. 课堂 3 分钟口算闪卡大屏 Dialog（遵循 Modern Web Guidance） */
+#flashcard-dialog:modal {
+  inline-size: min(96vw, 980px);
+  max-inline-size: 980px;
+  block-size: min(90dvh, 680px);
+  padding: 0;
+  border-radius: 24px;
+  overscroll-behavior: contain;
+}
+
+#flashcard-dialog[open] .flashcard-content {
+  block-size: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.15rem 1.35rem;
+  background: linear-gradient(180deg, #fbfdff, #f2f7ff);
+}
+
+.flashcard-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+
+.flashcard-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.flashcard-title-row h1 {
+  margin: 0;
+  font-size: 1.18rem;
+  color: #1b2433;
+}
+
+.flashcard-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.flashcard-controls [hidden] {
+  display: none !important;
+}
+
+.flashcard-controls select {
+  inline-size: auto;
+  padding: 0.34rem 0.6rem;
+  border-radius: 10px;
+  border: 1.5px solid #d4dfef;
+  background-color: #ffffff;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #1f2735;
+  max-inline-size: 185px;
+}
+
+.flashcard-controls form {
+  flex-shrink: 0;
+  margin: 0;
+}
+
+.flashcard-board {
+  flex: 1 1 0;
+  min-block-size: 0;
+  inline-size: 100%;
+  border-radius: 22px;
+  border: 2.5px solid #cfe0fa;
+  background: radial-gradient(circle at 50% 35%, #ffffff 0%, #eef5ff 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.2rem;
+  padding: 1.5rem;
+  cursor: pointer;
+  text-align: center;
+  transition: border-color 0.2s ease, transform 0.08s ease;
+}
+
+.flashcard-board:hover {
+  border-color: #7eb0f5;
+}
+
+.flashcard-board:active {
+  transform: scale(0.995);
+}
+
+.fc-prompt {
+  font-family: var(--font-math);
+  font-size: clamp(2.8rem, min(11vw, 15dvh), 6.4rem);
+  font-weight: 900;
+  color: #182235;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.28em;
+  flex-wrap: wrap;
+  line-height: 1.15;
+}
+
+.fc-prompt.is-long {
+  font-size: clamp(2rem, min(8vw, 11.5dvh), 4.8rem);
+}
+
+.fc-ans-box {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 1.65em;
+  padding: 0.06em 0.32em;
+  border-radius: 0.28em;
+  border: 4px dashed #8bb3ec;
+  background-color: #ffffff;
+  color: #7c98c2;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.fc-ans-box.is-revealed {
+  border-style: solid;
+  border-color: #20a76b;
+  background-color: #e4faef;
+  color: #0e7a4a;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: combo-pop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+}
+
+.fc-tip {
+  font-size: clamp(0.95rem, 2.2vw, 1.22rem);
+  font-weight: 700;
+  color: #4f5f78;
+  max-inline-size: 680px;
+  line-height: 1.45;
+}
+
+.flashcard-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+@media (max-width: 639px) and (orientation: portrait) {
+  .status-chip--timer {
+    padding: 0.12rem 0.44rem;
+    font-size: 0.72rem;
+    min-block-size: 0;
+  }
+
+  .combo-pill {
+    padding: 0.1rem 0.38rem;
+    font-size: 0.68rem;
+  }
+
+  .star-collector {
+    min-inline-size: 0;
+    flex-shrink: 1;
+  }
+
+  .quiz-prompt.is-long-prompt {
+    font-size: clamp(1.38rem, 6.4vw, 2.15rem);
+  }
+
+  .quiz-answer-slot--cmp {
+    min-inline-size: clamp(44px, 12vw, 60px);
+    block-size: clamp(42px, 7dvh, 56px);
+  }
+
+  .compare-pad {
+    max-block-size: min(100%, 155px);
+    gap: 0.55rem;
+  }
+
+  .cmp-sym {
+    font-size: clamp(1.9rem, 9vw, 2.6rem);
+  }
+
+  .battle-stats-grid {
+    gap: 0.4rem;
+  }
+}
+
 /* ==================== 精准 A4 打印样式 (@media print) ==================== */
 
 @page {

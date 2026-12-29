@@ -14,7 +14,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="apple-touch-icon" href="icon.svg">
-  <link rel="stylesheet" href="styles.css?v=20261229g">
+  <link rel="stylesheet" href="styles.css?v=20261229h">
 </head>
 <body class="view-practice">
   <!-- 顶部主导航栏（打印时自动隐藏） -->
@@ -83,8 +83,8 @@
         <aside class="control-sidebar no-print" aria-label="题单生成配置">
           <div class="card control-card">
             <div class="card-head">
-              <h3>1. 选择训练阶段（小学递进顺序）</h3>
-              <span class="tag tag-orange">1~8 关</span>
+              <h3>1. 选择训练阶段（小学课标递进）</h3>
+              <span class="tag tag-orange">1~12 关</span>
             </div>
 
             <div class="stage-grid" role="group" aria-label="训练阶段">
@@ -102,22 +102,38 @@
               </button>
               <button type="button" class="stage-chip" data-stage="borrow20">
                 <strong>第4关 · 20以内退位减</strong>
-                <span>13−8、15−7（破十/想加算减）</span>
+                <span>13−8、15−7（破十/平十/一图四式）</span>
               </button>
               <button type="button" class="stage-chip" data-stage="mix20">
                 <strong>第5关 · 20以内进退位混合</strong>
                 <span>加减互逆，20以内综合通关</span>
               </button>
+              <button type="button" class="stage-chip" data-stage="unknown20">
+                <strong>第6关 · 20以内括号填空</strong>
+                <span>8+( )=13、( )−6=8，求未知数</span>
+              </button>
+              <button type="button" class="stage-chip" data-stage="chain20">
+                <strong>第7关 · 连加连减 / 混合</strong>
+                <span>8+5−4、14−6+5，练分步记忆</span>
+              </button>
+              <button type="button" class="stage-chip" data-stage="compare20">
+                <strong>第8关 · 算式比大小（&gt; &lt; =）</strong>
+                <span>8+5 ○ 14、6+7 ○ 6+8，练数感观察</span>
+              </button>
+              <button type="button" class="stage-chip" data-stage="within100_1d">
+                <strong>第9关 · 两位数±一位数进退</strong>
+                <span>28+5、43−8，20→100 必经台阶</span>
+              </button>
               <button type="button" class="stage-chip" data-stage="within100_basic">
-                <strong>第6关 · 100以内不进退位</strong>
+                <strong>第10关 · 100以内不进退位</strong>
                 <span>23+15、48−13，个位十位对齐算</span>
               </button>
               <button type="button" class="stage-chip" data-stage="carry100">
-                <strong>第7关 · 两位数进位加</strong>
+                <strong>第11关 · 两位数进位加</strong>
                 <span>15+19、28+17，满十进一（竖式）</span>
               </button>
               <button type="button" class="stage-chip" data-stage="borrow100">
-                <strong>第8关 · 两位数退位减</strong>
+                <strong>第12关 · 两位数退位减</strong>
                 <span>34−19、52−27，退一当十（竖式）</span>
               </button>
               <button type="button" class="stage-chip stage-chip--weak" data-stage="weak">
@@ -135,6 +151,16 @@
                 <option value="8">专攻「8加几」（如 8+5、8+7）</option>
                 <option value="76">专攻「7加几 &amp; 6加几」（高频卡壳区：6+7、7+5）</option>
                 <option value="doubles">专攻「双胞胎 &amp; 邻居数」（6+6、6+7、7+8）</option>
+              </select>
+            </div>
+
+            <!-- 阶段细化选项：20以内退位减法策略 -->
+            <div class="sub-option" id="sub-borrow-method" hidden>
+              <label for="select-borrow-method">退位减法教法与卷型</label>
+              <select id="select-borrow-method">
+                <option value="break10">破十法（拆被减数：13→10+3，先算10−8）</option>
+                <option value="flat10">平十法（连减凑十：13−3=10，再减5）</option>
+                <option value="family">一图四式 · 加减一家亲（记1组数字写4道算式）</option>
               </select>
             </div>
 
@@ -263,6 +289,9 @@
               <span id="preview-meta-text">A4 实时预览 · 18 题</span>
             </div>
             <div class="preview-quick-actions">
+              <button type="button" class="btn btn-sm btn-secondary" id="btn-open-flashcard-print">
+                <span aria-hidden="true">🖥️</span> 课堂闪卡
+              </button>
               <button type="button" class="btn btn-sm btn-ghost" id="btn-jump-timer">
                 <span aria-hidden="true">⏱️</span> 纸质卷计时
               </button>
@@ -373,6 +402,14 @@
               <button type="button" class="chip-btn" data-demo="15,7,-">15 − 7</button>
             </div>
 
+            <!-- 退位减法策略切换（选中减法例题时出现） -->
+            <div class="demo-sub-methods" id="demo-sub-methods" hidden role="group" aria-label="退位减法策略切换">
+              <span class="preset-label">切换减法思路：</span>
+              <button type="button" class="chip-btn is-active" data-sub-method="break10">破十法</button>
+              <button type="button" class="chip-btn" data-sub-method="flat10">平十法（连减）</button>
+              <button type="button" class="chip-btn" data-sub-method="add2sub">想加算减</button>
+            </div>
+
             <div class="demo-stage">
               <div class="demo-equation" id="demo-equation">8 + 5 = <span class="demo-ans-box" id="demo-ans-box">?</span></div>
 
@@ -459,6 +496,17 @@
                 </div>
               </div>
             </div>
+
+            <!-- 新增：加减一家亲（Fact Family）互动卡片 -->
+            <div class="card family-learn-card">
+              <div class="card-head">
+                <h3>神技：加减一家亲（记 1 组会 4 题）</h3>
+                <span class="tag tag-blue">打通互逆</span>
+              </div>
+              <p class="game-desc">点任意一组 3 个好朋友数字，一眼看透它们变出的 2 道加法 + 2 道减法：</p>
+              <div class="family-pills" id="fact-family-pills" role="group" aria-label="选择数字一家亲组合"></div>
+              <div class="family-stage" id="fact-family-stage"></div>
+            </div>
           </div>
         </div>
       </div>
@@ -478,9 +526,13 @@
                 <option value="carry20" selected>第3关 · 20以内进位加（5+8、6+7）</option>
                 <option value="borrow20">第4关 · 20以内退位减（13−8）</option>
                 <option value="mix20">第5关 · 20以内进退位混合</option>
-                <option value="within100_basic">第6关 · 100以内不进退位（23+15）</option>
-                <option value="carry100">第7关 · 两位数进位加（15+19）</option>
-                <option value="borrow100">第8关 · 两位数退位减（34−19）</option>
+                <option value="unknown20">第6关 · 20以内括号填空（8+?=13）</option>
+                <option value="chain20">第7关 · 连加连减混合（8+5−4）</option>
+                <option value="compare20">第8关 · 算式比大小（&gt; &lt; =）</option>
+                <option value="within100_1d">第9关 · 两位数±一位数（28+5、43−8）</option>
+                <option value="within100_basic">第10关 · 100以内不进退位（23+15）</option>
+                <option value="carry100">第11关 · 两位数进位加（15+19）</option>
+                <option value="borrow100">第12关 · 两位数退位减（34−19）</option>
                 <option value="adaptive">🎯 举一反三 · 智能特训</option>
               </select>
               <button type="button" class="btn btn-sm btn-primary" id="btn-quiz-start">
@@ -501,22 +553,28 @@
                 <button type="button" class="theme-pill" data-kid-theme="meadow" aria-pressed="false">🌿 草地</button>
                 <button type="button" class="theme-pill" data-kid-theme="space" aria-pressed="false">✨ 星空</button>
               </div>
+              <button type="button" class="btn btn-sm btn-secondary" id="btn-open-flashcard" title="课堂 3 分钟大屏闪卡模式">
+                <span aria-hidden="true">🖥️</span> 闪卡
+              </button>
               <button type="button" class="btn btn-sm btn-accent" id="btn-kid-focus" aria-pressed="false">
                 <span aria-hidden="true">📱</span> <span id="kid-focus-label">全屏专注</span>
               </button>
             </div>
           </div>
 
-          <!-- 飞船飞行轨道进度条 + 集星槽 -->
+          <!-- 飞船飞行轨道进度条 + 集星槽（金星/银星）+ 连击徽章 -->
           <div class="rocket-track-wrap">
             <div class="quiz-status-row">
               <span class="status-chip">🎯 <strong id="quiz-index-text">第 1 / 10 题</strong></span>
+              <span class="combo-pill" id="quiz-combo-pill" hidden>🔥 2连击</span>
               <span class="star-collector" id="quiz-star-row" aria-label="本轮已获星星"></span>
-              <span class="status-chip">⏱️ <strong id="quiz-sec-text">0.0s</strong></span>
+              <button type="button" class="status-chip status-chip--timer" id="btn-timer-toggle" aria-pressed="false" title="默认静默计时不催促；点击开启/关闭实时竞速秒表">
+                <span id="quiz-timer-icon" aria-hidden="true">⚡</span> <strong id="quiz-sec-text">竞速</strong>
+              </button>
             </div>
             <div class="quiz-progress-bar">
               <div class="quiz-progress-fill" id="quiz-progress-fill" style="--pct: 0%;">
-                <span class="progress-rocket" aria-hidden="true">🚀</span>
+                <span class="progress-rocket" id="progress-rocket" aria-hidden="true">🚀</span>
               </div>
               <span class="progress-goal" aria-hidden="true">🪐</span>
             </div>
@@ -551,7 +609,7 @@
                   </button>
                   <label class="inline-switch">
                     <input type="checkbox" id="chk-auto-hint" checked>
-                    <span>自动提示</span>
+                    <span>温和提醒</span>
                   </label>
                 </div>
 
@@ -562,7 +620,7 @@
                 </div>
               </div>
 
-              <!-- 右栏：平板超大软糖触控数字键盘 -->
+              <!-- 右栏：平板超大软糖触控数字键盘 + 比大小专用3大键 -->
               <div class="quiz-pad-col">
                 <div class="numpad" id="quiz-numpad" role="group" aria-label="大号数字输入键盘">
                   <button type="button" class="num-key" data-key="1">1</button>
@@ -577,6 +635,20 @@
                   <button type="button" class="num-key num-key--clear" data-key="backspace">⌫ 改一下</button>
                   <button type="button" class="num-key" data-key="0">0</button>
                   <button type="button" class="num-key num-key--submit" data-key="enter">确定 ✓</button>
+                </div>
+                <div class="compare-pad" id="quiz-compare-pad" hidden role="group" aria-label="比大小符号按键">
+                  <button type="button" class="cmp-key cmp-key--gt" data-cmp="&gt;">
+                    <span class="cmp-sym">&gt;</span>
+                    <small>大于</small>
+                  </button>
+                  <button type="button" class="cmp-key cmp-key--eq" data-cmp="=">
+                    <span class="cmp-sym">=</span>
+                    <small>等于</small>
+                  </button>
+                  <button type="button" class="cmp-key cmp-key--lt" data-cmp="&lt;">
+                    <span class="cmp-sym">&lt;</span>
+                    <small>小于</small>
+                  </button>
                 </div>
               </div>
             </div>
@@ -634,15 +706,16 @@
           </div>
         </div>
 
-        <!-- 智能诊断结论卡 -->
+        <!-- 智能诊断结论卡 + 5 大经典错因卡片 -->
         <div class="card diag-insights-card">
           <div class="card-head">
-            <h3>🧠 家长专属学情结论</h3>
-            <span class="tag tag-orange">自动归因</span>
+            <h3>🧠 家长/教师专属学情结论</h3>
+            <span class="tag tag-orange">5维错因归因</span>
           </div>
           <ul class="diag-insight-list" id="diag-insight-list">
             <li>正在分析学习记录…</li>
           </ul>
+          <div class="error-pattern-grid" id="diag-error-patterns" hidden></div>
         </div>
 
         <div class="diag-main-grid">
@@ -675,13 +748,16 @@
           </div>
         </div>
 
-        <!-- 家长查看：36道核心进位加法熟练度热力图（从闯关页移至诊断页，保持闯关极简） -->
+        <!-- 家长/教师查看：36道核心进位加 & 36道核心退位减 双热力图 -->
         <div class="card heatmap-card" id="heatmap-card">
           <div class="card-head">
-            <h3>🔥 36道核心进位加法熟练度热力图（5+8、6+7 等）</h3>
-            <span class="tag tag-orange">点格子可手动标红</span>
+            <h3 id="heatmap-title">🔥 36道核心进位加法熟练度热力图（5+8、6+7 等）</h3>
+            <div class="heatmap-mode-tabs" id="heatmap-mode-tabs" role="group" aria-label="切换进位加法或退位减法热力图">
+              <button type="button" class="chip-btn is-active" data-hm-mode="carry">🔥 进位加 36题</button>
+              <button type="button" class="chip-btn" data-hm-mode="borrow">❄️ 退位减 36题</button>
+            </div>
           </div>
-          <p class="heatmap-desc">
+          <p class="heatmap-desc" id="heatmap-desc">
             覆盖全部「两个一位数相加得 11~18」的核心进位题。<strong>点击任意格子</strong>可手动标红「重点加强 🔴」，实时同步到云端并一键生成打印卷！
           </p>
 
@@ -981,10 +1057,59 @@
     </div>
   </dialog>
 
-  <script defer src="math-engine.js?v=20261229g"></script>
-  <script defer src="svg-helpers.js?v=20261229g"></script>
-  <script defer src="reminder.js?v=20261229g"></script>
-  <script defer src="api-client.js?v=20261229g"></script>
-  <script defer src="app.js?v=20261229g"></script>
+  <!-- 原生模态弹窗：课堂 3 分钟口算闪卡投屏模式 -->
+  <dialog id="flashcard-dialog" closedby="any" aria-labelledby="flashcard-title">
+    <div class="dialog-content flashcard-content">
+      <div class="flashcard-topbar">
+        <div class="flashcard-title-row">
+          <h1 id="flashcard-title">🖥️ 课堂口算闪卡大屏</h1>
+          <span class="tag tag-blue" id="fc-counter">第 1 题</span>
+        </div>
+        <div class="flashcard-controls">
+          <select id="fc-stage-select" aria-label="选择闪卡题库阶段">
+            <option value="within10">第1关 · 10以内加减</option>
+            <option value="make10">第2关 · 凑十好朋友</option>
+            <option value="carry20" selected>第3关 · 20以内进位加</option>
+            <option value="borrow20">第4关 · 20以内退位减</option>
+            <option value="mix20">第5关 · 20以内进退位混合</option>
+            <option value="unknown20">第6关 · 括号填空</option>
+            <option value="chain20">第7关 · 连加连减混合</option>
+            <option value="compare20">第8关 · 算式比大小</option>
+            <option value="within100_1d">第9关 · 两位数±一位数</option>
+            <option value="within100_basic">第10关 · 100以内不进退位</option>
+            <option value="carry100">第11关 · 两位数进位加</option>
+            <option value="borrow100">第12关 · 两位数退位减</option>
+          </select>
+          <select id="fc-auto-select" aria-label="自动揭晓节奏">
+            <option value="0" selected>手动揭晓（空格/点击）</option>
+            <option value="2000">2 秒自动揭晓</option>
+            <option value="3000">3 秒自动揭晓</option>
+            <option value="5000">5 秒自动揭晓</option>
+          </select>
+          <button type="button" class="btn btn-sm btn-secondary" id="fc-btn-pause" hidden>⏸ 暂停</button>
+          <form method="dialog">
+            <button type="submit" value="close" class="icon-close-btn" aria-label="退出闪卡大屏">✕</button>
+          </form>
+        </div>
+      </div>
+
+      <button type="button" class="flashcard-board" id="fc-board" aria-label="点击屏幕揭晓答案或切换下一题">
+        <div class="fc-prompt" id="fc-prompt">8 + 5 = <span class="fc-ans-box" id="fc-ans-box">?</span></div>
+        <div class="fc-tip" id="fc-tip">按「空格键」或点击画面揭晓答案，再点切换下一题</div>
+      </button>
+
+      <div class="flashcard-footer">
+        <button type="button" class="btn btn-secondary" id="fc-btn-speak">🔊 朗读</button>
+        <button type="button" class="btn btn-primary" id="fc-btn-reveal" autofocus>👁️ 揭晓答案 (空格)</button>
+        <button type="button" class="btn btn-accent" id="fc-btn-next">⏭️ 下一题 (→)</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script defer src="math-engine.js?v=20261229h"></script>
+  <script defer src="svg-helpers.js?v=20261229h"></script>
+  <script defer src="reminder.js?v=20261229h"></script>
+  <script defer src="api-client.js?v=20261229h"></script>
+  <script defer src="app.js?v=20261229h"></script>
 </body>
 </html>

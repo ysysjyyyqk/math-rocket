@@ -17,6 +17,7 @@
   const printConfig = {
     stage: 'carry20',
     carryFocus: 'all',
+    borrowMethod: 'break10', // 'break10' | 'flat10' | 'family'
     within10Op: 'mix',
     hintMode: 'branch-blank',
     count: 18,
@@ -29,6 +30,8 @@
   };
 
   let currentPrintProblems = [];
+  let currentPrintFamilies = [];
+  let heatmapMode = 'carry'; // 'carry' | 'borrow'
 
   /* ==================== 原生 Modal Dialog 辅助 ==================== */
 
@@ -55,6 +58,8 @@
   attachLightDismissFallback(dialogEl);
   const familyDialogEl = $('#family-dialog');
   attachLightDismissFallback(familyDialogEl);
+  const flashcardDialogEl = $('#flashcard-dialog');
+  attachLightDismissFallback(flashcardDialogEl);
 
   if (dialogEl) {
     dialogEl.addEventListener('close', () => {
@@ -196,6 +201,7 @@
       chip.classList.toggle('is-selected', chip.dataset.stage === printConfig.stage);
     });
     $('#sub-carry-focus').hidden = printConfig.stage !== 'carry20';
+    $('#sub-borrow-method').hidden = printConfig.stage !== 'borrow20';
     $('#sub-within10-op').hidden = printConfig.stage !== 'within10';
 
     $$('input[name="hint-mode"]').forEach((r) => {
@@ -204,6 +210,7 @@
     $('#select-count').value = String(printConfig.count);
     $('#select-cols').value = String(printConfig.cols);
     $('#select-carry-focus').value = printConfig.carryFocus;
+    $('#select-borrow-method').value = printConfig.borrowMethod;
     $('#select-within10-op').value = printConfig.within10Op;
     $('#chk-chant-bar').checked = printConfig.showChantBar;
     $('#chk-boost-weak').checked = printConfig.boostWeak;
@@ -213,6 +220,15 @@
 
   async function regeneratePrintSheet() {
     printConfig.seedCode = Math.floor(100 + Math.random() * 899);
+    currentPrintFamilies = [];
+
+    if (printConfig.stage === 'borrow20' && printConfig.borrowMethod === 'family') {
+      currentPrintFamilies = MathEngine.generateFactFamilies(6);
+      currentPrintProblems = [];
+      renderPrintSheet('第4关 · 加减一家亲「一图四式」专项训练（记1组会4题）');
+      return;
+    }
+
     const activeStudent = ApiClient && ApiClient.getActiveStudent();
     if (printConfig.stage === 'weak' && activeStudent && ApiClient.isBackendAvailable()) {
       try {
@@ -273,6 +289,12 @@
         'doubles': '20以内进位加法（双胞胎 & 邻居数速记）',
       };
       title = focusLabels[printConfig.carryFocus] || title;
+    } else if (printConfig.stage === 'borrow20' && !overrideTitle) {
+      if (printConfig.borrowMethod === 'flat10') {
+        title = '第4关 · 20以内退位减法专项训练（平十法 · 连减凑十）';
+      } else if (printConfig.borrowMethod === 'break10') {
+        title = '第4关 · 20以内退位减法专项训练（破十法）';
+      }
     }
 
     $('#sheet-title').textContent = title;
@@ -284,44 +306,84 @@
     // 口诀栏
     const chantBar = $('#sheet-chant-bar');
     chantBar.hidden = !printConfig.showChantBar;
-    $('#sheet-rule-text').innerHTML = `<strong>方法提醒：</strong>${meta.tip}`;
+    let tipText = meta.tip;
+    if (printConfig.stage === 'borrow20' && printConfig.borrowMethod === 'flat10') {
+      tipText = '平十法（连减法）：把减数拆成两部分，先减去和被减数个位相同的数归到 10，再减剩下的！如 13−8：13−3=10，10−5=5。';
+    } else if (printConfig.stage === 'borrow20' && printConfig.borrowMethod === 'family') {
+      tipText = '一图四式（加减一家亲）：根据三角形里的 3 个数，写出 2 道加法 + 2 道减法，记住 1 组就能秒答 4 道题！';
+    }
+    $('#sheet-rule-text').innerHTML = `<strong>方法提醒：</strong>${tipText}`;
 
     // 黑白省墨模式
     sheet.classList.toggle('sheet--mono', printConfig.monoInk);
     answerSheet.classList.toggle('sheet--mono', printConfig.monoInk);
 
     // 题目列数与渲染
-    problemsGrid.className = `sheet-problems cols-${printConfig.cols} ${printConfig.hintMode === 'none' ? 'mode-plain' : 'mode-visual'}`;
-    problemsGrid.innerHTML = currentPrintProblems
-      .map((p) => SvgHelpers.renderPrintableItemHTML(p, printConfig.hintMode))
-      .join('');
+    if (currentPrintFamilies.length > 0) {
+      problemsGrid.className = 'sheet-problems cols-2 mode-visual';
+      const fMode = printConfig.hintMode === 'branch-full' ? 'full' : 'blank';
+      problemsGrid.innerHTML = currentPrintFamilies
+        .map((fam) => SvgHelpers.renderFactFamilyCardHTML(fam, fMode))
+        .join('');
+      $('#preview-meta-text').textContent = `A4 实时预览 · 一图四式 · ${currentPrintFamilies.length} 组（共 ${currentPrintFamilies.length * 4} 道算式）`;
+    } else {
+      problemsGrid.className = `sheet-problems cols-${printConfig.cols} ${printConfig.hintMode === 'none' ? 'mode-plain' : 'mode-visual'}`;
+      problemsGrid.innerHTML = currentPrintProblems
+        .map((p) => SvgHelpers.renderPrintableItemHTML(p, printConfig.hintMode, { borrowMethod: printConfig.borrowMethod }))
+        .join('');
 
-    // 预览区提示文本
-    const hintLabels = {
-      'branch-full': '枝形全提示',
-      'branch-blank': '枝形填空引导',
-      'tenframe': '十格阵图示',
-      'none': '纯题冲刺',
-    };
-    $('#preview-meta-text').textContent = `A4 实时预览 · ${meta.shortName} · ${currentPrintProblems.length} 题 · ${hintLabels[printConfig.hintMode]}`;
+      const hintLabels = {
+        'branch-full': '全提示',
+        'branch-blank': '填空引导',
+        'tenframe': '十格阵图示',
+        'none': '纯题冲刺',
+      };
+      $('#preview-meta-text').textContent = `A4 实时预览 · ${meta.shortName} · ${currentPrintProblems.length} 题 · ${hintLabels[printConfig.hintMode]}`;
+    }
 
     // 答案页
     answerSheet.hidden = !printConfig.showAnswerKey;
     if (printConfig.showAnswerKey) {
       $('#answer-title').textContent = `${title} — 家长核对答案`;
-      $('#answer-grid').innerHTML = currentPrintProblems
-        .map((p) => {
-          const expr = p.kind === 'make10-blank'
-            ? `${p.a} + (${p.ans}) = 10`
-            : `${p.a} ${p.op === '-' ? '−' : '+'} ${p.b} = ${p.ans}`;
-          return `
+      if (currentPrintFamilies.length > 0) {
+        $('#answer-grid').innerHTML = currentPrintFamilies
+          .map((f) => `
             <div class="answer-item">
-              <strong>${p.index}. ${expr}</strong>
-              <small>${p.analysis.shortTip}</small>
+              <strong>${f.index}. 三角组（${f.sum}、${f.a}、${f.b}）</strong>
+              <small>${f.a}+${f.b}=${f.sum}；${f.b}+${f.a}=${f.sum}；${f.sum}−${f.a}=${f.b}；${f.sum}−${f.b}=${f.a}</small>
             </div>
-          `;
-        })
-        .join('');
+          `)
+          .join('');
+      } else {
+        $('#answer-grid').innerHTML = currentPrintProblems
+          .map((p) => {
+            let expr = '';
+            if (p.kind === 'make10-blank') expr = `${p.a} + (${p.ans}) = 10`;
+            else if (p.kind === 'unknown-add-right') expr = `${p.a} + (${p.ans}) = ${p.b}`;
+            else if (p.kind === 'unknown-add-left') expr = `(${p.ans}) + ${p.a} = ${p.b}`;
+            else if (p.kind === 'unknown-sub-right') expr = `${p.a} − (${p.ans}) = ${p.b}`;
+            else if (p.kind === 'unknown-sub-left') expr = `(${p.ans}) − ${p.a} = ${p.b}`;
+            else if (p.kind === 'chain') {
+              const s1 = p.op1 === '-' ? '−' : '+';
+              const s2 = p.op2 === '-' ? '−' : '+';
+              expr = `${p.a} ${s1} ${p.b} ${s2} ${p.c} = ${p.ans}`;
+            } else if (p.kind === 'compare') {
+              expr = `${p.leftExpr} ${p.ansSymbol} ${p.rightExpr}`;
+            } else {
+              expr = `${p.a} ${p.op === '-' ? '−' : '+'} ${p.b} = ${p.ans}`;
+            }
+            const tip = (printConfig.stage === 'borrow20' && printConfig.borrowMethod === 'flat10' && p.analysis.flatTip)
+              ? p.analysis.flatTip
+              : p.analysis.shortTip;
+            return `
+              <div class="answer-item">
+                <strong>${p.index}. ${expr}</strong>
+                <small>${tip}</small>
+              </div>
+            `;
+          })
+          .join('');
+      }
     }
   }
 
@@ -347,10 +409,46 @@
 
   /* ==================== 视图 2：凑十速记秘籍 & 动画演示 ==================== */
 
-  let demoState = { a: 8, b: 5, op: '+', animated: false };
+  let demoState = { a: 8, b: 5, op: '+', animated: false, subMethod: 'break10' };
+  let activeFactFamilyIdx = 0;
+
+  function renderFactFamilyLearn() {
+    const pillsEl = $('#fact-family-pills');
+    const stageEl = $('#fact-family-stage');
+    if (!pillsEl || !stageEl) return;
+
+    const list = MathEngine.CORE_FACT_FAMILIES.slice(0, 8);
+    const active = list[activeFactFamilyIdx] || list[0];
+
+    pillsEl.innerHTML = list
+      .map((f, idx) => `
+        <button type="button" class="chip-btn ${idx === activeFactFamilyIdx ? 'is-active' : ''}" data-ff-idx="${idx}">
+          ${f.a} · ${f.b} · ${f.sum}
+        </button>
+      `)
+      .join('');
+
+    stageEl.innerHTML = `
+      <div class="ff-learn-layout">
+        <div class="ff-triangle ff-triangle--lg">
+          <span class="ff-node ff-node--sum">${active.sum}</span>
+          <div class="ff-node-row">
+            <span class="ff-node">${active.a}</span>
+            <span class="ff-node">${active.b}</span>
+          </div>
+        </div>
+        <div class="ff-learn-eqs">
+          <div class="ff-learn-eq is-add">${active.a} + ${active.b} = <strong>${active.sum}</strong></div>
+          <div class="ff-learn-eq is-add">${active.b} + ${active.a} = <strong>${active.sum}</strong></div>
+          <div class="ff-learn-eq is-sub">${active.sum} − ${active.a} = <strong>${active.b}</strong></div>
+          <div class="ff-learn-eq is-sub">${active.sum} − ${active.b} = <strong>${active.a}</strong></div>
+        </div>
+      </div>
+    `;
+  }
 
   function renderDemoStage() {
-    const { a, b, op, animated } = demoState;
+    const { a, b, op, animated, subMethod } = demoState;
     const ans = op === '+' ? a + b : a - b;
     const problem = { a, b, op, ans, kind: 'normal', analysis: null };
     problem.analysis = MathEngine.analyzeProblem(problem);
@@ -360,6 +458,14 @@
     $('#demo-equation').innerHTML = `${a} ${opSym} ${b} = <span class="demo-ans-box" id="demo-ans-box">${animated ? ans : '?'}</span>`;
     $('#anim-op-sign').textContent = opSym;
 
+    const subMethodBar = $('#demo-sub-methods');
+    if (subMethodBar) {
+      subMethodBar.hidden = op !== '-';
+      $$('[data-sub-method]', subMethodBar).forEach((btn) => {
+        btn.classList.toggle('is-active', btn.dataset.subMethod === subMethod);
+      });
+    }
+
     const leftFrame = $('#anim-frame-left');
     const rightFrame = $('#anim-frame-right');
     const leftLabel = $('#frame-left-label');
@@ -368,6 +474,9 @@
     leftFrame.innerHTML = '';
     rightFrame.innerHTML = '';
     leftFrame.classList.remove('is-full-ten');
+
+    let stepsList = analysis.steps;
+    let altHtml = analysis.altTip ? `<p class="demo-alt-tip">💡 另解巧记：${analysis.altTip}</p>` : '';
 
     if (op === '+') {
       const big = analysis.big;
@@ -411,8 +520,95 @@
       }
 
       $('#demo-branch-slot').innerHTML = SvgHelpers.renderMake10BranchSVG(problem, 'full');
+    } else if (subMethod === 'flat10') {
+      // 平十法（连减凑十）：先减个位 ones 到 10，再从 10 里减剩下的 flatPart2
+      const ones = analysis.flatPart1;
+      const part2 = analysis.flatPart2;
+
+      if (!animated) {
+        leftLabel.textContent = `满 10 框（待会儿再减 ${part2} 个）`;
+        rightLabel.textContent = `个位 ${ones} 个（先把这 ${ones} 个减光归 10！）`;
+        $('#btn-demo-animate').innerHTML = '<span aria-hidden="true">✨</span> 演示「平十连减」';
+      } else {
+        leftFrame.classList.add('is-full-ten');
+        leftLabel.textContent = `10 − ${part2} = ${ans}（最后剩 ${ans} 个）`;
+        rightLabel.textContent = `第一步 ${a} − ${ones} = 10（个位减光啦）`;
+        $('#btn-demo-animate').innerHTML = '<span aria-hidden="true">🔁</span> 再看一遍平十';
+      }
+
+      for (let i = 0; i < 10; i++) {
+        const cell = document.createElement('div');
+        cell.className = 'anim-cell';
+        if (animated && i >= ans) {
+          cell.innerHTML = '<span class="anim-dot anim-dot--crossed"></span>';
+        } else {
+          cell.innerHTML = '<span class="anim-dot anim-dot--a"></span>';
+        }
+        leftFrame.appendChild(cell);
+      }
+
+      for (let i = 0; i < 10; i++) {
+        const cell = document.createElement('div');
+        cell.className = 'anim-cell';
+        if (i < ones) {
+          cell.innerHTML = `<span class="anim-dot ${animated ? 'anim-dot--crossed' : 'anim-dot--b'}"></span>`;
+        }
+        rightFrame.appendChild(cell);
+      }
+
+      $('#demo-branch-slot').innerHTML = SvgHelpers.renderFlat10BranchSVG(problem, 'full');
+      stepsList = analysis.flatSteps;
+      altHtml = `<p class="demo-alt-tip">💡 对比破十法：${analysis.shortTip}</p>`;
+    } else if (subMethod === 'add2sub') {
+      // 想加算减：已知 b，添上几个凑成 a
+      const ones = analysis.ones;
+      $('#anim-op-sign').textContent = '⇄';
+      if (!animated) {
+        leftLabel.textContent = `先摆出减数 ${b} 个点`;
+        rightLabel.textContent = `还要添几个才能变成 ${a}？`;
+        $('#btn-demo-animate').innerHTML = '<span aria-hidden="true">✨</span> 演示「想加算减」';
+      } else {
+        leftFrame.classList.add('is-full-ten');
+        leftLabel.textContent = `先补 ${10 - b} 个凑满 10`;
+        rightLabel.textContent = `再加 ${ones} 个凑到 ${a} → 共补了 ${ans} 个！`;
+        $('#btn-demo-animate').innerHTML = '<span aria-hidden="true">🔁</span> 再看一遍';
+      }
+
+      for (let i = 0; i < 10; i++) {
+        const cell = document.createElement('div');
+        cell.className = 'anim-cell';
+        if (i < b) {
+          cell.innerHTML = '<span class="anim-dot anim-dot--a"></span>';
+        } else if (animated) {
+          cell.innerHTML = '<span class="anim-dot anim-dot--moved"></span>';
+        } else {
+          cell.innerHTML = '<span class="anim-dot anim-dot--ghost"></span>';
+        }
+        leftFrame.appendChild(cell);
+      }
+
+      for (let i = 0; i < 10; i++) {
+        const cell = document.createElement('div');
+        cell.className = 'anim-cell';
+        if (animated && i < ones) {
+          cell.innerHTML = '<span class="anim-dot anim-dot--moved"></span>';
+        } else if (!animated && i < ones) {
+          cell.innerHTML = '<span class="anim-dot anim-dot--ghost"></span>';
+        }
+        rightFrame.appendChild(cell);
+      }
+
+      $('#demo-branch-slot').innerHTML = `
+        <div class="add2sub-badge-box">
+          <strong>想加算减口诀</strong>
+          <span>${b} + <em>${animated ? ans : '?'}</em> = ${a}</span>
+          <small>所以 ${a} − ${b} = ${animated ? ans : '?'}</small>
+        </div>
+      `;
+      stepsList = analysis.add2subSteps;
+      altHtml = `<p class="demo-alt-tip">💡 加减一家亲：记住 ${b}+${ans}=${a}，就能瞬间秒答 ${a}−${b}=${ans} 和 ${a}−${ans}=${b}！</p>`;
     } else {
-      // 退位减法破十法演示
+      // 破十法演示
       const ones = analysis.ones;
       const remainFromTen = analysis.tenMinusB;
 
@@ -449,8 +645,7 @@
       $('#demo-branch-slot').innerHTML = SvgHelpers.renderBreak10BranchSVG(problem, 'full');
     }
 
-    const stepsHtml = `<ol>${analysis.steps.map((s) => `<li>${s}</li>`).join('')}</ol>`;
-    const altHtml = analysis.altTip ? `<p class="demo-alt-tip">💡 另解巧记：${analysis.altTip}</p>` : '';
+    const stepsHtml = `<ol>${stepsList.map((s) => `<li>${s}</li>`).join('')}</ol>`;
     $('#demo-steps').innerHTML = stepsHtml + altHtml;
   }
 
@@ -570,35 +765,81 @@
     }
   }
 
-  /* ==================== 视图 3：在线互动口算（平板儿童优化） & 热力图 ==================== */
+  /* ==================== 视图 3：在线互动口算（小朋友体验深度优化） & 双热力图 ==================== */
 
   const quiz = {
     active: false,
+    locked: false,
+    isRevenge: false,
+    stage: 'carry20',
     problems: [],
+    results: [], // 'gold' | 'silver' | null
     idx: 0,
     input: '',
     correctCount: 0,
     wrongIds: [],
+    revengeQueue: [],
+    combo: 0,
+    maxCombo: 0,
+    lastOp: '',
+    roundStartTime: 0,
     qStartTime: 0,
     firstKeyMs: 0,
     backspaceCount: 0,
     currentWrongInputs: [],
+    firstErrorCode: '',
+    firstWrongVal: null,
     qTimerId: null,
-    hintTimerId: null,
+    nudgeTimerId: null,
+    shakeTimerId: null,
     hintLevel: 0,
     focusMode: false,
   };
 
-  const PRAISE_FAST = [
-    '🚀 哇塞！闪电小飞船！秒答成功！',
-    '⚡ 太厉害啦！反应比火箭还快！',
-    '🌟 满分节奏！这道题彻底记牢啦！',
+  const PRAISE_GOLD_FAST = [
+    '🚀 闪电纯金星！又快又稳！',
+    '⚡ 太厉害啦！一眼秒答！',
+    '🌟 满分节奏！彻底记牢啦！',
   ];
-  const PRAISE_NORMAL = [
-    '✅ 答对啦！又收集到一颗金星星！',
-    '🎉 真棒！稳稳拿下这一题！',
-    '👏 算得又准又稳，继续加油！',
+  const PRAISE_GOLD = [
+    '⭐ 一次全对！收入一颗金星星！',
+    '🎉 真细心！稳稳拿下金星星！',
+    '👏 算得又准又稳，继续保持！',
   ];
+  const PRAISE_SILVER = [
+    '✦ 改对啦！收入一颗加油星！',
+    '👍 搞定这题啦，下次一次拿下金星！',
+  ];
+
+  function updateTimerToggleUI(secText = null) {
+    const btn = $('#btn-timer-toggle');
+    const icon = $('#quiz-timer-icon');
+    const label = $('#quiz-sec-text');
+    if (!btn || !label) return;
+    const on = Boolean(state.showQuizTimer);
+    btn.setAttribute('aria-pressed', String(on));
+    btn.classList.toggle('is-timer-on', on);
+    if (icon) icon.textContent = on ? '⏱️' : '⚡';
+    label.textContent = on ? (secText || '0.0s') : '竞速';
+  }
+
+  function updateComboUI() {
+    const pill = $('#quiz-combo-pill');
+    const rocket = $('#progress-rocket');
+    const boosted = quiz.combo >= 3;
+    if (rocket) rocket.classList.toggle('is-boosted', boosted);
+    if (!pill) return;
+    if (quiz.combo >= 2) {
+      pill.hidden = false;
+      pill.textContent = quiz.combo >= 5
+        ? `🚀 ${quiz.combo}连击 · 加速！`
+        : `🔥 ${quiz.combo}连击`;
+      pill.classList.toggle('is-super', quiz.combo >= 5);
+    } else {
+      pill.hidden = true;
+      pill.classList.remove('is-super');
+    }
+  }
 
   function applyKidTheme(theme) {
     const valid = ['sky', 'meadow', 'space'].includes(theme) ? theme : 'sky';
@@ -648,25 +889,38 @@
     if (!row) return;
     const total = quiz.problems.length || 10;
     const html = [];
+    let gold = 0;
+    let silver = 0;
     for (let i = 0; i < total; i++) {
-      const earned = i < quiz.idx;
-      html.push(`<span class="star-slot ${earned ? 'is-earned' : ''}" aria-hidden="true">${earned ? '★' : '☆'}</span>`);
+      const res = quiz.results[i];
+      if (res === 'gold') {
+        gold++;
+        html.push('<span class="star-slot is-earned is-gold" aria-hidden="true">★</span>');
+      } else if (res === 'silver') {
+        silver++;
+        html.push('<span class="star-slot is-earned is-silver" aria-hidden="true">✦</span>');
+      } else {
+        html.push('<span class="star-slot" aria-hidden="true">☆</span>');
+      }
     }
     row.innerHTML = html.join('');
-    row.setAttribute('aria-label', `本轮已完成 ${Math.min(quiz.idx, total)} / ${total} 颗星星`);
+    row.setAttribute('aria-label', `本轮已获得 ${gold} 颗金星、${silver} 颗加油星，共 ${total} 题`);
   }
 
-  function triggerStarBurst() {
+  function triggerStarBurst(superBurst = false) {
     const layer = $('#quiz-burst-layer');
     if (!layer) return;
     layer.innerHTML = '';
-    const icons = ['⭐', '✨', '🌟', '🎉', '💫', '🚀'];
-    for (let i = 0; i < 8; i++) {
+    const icons = superBurst
+      ? ['🔥', '🚀', '⭐', '🌟', '⚡', '🎉', '💫', '🏆', '✨', '⭐']
+      : ['⭐', '✨', '🌟', '🎉', '💫', '🚀'];
+    const n = superBurst ? 10 : 7;
+    for (let i = 0; i < n; i++) {
       const span = document.createElement('span');
       span.className = 'burst-star';
       span.textContent = icons[i % icons.length];
-      const angle = (Math.PI * 2 * i) / 8 + (Math.random() * 0.3 - 0.15);
-      const dist = 70 + Math.random() * 65;
+      const angle = (Math.PI * 2 * i) / n + (Math.random() * 0.28 - 0.14);
+      const dist = (superBurst ? 82 : 66) + Math.random() * 60;
       span.style.setProperty('--tx', `${Math.round(Math.cos(angle) * dist)}px`);
       span.style.setProperty('--ty', `${Math.round(Math.sin(angle) * dist - 20)}px`);
       span.style.setProperty('--rot', `${Math.round(Math.random() * 160 - 80)}deg`);
@@ -675,25 +929,59 @@
     setTimeout(() => { layer.innerHTML = ''; }, 900);
   }
 
+  function formatSpokenQuestion(p) {
+    if (!p) return '';
+    if (p.kind === 'make10-blank') return `${p.a} 加几等于 10？`;
+    if (p.kind === 'unknown-add-right') return `${p.a} 加几等于 ${p.b}？`;
+    if (p.kind === 'unknown-add-left') return `几加 ${p.a} 等于 ${p.b}？`;
+    if (p.kind === 'unknown-sub-right') return `${p.a} 减几等于 ${p.b}？`;
+    if (p.kind === 'unknown-sub-left') return `几减 ${p.a} 等于 ${p.b}？`;
+    if (p.kind === 'chain') {
+      const w1 = p.op1 === '-' ? '减' : '加';
+      const w2 = p.op2 === '-' ? '减' : '加';
+      return `${p.a} ${w1} ${p.b} ${w2} ${p.c} 等于几？`;
+    }
+    if (p.kind === 'compare') {
+      const l = p.leftExpr.replace('+', '加').replace(/[−-]/g, '减');
+      const r = p.rightExpr.replace('+', '加').replace(/[−-]/g, '减');
+      return `${l} 和 ${r}，哪边大？`;
+    }
+    return p.op === '+' ? `${p.a} 加 ${p.b} 等于几？` : `${p.a} 减 ${p.b} 等于几？`;
+  }
+
   function speakCurrentQuestion() {
     const p = quiz.problems[quiz.idx];
     if (!p) return;
-    if (p.kind === 'make10-blank') {
-      ReminderKit.speakZh(`${p.a} 加几等于 10？`);
-    } else if (p.op === '+') {
-      ReminderKit.speakZh(`${p.a} 加 ${p.b} 等于几？`);
-    } else {
-      ReminderKit.speakZh(`${p.a} 减 ${p.b} 等于几？`);
-    }
+    ReminderKit.speakZh(formatSpokenQuestion(p));
   }
 
-  async function startQuizSession(customProblems = null) {
+  function styleOpSpan(opChar, flipped = false) {
+    const isMinus = opChar === '-' || opChar === '−';
+    const cls = `prompt-op ${isMinus ? 'prompt-op--minus' : 'prompt-op--plus'}${flipped ? ' is-op-flip' : ''}`;
+    return `<span class="${cls}">${isMinus ? '−' : '+'}</span>`;
+  }
+
+  function styleExprHTML(expr) {
+    return String(expr)
+      .replace(/\+/g, styleOpSpan('+', false))
+      .replace(/[−-]/g, styleOpSpan('-', false));
+  }
+
+  async function startQuizSession(customProblems = null, options = {}) {
     clearInterval(quiz.qTimerId);
-    clearTimeout(quiz.hintTimerId);
+    clearTimeout(quiz.nudgeTimerId);
+    clearTimeout(quiz.shakeTimerId);
     const stage = $('#quiz-stage-select').value;
+    quiz.stage = stage;
+    quiz.isRevenge = Boolean(options.isRevenge);
 
     if (Array.isArray(customProblems) && customProblems.length > 0) {
-      quiz.problems = customProblems;
+      quiz.problems = customProblems.map((p, i) => ({
+        ...p,
+        index: i + 1,
+        analysis: p.analysis || MathEngine.analyzeProblem(p),
+        reasonLabel: options.isRevenge ? '🛡️ 错题复仇战 · 这次赢回来！' : (p.reasonLabel || ''),
+      }));
     } else if (stage === 'adaptive') {
       const activeStudent = ApiClient && ApiClient.getActiveStudent();
       if (activeStudent && ApiClient.isBackendAvailable()) {
@@ -711,17 +999,26 @@
     }
 
     quiz.active = true;
+    quiz.locked = false;
     quiz.idx = 0;
     quiz.input = '';
     quiz.correctCount = 0;
     quiz.wrongIds = [];
+    quiz.revengeQueue = [];
+    quiz.results = new Array(quiz.problems.length).fill(null);
+    quiz.combo = 0;
+    quiz.maxCombo = 0;
+    quiz.lastOp = '';
+    quiz.roundStartTime = Date.now();
     $('#quiz-correct-text').textContent = '0';
+    updateComboUI();
     showCurrentQuizQuestion();
   }
 
   function showCurrentQuizQuestion() {
     clearInterval(quiz.qTimerId);
-    clearTimeout(quiz.hintTimerId);
+    clearTimeout(quiz.nudgeTimerId);
+    clearTimeout(quiz.shakeTimerId);
 
     const p = quiz.problems[quiz.idx];
     if (!p) {
@@ -729,64 +1026,105 @@
       return;
     }
 
+    quiz.locked = false;
     quiz.input = '';
     quiz.hintLevel = 0;
     quiz.qStartTime = Date.now();
     quiz.firstKeyMs = 0;
     quiz.backspaceCount = 0;
     quiz.currentWrongInputs = [];
+    quiz.firstErrorCode = '';
+    quiz.firstWrongVal = null;
+
+    // 变号微提醒：当上一题与本题主符号相反时（+ ↔ −），让符号轻跳一下防粗心
+    const currMainOp = (p.op === '+' || p.op === '-') ? p.op : '';
+    const opFlipped = Boolean(quiz.lastOp && currMainOp && quiz.lastOp !== currMainOp);
+    quiz.lastOp = currMainOp;
 
     const reasonPill = $('#quiz-reason-pill');
     if (reasonPill) {
       if (p.reasonLabel) {
-        reasonPill.textContent = `🎯 ${p.reasonLabel}`;
+        reasonPill.textContent = p.reasonLabel.startsWith('🛡️') ? p.reasonLabel : `🎯 ${p.reasonLabel}`;
+        reasonPill.hidden = false;
+      } else if (opFlipped) {
+        reasonPill.textContent = currMainOp === '-' ? '👀 变「减号 −」啦，看清符号！' : '👀 变「加号 +」啦，看清符号！';
         reasonPill.hidden = false;
       } else {
         reasonPill.hidden = true;
       }
     }
 
+    // 切换数字键盘 vs 比大小3大键
+    const isCompare = p.kind === 'compare';
+    $('#quiz-numpad').hidden = isCompare;
+    const cmpPad = $('#quiz-compare-pad');
+    if (cmpPad) cmpPad.hidden = !isCompare;
+
     const pct = Math.round((quiz.idx / quiz.problems.length) * 100);
     $('#quiz-progress-fill').style.setProperty('--pct', `${pct}%`);
-    $('#quiz-index-text').textContent = `第 ${quiz.idx + 1} / ${quiz.problems.length} 题`;
-    $('#quiz-sec-text').textContent = '0.0s';
+    $('#quiz-index-text').textContent = quiz.isRevenge
+      ? `复仇 ${quiz.idx + 1} / ${quiz.problems.length}`
+      : `第 ${quiz.idx + 1} / ${quiz.problems.length} 题`;
+
+    const hintBtn = $('#btn-quiz-hint');
+    if (hintBtn) hintBtn.classList.remove('is-nudge');
     $('#quiz-hint-box').hidden = true;
     $('#quiz-feedback').textContent = '';
     $('#quiz-feedback').className = 'quiz-feedback';
 
+    updateTimerToggleUI('0.0s');
     renderQuizStars();
-    renderQuizPrompt();
+    renderQuizPrompt('', false, opFlipped);
 
     quiz.qTimerId = setInterval(() => {
+      if (!state.showQuizTimer) return;
       const sec = (Date.now() - quiz.qStartTime) / 1000;
       $('#quiz-sec-text').textContent = `${sec.toFixed(1)}s`;
     }, 100);
 
-    // 如果开启了自动提示，超过 4 秒温柔浮现第 1 级提示
+    // 温和提醒：按关卡难度延时，到点只让「💡 小提示」按钮柔和呼吸发光，不强行弹窗打断思考、不计入提示惩罚
     if ($('#chk-auto-hint').checked) {
-      quiz.hintTimerId = setTimeout(() => {
-        if (quiz.active && quiz.hintLevel === 0) {
-          revealQuizHint(1);
+      const nudgeMs = (MathEngine.STAGE_NUDGE_MS && MathEngine.STAGE_NUDGE_MS[quiz.stage]) || 8500;
+      quiz.nudgeTimerId = setTimeout(() => {
+        if (quiz.active && !quiz.locked && quiz.hintLevel === 0 && hintBtn) {
+          hintBtn.classList.add('is-nudge');
         }
-      }, 4200);
+      }, nudgeMs);
     }
   }
 
-  function renderQuizPrompt() {
+  function renderQuizPrompt(overrideSlotText = '', isWrongShake = false, opFlipped = false) {
     const p = quiz.problems[quiz.idx];
     if (!p) return;
-    const slotText = quiz.input || '?';
+    const promptEl = $('#quiz-prompt');
+    const slotText = overrideSlotText || quiz.input || '?';
+    const shakeCls = isWrongShake ? ' is-wrong-shake' : '';
+    const isLong = p.kind === 'chain' || p.kind === 'compare';
+    promptEl.classList.toggle('is-long-prompt', isLong);
+
     if (p.kind === 'make10-blank') {
-      $('#quiz-prompt').innerHTML = `${p.a} + <span class="quiz-answer-slot" id="quiz-answer-slot">${slotText}</span> = 10`;
+      promptEl.innerHTML = `${p.a} ${styleOpSpan('+', opFlipped)} <span class="quiz-answer-slot${shakeCls}" id="quiz-answer-slot">${slotText}</span> = 10`;
+    } else if (p.kind === 'unknown-add-right') {
+      promptEl.innerHTML = `${p.a} ${styleOpSpan('+', opFlipped)} <span class="quiz-answer-slot${shakeCls}" id="quiz-answer-slot">${slotText}</span> = ${p.b}`;
+    } else if (p.kind === 'unknown-add-left') {
+      promptEl.innerHTML = `<span class="quiz-answer-slot${shakeCls}" id="quiz-answer-slot">${slotText}</span> ${styleOpSpan('+', opFlipped)} ${p.a} = ${p.b}`;
+    } else if (p.kind === 'unknown-sub-right') {
+      promptEl.innerHTML = `${p.a} ${styleOpSpan('-', opFlipped)} <span class="quiz-answer-slot${shakeCls}" id="quiz-answer-slot">${slotText}</span> = ${p.b}`;
+    } else if (p.kind === 'unknown-sub-left') {
+      promptEl.innerHTML = `<span class="quiz-answer-slot${shakeCls}" id="quiz-answer-slot">${slotText}</span> ${styleOpSpan('-', opFlipped)} ${p.a} = ${p.b}`;
+    } else if (p.kind === 'chain') {
+      promptEl.innerHTML = `${p.a} ${styleOpSpan(p.op1, false)} ${p.b} ${styleOpSpan(p.op2, false)} ${p.c} = <span class="quiz-answer-slot${shakeCls}" id="quiz-answer-slot">${slotText}</span>`;
+    } else if (p.kind === 'compare') {
+      promptEl.innerHTML = `<span class="cmp-prompt-side">${styleExprHTML(p.leftExpr)}</span> <span class="quiz-answer-slot quiz-answer-slot--cmp${shakeCls}" id="quiz-answer-slot">${slotText}</span> <span class="cmp-prompt-side">${styleExprHTML(p.rightExpr)}</span>`;
     } else {
-      const opSym = p.op === '-' ? '−' : '+';
-      $('#quiz-prompt').innerHTML = `${p.a} ${opSym} ${p.b} = <span class="quiz-answer-slot" id="quiz-answer-slot">${slotText}</span>`;
+      promptEl.innerHTML = `${p.a} ${styleOpSpan(p.op, opFlipped)} ${p.b} = <span class="quiz-answer-slot${shakeCls}" id="quiz-answer-slot">${slotText}</span>`;
     }
   }
 
   function revealQuizHint(forceLevel) {
     const p = quiz.problems[quiz.idx];
     if (!p) return;
+    $('#btn-quiz-hint')?.classList.remove('is-nudge');
     quiz.hintLevel = forceLevel || Math.min(quiz.hintLevel + 1, 2);
 
     const a = p.analysis;
@@ -800,9 +1138,26 @@
         hintText.textContent = `💡 提示 1：看大数 ${a.big}，它的凑十好朋友是几？从 ${a.small} 里借出这么多凑成 10！`;
         hintVis.innerHTML = SvgHelpers.renderTenFrameSVG(p, false);
       } else if (a.method === 'break10') {
-        hintText.textContent = `💡 提示 1：把 ${p.a} 分成 10 和 ${a.ones}，先算 10 − ${p.b} = ?`;
+        hintText.textContent = `💡 提示 1：破十法把 ${p.a} 分成 10 和 ${a.ones}，先算 10 − ${p.b}（或平十法先减 ${a.ones} 到 10）`;
         hintVis.innerHTML = SvgHelpers.renderTenFrameSVG(p, false);
-      } else if (a.method === 'carry100' || a.method === 'borrow100' || a.method === 'within100-basic') {
+      } else if (a.method === 'unknown20') {
+        hintText.textContent = `💡 提示 1：${a.steps[0]}。${a.steps[1]}`;
+        hintVis.innerHTML = '';
+      } else if (a.method === 'chain20') {
+        hintText.textContent = `💡 提示 1：先把前两个数算出来：${a.step1Expr} = ?`;
+        hintVis.innerHTML = SvgHelpers.renderChainStepSVG(p, 'blank');
+      } else if (a.method === 'compare20') {
+        hintText.textContent = a.altTip
+          ? `💡 巧观察：${a.altTip}`
+          : `💡 提示 1：先算左边「${p.leftExpr}」，再和右边「${p.rightExpr}」比大小！`;
+        hintVis.innerHTML = '';
+      } else if (
+        a.method === 'carry100' ||
+        a.method === 'borrow100' ||
+        a.method === 'carry100_1d' ||
+        a.method === 'borrow100_1d' ||
+        a.method === 'within100-basic'
+      ) {
         hintText.textContent = `💡 提示 1：${a.steps[0]}`;
         hintVis.innerHTML = SvgHelpers.renderVerticalColumnSVG(p, 'blank');
       } else {
@@ -810,37 +1165,84 @@
         hintVis.innerHTML = SvgHelpers.renderTenFrameSVG(p, false);
       }
     } else {
-      hintText.textContent = `💡 完整思路：${a.shortTip.replace(`=${p.ans}`, '=?').replace(`得 ${p.ans}`, '得 ?')}`;
+      const maskedTip = a.shortTip
+        .replace(new RegExp(`=${p.ans}(?!\\d)`, 'g'), '=?')
+        .replace(`得 ${p.ans}`, '得 ?')
+        .replace(`填 ${p.ansSymbol || ''}`, '填 ?');
+      hintText.textContent = `💡 完整思路：${maskedTip}`;
       if (a.method === 'make10') {
         hintVis.innerHTML = SvgHelpers.renderMake10BranchSVG(p, 'full');
       } else if (a.method === 'break10') {
         hintVis.innerHTML = SvgHelpers.renderBreak10BranchSVG(p, 'full');
-      } else if (a.method === 'carry100' || a.method === 'borrow100' || a.method === 'within100-basic') {
+      } else if (a.method === 'chain20') {
+        hintVis.innerHTML = SvgHelpers.renderChainStepSVG(p, 'full');
+      } else if (a.method === 'unknown20' || a.method === 'compare20') {
+        hintVis.innerHTML = '';
+      } else if (
+        a.method === 'carry100' ||
+        a.method === 'borrow100' ||
+        a.method === 'carry100_1d' ||
+        a.method === 'borrow100_1d' ||
+        a.method === 'within100-basic'
+      ) {
         hintVis.innerHTML = SvgHelpers.renderVerticalColumnSVG(p, 'blank');
       } else {
         hintVis.innerHTML = SvgHelpers.renderTenFrameSVG(p, false);
       }
     }
+    hintVis.hidden = !hintVis.innerHTML.trim();
   }
 
-  function submitQuizAnswer() {
-    if (!quiz.active) return;
+  function evaluateQuizSubmission(rawVal) {
+    if (!quiz.active || quiz.locked) return;
     const p = quiz.problems[quiz.idx];
-    if (!p || quiz.input === '') return;
+    if (!p || rawVal === '' || rawVal === null || rawVal === undefined) return;
 
-    const val = Number(quiz.input);
     const elapsedMs = Date.now() - quiz.qStartTime;
     const fb = $('#quiz-feedback');
+    const isCompare = p.kind === 'compare';
+    const isRight = isCompare ? (String(rawVal) === p.ansSymbol) : (Number(rawVal) === p.ans);
 
-    if (val === p.ans) {
+    if (isRight) {
+      quiz.locked = true;
       clearInterval(quiz.qTimerId);
-      clearTimeout(quiz.hintTimerId);
+      clearTimeout(quiz.nudgeTimerId);
+      clearTimeout(quiz.shakeTimerId);
+      $('#btn-quiz-hint')?.classList.remove('is-nudge');
+
+      if (isCompare) {
+        renderQuizPrompt(String(rawVal), false, false);
+      }
+
       const isFirstTry = !quiz.wrongIds.includes(p.id);
+      const isGold = isFirstTry && quiz.hintLevel === 0;
       if (isFirstTry) {
         quiz.correctCount += 1;
         $('#quiz-correct-text').textContent = String(quiz.correctCount);
       }
-      MathEngine.recordAnswer(state, p.id, isFirstTry, elapsedMs);
+      quiz.results[quiz.idx] = isGold ? 'gold' : 'silver';
+
+      if (isGold) {
+        quiz.combo += 1;
+        quiz.maxCombo = Math.max(quiz.maxCombo, quiz.combo);
+      } else {
+        quiz.combo = 0;
+        if (!quiz.revengeQueue.some((item) => item.id === p.id)) {
+          quiz.revengeQueue.push(p);
+        }
+      }
+      updateComboUI();
+      renderQuizStars();
+
+      // 每题只记录 1 次本地统计（修复此前错一次+改对计两次的统计误差）
+      MathEngine.recordAnswer(
+        state,
+        p.id,
+        isFirstTry,
+        elapsedMs,
+        isFirstTry ? null : { errorCode: quiz.firstErrorCode, wrongVal: quiz.firstWrongVal, ans: p.ans }
+      );
+
       const activeStudent = ApiClient && ApiClient.getActiveStudent();
       if (activeStudent && ApiClient.isBackendAvailable()) {
         ApiClient.logAttempt(activeStudent.id, {
@@ -850,14 +1252,14 @@
           op: p.op,
           ans: p.ans,
           kind: p.kind || 'normal',
-          stage: $('#quiz-stage-select').value || 'carry20',
+          stage: quiz.stage || 'carry20',
           is_correct: isFirstTry,
           first_key_ms: quiz.firstKeyMs || elapsedMs,
           total_ms: elapsedMs,
           backspace_count: quiz.backspaceCount,
           hint_level: quiz.hintLevel,
           wrong_inputs: quiz.currentWrongInputs,
-          source: 'online',
+          source: quiz.isRevenge ? 'revenge' : 'online',
           date_str: MathEngine.getTodayStr(),
         }).catch(() => {});
       }
@@ -865,97 +1267,235 @@
       renderHeatmap();
 
       const sec = (elapsedMs / 1000).toFixed(1);
-      const pool = elapsedMs <= 3200 ? PRAISE_FAST : PRAISE_NORMAL;
-      const praise = pool[Math.floor(Math.random() * pool.length)];
+      const isComboMilestone = isGold && (quiz.combo === 3 || quiz.combo === 5 || quiz.combo === 8);
+      let praise = '';
+      if (isComboMilestone) {
+        praise = `🔥 ${quiz.combo} 连击达成！小飞船全速冲刺！`;
+      } else if (isGold) {
+        const pool = elapsedMs <= 3200 ? PRAISE_GOLD_FAST : PRAISE_GOLD;
+        praise = pool[Math.floor(Math.random() * pool.length)];
+      } else {
+        praise = PRAISE_SILVER[Math.floor(Math.random() * PRAISE_SILVER.length)];
+      }
       fb.className = 'quiz-feedback is-good';
-      fb.textContent = `${praise}（${sec}秒）`;
-      triggerStarBurst();
-      ReminderKit.playSound('correct', state.soundEnabled);
+      fb.textContent = state.showQuizTimer ? `${praise}（${sec}秒）` : praise;
+      triggerStarBurst(isComboMilestone);
+      if (isComboMilestone) {
+        ReminderKit.playSound('combo', state.soundEnabled);
+      } else {
+        ReminderKit.playSound('correct', state.soundEnabled, quiz.combo);
+      }
 
       setTimeout(() => {
         quiz.idx += 1;
         showCurrentQuizQuestion();
       }, 720);
     } else {
-      quiz.currentWrongInputs.push(val);
+      // 答错：短锁 420ms 让错数抖动闪现，再清空并给出精准一句话错因反馈
+      quiz.locked = true;
+      quiz.combo = 0;
+      updateComboUI();
+
+      const wrongDisplay = String(rawVal);
+      const diag = MathEngine.diagnoseWrongInput(p, rawVal);
+      quiz.currentWrongInputs.push(isCompare ? wrongDisplay : Number(rawVal));
       if (!quiz.wrongIds.includes(p.id)) {
         quiz.wrongIds.push(p.id);
-        MathEngine.recordAnswer(state, p.id, false, elapsedMs);
-        renderHeatmap();
+        quiz.firstErrorCode = diag.code;
+        quiz.firstWrongVal = isCompare ? wrongDisplay : Number(rawVal);
       }
+      if (!quiz.revengeQueue.some((item) => item.id === p.id)) {
+        quiz.revengeQueue.push(p);
+      }
+
+      renderQuizPrompt(wrongDisplay, true, false);
       fb.className = 'quiz-feedback is-oops';
-      fb.textContent = `差一点点哦，看看上面的凑十提示再算一次！`;
-      quiz.input = '';
-      renderQuizPrompt();
+      fb.textContent = `刚才填了「${wrongDisplay}」· ${diag.message}`;
       revealQuizHint(2);
       ReminderKit.playSound('wrong', state.soundEnabled);
+
+      clearTimeout(quiz.shakeTimerId);
+      quiz.shakeTimerId = setTimeout(() => {
+        quiz.input = '';
+        quiz.locked = false;
+        renderQuizPrompt('', false, false);
+      }, 420);
     }
   }
 
+  function submitQuizAnswer() {
+    if (!quiz.active || quiz.locked) return;
+    const p = quiz.problems[quiz.idx];
+    if (!p || p.kind === 'compare' || quiz.input === '') return;
+    evaluateQuizSubmission(quiz.input);
+  }
+
+  function submitCompareAnswer(sym) {
+    if (!quiz.active || quiz.locked) return;
+    const p = quiz.problems[quiz.idx];
+    if (!p || p.kind !== 'compare') return;
+    if (quiz.firstKeyMs === 0) {
+      quiz.firstKeyMs = Date.now() - quiz.qStartTime;
+    }
+    ReminderKit.playSound('tap', state.soundEnabled);
+    evaluateQuizSubmission(sym);
+  }
+
   function handleNumpadKey(key) {
+    if (quiz.locked) return;
     if (!quiz.active) {
       startQuizSession();
+      return;
     }
+    const p = quiz.problems[quiz.idx];
+    if (!p || p.kind === 'compare') return;
+
     if (key === 'backspace') {
-      if (quiz.input.length > 0) quiz.backspaceCount += 1;
-      quiz.input = quiz.input.slice(0, -1);
-      renderQuizPrompt();
+      if (quiz.input.length > 0) {
+        quiz.backspaceCount += 1;
+        quiz.input = quiz.input.slice(0, -1);
+        ReminderKit.playSound('tap-back', state.soundEnabled);
+        renderQuizPrompt();
+      }
       return;
     }
     if (key === 'enter') {
       submitQuizAnswer();
       return;
     }
-    if (/^\d$/.test(key) && quiz.input.length < 3) {
+    const maxDigits = MathEngine.getMaxInputDigits(p);
+    if (/^\d$/.test(key) && quiz.input.length < maxDigits) {
       if (quiz.firstKeyMs === 0) {
         quiz.firstKeyMs = Date.now() - quiz.qStartTime;
       }
       quiz.input += key;
+      ReminderKit.playSound('tap', state.soundEnabled);
       renderQuizPrompt();
     }
   }
 
   async function finishQuizSession() {
     quiz.active = false;
+    quiz.locked = false;
     clearInterval(quiz.qTimerId);
-    clearTimeout(quiz.hintTimerId);
+    clearTimeout(quiz.nudgeTimerId);
+    clearTimeout(quiz.shakeTimerId);
     $('#quiz-progress-fill').style.setProperty('--pct', '100%');
-    $('#quiz-index-text').textContent = '本轮全通关！';
+    $('#quiz-index-text').textContent = quiz.isRevenge ? '复仇通关！' : '本轮全通关！';
     renderQuizStars();
-    triggerStarBurst();
+    triggerStarBurst(true);
     ReminderKit.playSound('celebrate', state.soundEnabled);
 
     const total = quiz.problems.length;
-    const weakMsg = quiz.wrongIds.length > 0
-      ? `<p>本次有 <strong>${quiz.wrongIds.length}</strong> 道卡壳题（<code>${quiz.wrongIds.join('、')}</code>），已自动标红记录到热力图，随时可以一键打印专项巩固！</p>`
-      : `<p>全部一次通过！太稳了，今天的小飞船打卡已完成！</p>`;
+    const goldCount = quiz.results.filter((r) => r === 'gold').length;
+    const silverCount = quiz.results.filter((r) => r === 'silver').length;
+    const roundSec = Math.max(1, Math.round((Date.now() - quiz.roundStartTime) / 1000));
 
-    const choice = await openModal({
-      title: `🎉 闯关完成！一次答对 ${quiz.correctCount} / ${total} 题`,
-      html: `${weakMsg}<p>已记录连续打卡 <strong>${MathEngine.getStreakDays(state)}</strong> 天。</p>`,
-      buttons: [
-        { label: '🖨️ 打印薄弱题卷', value: 'print-weak', cls: 'btn btn-secondary' },
-        { label: '⚡ 再来一组', value: 'again', cls: 'btn btn-primary', autofocus: true },
-      ],
-    });
+    // 检测是否刷新个人最快满金星纪录
+    let isNewPB = false;
+    if (!quiz.isRevenge && goldCount === total && total >= 10) {
+      if (!state.bestRoundSec) state.bestRoundSec = {};
+      const prevBest = state.bestRoundSec[quiz.stage];
+      if (!prevBest || roundSec < prevBest) {
+        state.bestRoundSec[quiz.stage] = roundSec;
+        MathEngine.saveState(state);
+        isNewPB = Boolean(prevBest);
+      }
+    }
 
-    if (choice === 'again') {
+    const statsHtml = `
+      <div class="battle-stats-grid">
+        <div class="battle-stat is-gold"><strong>⭐ ${goldCount} / ${total}</strong><span>纯金星</span></div>
+        <div class="battle-stat is-combo"><strong>🔥 ${quiz.maxCombo}</strong><span>最高连击</span></div>
+        <div class="battle-stat is-time"><strong>⏱️ ${roundSec}秒</strong><span>${isNewPB ? '🏆 刷新纪录！' : '本轮用时'}</span></div>
+      </div>
+    `;
+
+    let title = '';
+    let copyHtml = '';
+    let buttons = [];
+
+    if (quiz.isRevenge) {
+      if (quiz.revengeQueue.length === 0) {
+        title = '🏆 复仇大获全胜！错题小怪兽全消灭啦！';
+        copyHtml = `${statsHtml}<p>刚才卡壳的题现在全都一次拿下纯金星！你的飞船又变强啦 🚀</p>`;
+        buttons = [{ label: '⚡ 继续新一轮闯关', value: 'again', cls: 'btn btn-primary', autofocus: true }];
+      } else {
+        title = `🛡️ 消灭了一部分！还剩 ${quiz.revengeQueue.length} 只小怪兽`;
+        copyHtml = `${statsHtml}<p>趁热打铁，把剩下的 <strong>${quiz.revengeQueue.length}</strong> 道题再赢回来吧！</p>`;
+        buttons = [
+          { label: '⚡ 换一组新题', value: 'again', cls: 'btn btn-secondary' },
+          { label: `🛡️ 继续消灭这 ${quiz.revengeQueue.length} 题！`, value: 'revenge', cls: 'btn btn-primary', autofocus: true },
+        ];
+      }
+    } else if (quiz.revengeQueue.length > 0) {
+      title = `🚀 降落成功！获得 ${goldCount} 颗金星${silverCount ? ` + ${silverCount} 颗加油星` : ''}`;
+      copyHtml = `${statsHtml}<p>有 <strong>${quiz.revengeQueue.length}</strong> 道题刚才不够稳，趁热打铁把它们赢回纯金星吧！</p>`;
+      buttons = [
+        { label: '⚡ 再来一组新题', value: 'again', cls: 'btn btn-secondary' },
+        { label: `🛡️ 把这 ${quiz.revengeQueue.length} 题赢回来！`, value: 'revenge', cls: 'btn btn-primary', autofocus: true },
+      ];
+    } else {
+      title = isNewPB ? '🏆 满星新纪录！10 颗纯金星！' : '🌟 满星通关！10 颗纯金星！';
+      copyHtml = `${statsHtml}<p>一题都没粗心，连续打卡已达 <strong>${MathEngine.getStreakDays(state)}</strong> 天！</p>`;
+      const stageOrder = MathEngine.STAGE_ORDER || [];
+      const currIdx = stageOrder.indexOf(quiz.stage);
+      const hasNextStage = currIdx >= 0 && currIdx < stageOrder.length - 1;
+      buttons = hasNextStage
+        ? [
+            { label: '🚀 挑战下一关', value: 'next-stage', cls: 'btn btn-accent' },
+            { label: '⚡ 再刷一组', value: 'again', cls: 'btn btn-primary', autofocus: true },
+          ]
+        : [{ label: '⚡ 再来一组', value: 'again', cls: 'btn btn-primary', autofocus: true }];
+    }
+
+    const revengeCopy = quiz.revengeQueue.slice();
+    const choice = await openModal({ title, html: copyHtml, buttons });
+
+    if (choice === 'revenge' && revengeCopy.length > 0) {
+      startQuizSession(revengeCopy, { isRevenge: true });
+    } else if (choice === 'next-stage') {
+      const stageOrder = MathEngine.STAGE_ORDER || [];
+      const nextStage = stageOrder[stageOrder.indexOf(quiz.stage) + 1];
+      if (nextStage) {
+        $('#quiz-stage-select').value = nextStage;
+      }
       startQuizSession();
-    } else if (choice === 'print-weak') {
-      jumpToWeakPrint();
+    } else if (choice === 'again') {
+      startQuizSession();
     }
   }
 
-  /* ---------- 36道进位加法熟练度热力图 ---------- */
+  /* ---------- 双热力图（36道进位加法 + 36道退位减法） ---------- */
   function renderHeatmap() {
     const grid = $('#heatmap-grid');
+    if (!grid) return;
     grid.innerHTML = '';
+
+    const isBorrow = heatmapMode === 'borrow';
+    const facts = isBorrow ? MathEngine.CORE_BORROW_FACTS : MathEngine.CORE_CARRY_FACTS;
+
+    const titleEl = $('#heatmap-title');
+    const descEl = $('#heatmap-desc');
+    if (titleEl) {
+      titleEl.textContent = isBorrow
+        ? '❄️ 36道核心退位减法熟练度热力图（13−8、15−7 等）'
+        : '🔥 36道核心进位加法熟练度热力图（5+8、6+7 等）';
+    }
+    if (descEl) {
+      descEl.innerHTML = isBorrow
+        ? '覆盖全部「十几减一位数、差小于 10」的核心退位减法。<strong>点击任意格子</strong>可手动标红「重点加强 🔴」，实时同步到云端！'
+        : '覆盖全部「两个一位数相加得 11~18」的核心进位题。<strong>点击任意格子</strong>可手动标红「重点加强 🔴」，实时同步到云端并一键生成打印卷！';
+    }
+    $$('#heatmap-mode-tabs [data-hm-mode]').forEach((btn) => {
+      btn.classList.toggle('is-active', btn.dataset.hmMode === heatmapMode);
+    });
 
     let mastered = 0;
     let slow = 0;
     let weak = 0;
 
-    for (const f of MathEngine.CORE_CARRY_FACTS) {
+    for (const f of facts) {
       const stat = state.stats[f.id];
       const status = MathEngine.getFactStatus(stat);
       if (status === 'mastered') mastered++;
@@ -975,14 +1515,16 @@
         subText = `${avg}s`;
       }
 
-      cell.innerHTML = `<strong>${f.a}+${f.b}</strong><small>${subText}</small>`;
-      cell.setAttribute('aria-label', `${f.a}加${f.b}等于${f.ans}，当前状态：${subText}，点击切换重点标记`);
+      const opDisplay = f.op === '-' ? '−' : '+';
+      cell.innerHTML = `<strong>${f.a}${opDisplay}${f.b}</strong><small>${subText}</small>`;
+      cell.setAttribute('aria-label', `${f.a}${f.op === '-' ? '减' : '加'}${f.b}等于${f.ans}，当前状态：${subText}，点击切换重点标记`);
       grid.appendChild(cell);
     }
 
-    const total = MathEngine.CORE_CARRY_FACTS.length;
+    const total = facts.length;
+    const modeName = isBorrow ? '36道核心退位减法' : '36道核心进位加法';
     $('#heatmap-summary').innerHTML =
-      `36道核心进位题掌握进度：🟢 熟练 <strong>${mastered}</strong> · 🟡 偏慢 <strong>${slow}</strong> · 🔴 重点加强 <strong>${weak}</strong> · ⚪ 未测 <strong>${total - mastered - slow - weak}</strong>`;
+      `${modeName}掌握进度：🟢 熟练 <strong>${mastered}</strong> · 🟡 偏慢 <strong>${slow}</strong> · 🔴 重点加强 <strong>${weak}</strong> · ⚪ 未测 <strong>${total - mastered - slow - weak}</strong>`;
   }
 
   function toggleHeatmapFact(factId) {
@@ -1033,19 +1575,55 @@
     let totalCorrect = 0;
     let totalMs = 0;
     let masteredCarry = 0;
+    let masteredBorrow = 0;
 
     for (const f of MathEngine.CORE_CARRY_FACTS) {
       const st = state.stats[f.id];
       if (MathEngine.getFactStatus(st) === 'mastered') masteredCarry++;
+    }
+    for (const f of MathEngine.CORE_BORROW_FACTS) {
+      const st = state.stats[f.id];
+      if (MathEngine.getFactStatus(st) === 'mastered') masteredBorrow++;
     }
     for (const st of Object.values(state.stats || {})) {
       totalAttempts += st.attempts || 0;
       totalCorrect += st.correct || 0;
       totalMs += st.totalMs || 0;
     }
+
+    // 本地模式下也基于 localErrorLogs 汇总 5 大经典错因
+    const errCounts = {};
+    const errEx = {};
+    for (const log of state.localErrorLogs || []) {
+      const code = (log.code === 'carry_forgot_ten' || log.code === 'borrow_forgot_ten')
+        ? 'carry_borrow_ten_err'
+        : log.code;
+      errCounts[code] = (errCounts[code] || 0) + 1;
+      if (!errEx[code]) errEx[code] = [];
+      const exStr = `${log.factId} 错填 ${log.wrongVal}`;
+      if (!errEx[code].includes(exStr) && errEx[code].length < 3) errEx[code].push(exStr);
+    }
+    const localPatternMeta = [
+      ['sign_confusion', '👀 加减符号看混', '混合运算中容易按惯性算，提醒做题前先盯住加减号再动笔。'],
+      ['borrow_inverted', '🔄 两位数退位倒减', '个位不够减时误用大个位减小个位（如 34−19 算成 25），需强化竖式借位点。'],
+      ['carry_borrow_ten_err', '⚡ 进退位忘加/忘减十位', '个位进 1 或借 1 后算十位漏掉处理，建议先用竖式格把进位小 1 和退位点写出来。'],
+      ['off_by_one', '🤏 结果经常差 1', '暗数或拆小数余数偏差，建议用枝形填空卷把拆数一步步稳下来。'],
+      ['forgot_ten', '🔟 满十漏写十位 1', '凑满 10 后只写了剩下的个位，提醒进位后先写十位的 1。'],
+    ];
+    const errorPatterns = localPatternMeta
+      .filter(([code]) => (errCounts[code] || 0) > 0)
+      .map(([code, label, advice]) => ({
+        code,
+        label,
+        count: errCounts[code],
+        advice,
+        examples: errEx[code] || [],
+      }))
+      .sort((a, b) => b.count - a.count);
+
     const insights = totalAttempts === 0
-      ? ['开启上方「家庭同步码」并让孩子在平板闯关做 1 组 10 题后，这里会自动呈现知识点根因分析与举一反三专属题组！']
-      : [`本地已记录 ${totalAttempts} 次作答，发现 ${weakList.length} 道需加强题。开启云同步后可记录每次首键耗时、退格犹豫与错填模式，并在所有设备实时同步！`];
+      ? ['开启上方「家庭同步码」或直接做完 1 组 10 题后，这里会自动呈现 5 维错因归因与双热力图进度！']
+      : [`本地已记录 ${totalAttempts} 次作答，发现 ${weakList.length} 道需加强题。开启云同步后可在平板与电脑之间实时同步学情与举一反三题单！`];
 
     return {
       summary: {
@@ -1055,9 +1633,12 @@
         avg_first_sec: totalAttempts ? Number((totalMs / totalAttempts / 1000).toFixed(1)) : 0,
         mastered_carry_count: masteredCarry,
         total_carry_count: 36,
+        mastered_borrow_count: masteredBorrow,
+        total_borrow_count: 36,
         weak_fact_count: weakList.length,
       },
       insights,
+      error_patterns: errorPatterns,
       skills: [],
       recent_notable: [],
     };
@@ -1081,7 +1662,9 @@
 
     const s = report.summary;
     $('#kpi-total').textContent = `${s.total_attempts} 题`;
-    $('#kpi-carry').textContent = `进位核心已掌握 ${s.mastered_carry_count} / ${s.total_carry_count}`;
+    const bCount = typeof s.mastered_borrow_count === 'number' ? s.mastered_borrow_count : 0;
+    const bTotal = s.total_borrow_count || 36;
+    $('#kpi-carry').textContent = `进位 ${s.mastered_carry_count}/${s.total_carry_count} · 退位 ${bCount}/${bTotal}`;
     $('#kpi-acc').textContent = s.total_attempts ? `${s.accuracy_pct}%` : '--';
     $('#kpi-fast').textContent = (isCloud && s.total_attempts) ? `${s.fast_independent_pct}%` : '--';
     $('#kpi-first-sec').textContent = s.total_attempts ? `${s.avg_first_sec}s` : '--';
@@ -1090,6 +1673,29 @@
     $('#diag-insight-list').innerHTML = (report.insights || [])
       .map((line) => `<li>${line}</li>`)
       .join('');
+
+    const errGrid = $('#diag-error-patterns');
+    if (errGrid) {
+      const pats = report.error_patterns || [];
+      if (pats.length > 0) {
+        errGrid.hidden = false;
+        errGrid.innerHTML = pats
+          .map((ep) => `
+            <div class="error-pattern-card">
+              <div class="ep-head">
+                <strong>${ep.label}</strong>
+                <span class="ep-count">${ep.count} 次</span>
+              </div>
+              <p class="ep-advice">${ep.advice}</p>
+              ${ep.examples && ep.examples.length ? `<div class="ep-examples">${ep.examples.map((ex) => `<span>${ex}</span>`).join('')}</div>` : ''}
+            </div>
+          `)
+          .join('');
+      } else {
+        errGrid.hidden = true;
+        errGrid.innerHTML = '';
+      }
+    }
 
     const skillListEl = $('#diag-skill-list');
     if (report.skills && report.skills.length > 0) {
@@ -1165,7 +1771,15 @@
       .map((p) => {
         const expr = p.kind === 'make10-blank'
           ? `${p.a} + ( ) = 10`
-          : `${p.a} ${p.op === '-' ? '−' : '+'} ${p.b} = ?`;
+          : p.kind === 'unknown-add-right'
+            ? `${p.a} + ( ) = ${p.b}`
+            : p.kind === 'unknown-add-left'
+              ? `( ) + ${p.a} = ${p.b}`
+              : p.kind === 'unknown-sub-right'
+                ? `${p.a} − ( ) = ${p.b}`
+                : p.kind === 'unknown-sub-left'
+                  ? `( ) − ${p.a} = ${p.b}`
+                  : `${p.a} ${p.op === '-' ? '−' : '+'} ${p.b} = ?`;
         const tagCls = p.reasonTag || 'core';
         const tagLabel = p.reasonLabel || '精选薄弱加强';
         return `
@@ -1367,6 +1981,125 @@
     }, 1000);
   }
 
+  /* ==================== 课堂 3 分钟口算闪卡大屏模式 ==================== */
+
+  const flashcard = {
+    problems: [],
+    idx: 0,
+    revealed: false,
+    autoMs: 0,
+    paused: false,
+    timerId: null,
+  };
+
+  function clearFlashcardTimer() {
+    clearTimeout(flashcard.timerId);
+    flashcard.timerId = null;
+  }
+
+  function loadFlashcardDeck(stage) {
+    clearFlashcardTimer();
+    const safeStage = (MathEngine.STAGE_ORDER && MathEngine.STAGE_ORDER.includes(stage)) ? stage : 'carry20';
+    $('#fc-stage-select').value = safeStage;
+    flashcard.problems = MathEngine.generateProblems(safeStage, 36, { boostWeak: false }, state);
+    flashcard.idx = 0;
+    flashcard.revealed = false;
+    flashcard.paused = false;
+    renderFlashcardCurrent();
+  }
+
+  function scheduleFlashcardAuto() {
+    clearFlashcardTimer();
+    const pauseBtn = $('#fc-btn-pause');
+    if (pauseBtn) {
+      pauseBtn.hidden = flashcard.autoMs <= 0;
+      pauseBtn.textContent = flashcard.paused ? '▶ 继续' : '⏸ 暂停';
+    }
+    if (!flashcardDialogEl || !flashcardDialogEl.open || flashcard.autoMs <= 0 || flashcard.paused) return;
+
+    const delay = flashcard.revealed ? Math.min(2200, flashcard.autoMs) : flashcard.autoMs;
+    flashcard.timerId = setTimeout(() => {
+      if (!flashcardDialogEl.open || flashcard.paused) return;
+      if (!flashcard.revealed) {
+        revealFlashcardAnswer();
+      } else {
+        nextFlashcardQuestion();
+      }
+    }, delay);
+  }
+
+  function renderFlashcardCurrent() {
+    const p = flashcard.problems[flashcard.idx];
+    if (!p) {
+      loadFlashcardDeck($('#fc-stage-select').value);
+      return;
+    }
+
+    const ansText = flashcard.revealed
+      ? (p.kind === 'compare' ? p.ansSymbol : String(p.ans))
+      : '?';
+    const ansCls = `fc-ans-box${flashcard.revealed ? ' is-revealed' : ''}`;
+    const promptEl = $('#fc-prompt');
+    const isLong = p.kind === 'chain' || p.kind === 'compare';
+    promptEl.classList.toggle('is-long', isLong);
+
+    if (p.kind === 'make10-blank') {
+      promptEl.innerHTML = `${p.a} ${styleOpSpan('+')} <span class="${ansCls}">${ansText}</span> = 10`;
+    } else if (p.kind === 'unknown-add-right') {
+      promptEl.innerHTML = `${p.a} ${styleOpSpan('+')} <span class="${ansCls}">${ansText}</span> = ${p.b}`;
+    } else if (p.kind === 'unknown-add-left') {
+      promptEl.innerHTML = `<span class="${ansCls}">${ansText}</span> ${styleOpSpan('+')} ${p.a} = ${p.b}`;
+    } else if (p.kind === 'unknown-sub-right') {
+      promptEl.innerHTML = `${p.a} ${styleOpSpan('-')} <span class="${ansCls}">${ansText}</span> = ${p.b}`;
+    } else if (p.kind === 'unknown-sub-left') {
+      promptEl.innerHTML = `<span class="${ansCls}">${ansText}</span> ${styleOpSpan('-')} ${p.a} = ${p.b}`;
+    } else if (p.kind === 'chain') {
+      promptEl.innerHTML = `${p.a} ${styleOpSpan(p.op1)} ${p.b} ${styleOpSpan(p.op2)} ${p.c} = <span class="${ansCls}">${ansText}</span>`;
+    } else if (p.kind === 'compare') {
+      promptEl.innerHTML = `${styleExprHTML(p.leftExpr)} <span class="${ansCls}">${ansText}</span> ${styleExprHTML(p.rightExpr)}`;
+    } else {
+      promptEl.innerHTML = `${p.a} ${styleOpSpan(p.op)} ${p.b} = <span class="${ansCls}">${ansText}</span>`;
+    }
+
+    $('#fc-counter').textContent = `第 ${flashcard.idx + 1} / ${flashcard.problems.length} 题`;
+    $('#fc-tip').textContent = flashcard.revealed
+      ? `💡 ${p.analysis.shortTip}`
+      : '按「空格键」或点击画面揭晓答案，再点切换下一题';
+    $('#fc-btn-reveal').textContent = flashcard.revealed ? '⏭️ 下一题 (空格)' : '👁️ 揭晓答案 (空格)';
+    scheduleFlashcardAuto();
+  }
+
+  function revealFlashcardAnswer() {
+    if (flashcard.revealed) {
+      nextFlashcardQuestion();
+      return;
+    }
+    flashcard.revealed = true;
+    ReminderKit.playSound('correct', state.soundEnabled, 2);
+    renderFlashcardCurrent();
+  }
+
+  function nextFlashcardQuestion() {
+    flashcard.idx += 1;
+    if (flashcard.idx >= flashcard.problems.length) {
+      loadFlashcardDeck($('#fc-stage-select').value);
+      return;
+    }
+    flashcard.revealed = false;
+    renderFlashcardCurrent();
+  }
+
+  function openFlashcardDialog(stageHint = '') {
+    if (!flashcardDialogEl) return;
+    const targetStage = (MathEngine.STAGE_ORDER && MathEngine.STAGE_ORDER.includes(stageHint))
+      ? stageHint
+      : (MathEngine.STAGE_ORDER && MathEngine.STAGE_ORDER.includes($('#quiz-stage-select').value) ? $('#quiz-stage-select').value : 'carry20');
+    flashcard.autoMs = Number($('#fc-auto-select')?.value || 0);
+    flashcard.paused = false;
+    flashcardDialogEl.showModal();
+    loadFlashcardDeck(targetStage);
+  }
+
   /* ==================== 绑定所有事件监听器 ==================== */
 
   function bindEvents() {
@@ -1560,6 +2293,11 @@
       regeneratePrintSheet();
     });
 
+    $('#select-borrow-method')?.addEventListener('change', (e) => {
+      printConfig.borrowMethod = e.target.value;
+      regeneratePrintSheet();
+    });
+
     $('#select-within10-op').addEventListener('change', (e) => {
       printConfig.within10Op = e.target.value;
       regeneratePrintSheet();
@@ -1620,21 +2358,66 @@
     $('#btn-print-now').addEventListener('click', handlePrintAction);
     $('#btn-print-top').addEventListener('click', handlePrintAction);
     $('#btn-jump-timer').addEventListener('click', () => switchTab('reminder'));
+    $('#btn-open-flashcard-print')?.addEventListener('click', () => openFlashcardDialog(printConfig.stage));
+    $('#btn-open-flashcard')?.addEventListener('click', () => openFlashcardDialog($('#quiz-stage-select').value));
+
+    // 课堂 3 分钟闪卡大屏事件
+    if (flashcardDialogEl) {
+      flashcardDialogEl.addEventListener('close', () => {
+        clearFlashcardTimer();
+        flashcardDialogEl.returnValue = '';
+      });
+      $('#fc-stage-select')?.addEventListener('change', (e) => {
+        loadFlashcardDeck(e.target.value);
+      });
+      $('#fc-auto-select')?.addEventListener('change', (e) => {
+        flashcard.autoMs = Number(e.target.value || 0);
+        flashcard.paused = false;
+        scheduleFlashcardAuto();
+      });
+      $('#fc-btn-pause')?.addEventListener('click', () => {
+        flashcard.paused = !flashcard.paused;
+        scheduleFlashcardAuto();
+      });
+      $('#fc-board')?.addEventListener('click', () => revealFlashcardAnswer());
+      $('#fc-btn-reveal')?.addEventListener('click', () => revealFlashcardAnswer());
+      $('#fc-btn-next')?.addEventListener('click', () => nextFlashcardQuestion());
+      $('#fc-btn-speak')?.addEventListener('click', () => {
+        const p = flashcard.problems[flashcard.idx];
+        if (p) ReminderKit.speakZh(formatSpokenQuestion(p));
+      });
+    }
 
     // 秘籍页：凑十歌朗读
     $('#btn-speak-chant').addEventListener('click', () => {
       ReminderKit.speakZh('凑十歌：一九一九好朋友，二八二八手拉手，三七三七真亲密，四六四六一起走，五五凑成一双手！看大数，分小数，凑成十，算得数！');
     });
 
-    // 秘籍页：点子搬家预设题切换
+    // 秘籍页：点子搬家预设题切换 & 退位减法策略切换 & 加减一家亲
     $$('.demo-presets .chip-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         $$('.demo-presets .chip-btn').forEach((b) => b.classList.remove('is-active'));
         btn.classList.add('is-active');
         const [a, b, op] = btn.dataset.demo.split(',');
-        demoState = { a: Number(a), b: Number(b), op, animated: false };
+        demoState = { ...demoState, a: Number(a), b: Number(b), op, animated: false };
         renderDemoStage();
       });
+    });
+
+    $('#demo-sub-methods')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-sub-method]');
+      if (!btn) return;
+      demoState.subMethod = btn.dataset.subMethod;
+      demoState.animated = false;
+      renderDemoStage();
+    });
+
+    $('#fact-family-pills')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-ff-idx]');
+      if (!btn) return;
+      activeFactFamilyIdx = Number(btn.dataset.ffIdx) || 0;
+      ReminderKit.playSound('tap', state.soundEnabled);
+      renderFactFamilyLearn();
     });
 
     $('#btn-demo-animate').addEventListener('click', () => {
@@ -1682,17 +2465,43 @@
       $('#quiz-hint-box').hidden = true;
     });
     $('#btn-quiz-speak').addEventListener('click', speakCurrentQuestion);
-    $('#btn-quiz-start').addEventListener('click', startQuizSession);
-    $('#quiz-stage-select').addEventListener('change', startQuizSession);
+    $('#btn-quiz-start').addEventListener('click', () => startQuizSession());
+    $('#quiz-stage-select').addEventListener('change', () => startQuizSession());
     $('#btn-quiz-hint').addEventListener('click', () => revealQuizHint());
+    $('#btn-timer-toggle')?.addEventListener('click', () => {
+      state.showQuizTimer = !state.showQuizTimer;
+      MathEngine.saveState(state);
+      const sec = quiz.active ? `${((Date.now() - quiz.qStartTime) / 1000).toFixed(1)}s` : '0.0s';
+      updateTimerToggleUI(sec);
+    });
     $('#quiz-numpad').addEventListener('click', (e) => {
       const keyBtn = e.target.closest('.num-key');
       if (!keyBtn) return;
       handleNumpadKey(keyBtn.dataset.key);
     });
+    $('#quiz-compare-pad')?.addEventListener('click', (e) => {
+      const cmpBtn = e.target.closest('.cmp-key');
+      if (!cmpBtn) return;
+      submitCompareAnswer(cmpBtn.dataset.cmp);
+    });
 
-    // 支持电脑实体键盘在「在线闯关」页直接敲数字作答，按 Esc 退出全屏专注
+    // 支持电脑实体键盘在「在线闯关」与「课堂闪卡大屏」直接操作
     document.addEventListener('keydown', (e) => {
+      if (flashcardDialogEl && flashcardDialogEl.open) {
+        if (e.target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+        if (e.code === 'Space') {
+          e.preventDefault();
+          revealFlashcardAnswer();
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          nextFlashcardQuestion();
+        } else if (e.key === 'r' || e.key === 'R') {
+          const p = flashcard.problems[flashcard.idx];
+          if (p) ReminderKit.speakZh(formatSpokenQuestion(p));
+        }
+        return;
+      }
+
       if (e.key === 'Escape' && quiz.focusMode && !(dialogEl && dialogEl.open)) {
         setKidFocusMode(false);
         return;
@@ -1700,7 +2509,23 @@
       const practicePanel = $('#panel-practice');
       if (practicePanel.hidden) return;
       if (dialogEl && dialogEl.open) return;
+      if (familyDialogEl && familyDialogEl.open) return;
       if (e.target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+
+      const currP = quiz.problems[quiz.idx];
+      if (currP && currP.kind === 'compare') {
+        if (e.key === '>' || e.key === '.' || e.key === 'ArrowRight') {
+          e.preventDefault();
+          submitCompareAnswer('>');
+        } else if (e.key === '<' || e.key === ',' || e.key === 'ArrowLeft') {
+          e.preventDefault();
+          submitCompareAnswer('<');
+        } else if (e.key === '=' || e.key === 'ArrowDown') {
+          e.preventDefault();
+          submitCompareAnswer('=');
+        }
+        return;
+      }
 
       if (e.key >= '0' && e.key <= '9') {
         e.preventDefault();
@@ -1714,7 +2539,13 @@
       }
     });
 
-    // 热力图点击切换标记
+    // 双热力图切换与点击标红
+    $('#heatmap-mode-tabs')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-hm-mode]');
+      if (!btn) return;
+      heatmapMode = btn.dataset.hmMode;
+      renderHeatmap();
+    });
     $('#heatmap-grid').addEventListener('click', (e) => {
       const cell = e.target.closest('.hm-cell');
       if (!cell) return;
@@ -1749,9 +2580,11 @@
           }
         }
         state.stats = {};
+        state.localErrorLogs = [];
         MathEngine.saveState(state);
         updateHeaderStats();
         renderHeatmap();
+        refreshDiagnosisView();
       }
     });
 
@@ -1862,7 +2695,9 @@
     syncPrintControlsFromConfig();
     regeneratePrintSheet();
     renderDemoStage();
+    renderFactFamilyLearn();
     initMatchGame();
+    updateTimerToggleUI('0.0s');
     startQuizSession();
     renderHeatmap();
     renderReminderUI();
