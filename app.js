@@ -628,6 +628,10 @@
     $$('.stage-bg-decor .decor-item').forEach((el, i) => {
       el.textContent = icons[i] || '✨';
     });
+    const cycleIcon = $('#theme-cycle-icon');
+    if (cycleIcon) {
+      cycleIcon.textContent = valid === 'sky' ? '☁️' : (valid === 'meadow' ? '🌿' : '✨');
+    }
   }
 
   function setKidFocusMode(enabled) {
@@ -1667,6 +1671,16 @@
       btn.addEventListener('click', () => applyKidTheme(btn.dataset.kidTheme));
     });
     $('#btn-kid-focus').addEventListener('click', () => setKidFocusMode(!quiz.focusMode));
+    $('#btn-kid-focus-m')?.addEventListener('click', () => setKidFocusMode(!quiz.focusMode));
+    $('#btn-theme-cycle')?.addEventListener('click', () => {
+      const order = ['sky', 'meadow', 'space'];
+      const curr = state.kidTheme || 'sky';
+      const next = order[(order.indexOf(curr) + 1) % order.length];
+      applyKidTheme(next);
+    });
+    $('#btn-hint-close')?.addEventListener('click', () => {
+      $('#quiz-hint-box').hidden = true;
+    });
     $('#btn-quiz-speak').addEventListener('click', speakCurrentQuestion);
     $('#btn-quiz-start').addEventListener('click', startQuizSession);
     $('#quiz-stage-select').addEventListener('change', startQuizSession);

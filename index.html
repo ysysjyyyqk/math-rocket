@@ -14,7 +14,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="apple-touch-icon" href="icon.svg">
-  <link rel="stylesheet" href="styles.css?v=20261229d">
+  <link rel="stylesheet" href="styles.css?v=20261229e">
 </head>
 <body class="view-practice">
   <!-- 顶部主导航栏（打印时自动隐藏） -->
@@ -483,7 +483,16 @@
                 <option value="borrow100">第8关 · 两位数退位减（34−19）</option>
                 <option value="adaptive">🎯 举一反三 · 智能特训</option>
               </select>
-              <button type="button" class="btn btn-sm btn-primary" id="btn-quiz-start">换一组(10题)</button>
+              <button type="button" class="btn btn-sm btn-primary" id="btn-quiz-start">
+                <span class="label-full">换一组(10题)</span>
+                <span class="label-compact" aria-hidden="true">🔄</span>
+              </button>
+              <button type="button" class="btn btn-sm btn-secondary portrait-only-btn" id="btn-theme-cycle" aria-label="切换护眼背景主题">
+                <span id="theme-cycle-icon" aria-hidden="true">☁️</span>
+              </button>
+              <button type="button" class="btn btn-sm btn-accent portrait-only-btn" id="btn-kid-focus-m" aria-label="全屏专注">
+                <span aria-hidden="true">📱</span>
+              </button>
             </div>
 
             <div class="quiz-controls-inline">
@@ -547,6 +556,7 @@
                 </div>
 
                 <div class="quiz-hint-box" id="quiz-hint-box" hidden aria-live="polite">
+                  <button type="button" class="hint-close-btn" id="btn-hint-close" aria-label="收起提示">✕</button>
                   <div class="quiz-hint-text" id="quiz-hint-text"></div>
                   <div class="quiz-hint-visual" id="quiz-hint-visual"></div>
                 </div>
@@ -971,10 +981,10 @@
     </div>
   </dialog>
 
-  <script defer src="math-engine.js?v=20261229d"></script>
-  <script defer src="svg-helpers.js?v=20261229d"></script>
-  <script defer src="reminder.js?v=20261229d"></script>
-  <script defer src="api-client.js?v=20261229d"></script>
-  <script defer src="app.js?v=20261229d"></script>
+  <script defer src="math-engine.js?v=20261229e"></script>
+  <script defer src="svg-helpers.js?v=20261229e"></script>
+  <script defer src="reminder.js?v=20261229e"></script>
+  <script defer src="api-client.js?v=20261229e"></script>
+  <script defer src="app.js?v=20261229e"></script>
 </body>
 </html>
