@@ -1,6 +1,6 @@
 /* ==========================================================================
-   api-client.js — 云端家庭同步、细粒度作答上报与举一反三诊断客户端
-   （自动兼容离线/本地模式：当无后端或未登录家庭码时优雅降级不报错）
+   api-client.js — 云端家庭同步、细粒度作答上报、纸质卷档案与弱网离线补传队列
+   （自动兼容离线/本地模式：断网记录暂存待传队列，恢复网络自动补发绝不丢题）
    ========================================================================== */
 
 (function (global) {
@@ -8,10 +8,12 @@
 
   const ACTIVE_STUDENT_KEY = 'math_rocket_active_student_v1';
   const FAMILY_CODE_CACHE_KEY = 'math_rocket_family_code_v1';
+  const PENDING_QUEUE_KEY = 'math_rocket_pending_queue_v1';
 
   let backendAvailable = false;
   let currentFamily = null;
   let activeStudentId = null;
+  let flushing = false;
 
   function getCachedFamilyCode() {
     try {
@@ -49,6 +51,39 @@
     }
   }
 
+  function loadPendingQueue() {
+    try {
+      const raw = localStorage.getItem(PENDING_QUEUE_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function savePendingQueue(queue) {
+    try {
+      localStorage.setItem(PENDING_QUEUE_KEY, JSON.stringify((queue || []).slice(-300)));
+    } catch {
+      // ignore
+    }
+  }
+
+  function enqueuePending(path, method, bodyObj) {
+    const q = loadPendingQueue();
+    // 对同类 prefs 更新做合并去重，避免队列膨胀
+    if (method === 'PATCH' && path.startsWith('/api/students/') && bodyObj && bodyObj.prefs) {
+      const existing = q.find((item) => item.method === 'PATCH' && item.path === path && item.body && item.body.prefs);
+      if (existing) {
+        existing.body = { ...existing.body, ...bodyObj, prefs: { ...existing.body.prefs, ...bodyObj.prefs } };
+        savePendingQueue(q);
+        return;
+      }
+    }
+    q.push({ path, method, body: bodyObj, ts: Date.now() });
+    savePendingQueue(q);
+  }
+
   async function request(path, options = {}) {
     const headers = {
       'Content-Type': 'application/json',
@@ -74,6 +109,70 @@
     return data;
   }
 
+  /**
+   * 尝试发送并在网络中断时自动落入离线补传队列
+   */
+  async function requestWithQueue(path, method, bodyObj) {
+    try {
+      const res = await request(path, {
+        method,
+        body: JSON.stringify(bodyObj),
+      });
+      backendAvailable = true;
+      // 顺手触发历史待传队列补发
+      if (loadPendingQueue().length > 0) {
+        flushPendingQueue().catch(() => {});
+      }
+      return res;
+    } catch (err) {
+      // 仅在网络故障或 5xx 时入队；4xx 客户端错误不无限重试
+      if (!err || !err.status || err.status >= 500) {
+        enqueuePending(path, method, bodyObj);
+      }
+      throw err;
+    }
+  }
+
+  async function flushPendingQueue() {
+    if (flushing) return { flushed: 0, remaining: loadPendingQueue().length };
+    const queue = loadPendingQueue();
+    if (queue.length === 0 || !getCachedFamilyCode()) {
+      return { flushed: 0, remaining: queue.length };
+    }
+    flushing = true;
+    let flushed = 0;
+    const remaining = [];
+    try {
+      for (let i = 0; i < queue.length; i++) {
+        const item = queue[i];
+        try {
+          await request(item.path, {
+            method: item.method || 'POST',
+            body: JSON.stringify(item.body || {}),
+          });
+          flushed += 1;
+        } catch (err) {
+          if (err && err.status && err.status >= 400 && err.status < 500) {
+            // 跳过不可恢复的 4xx 条目
+            continue;
+          }
+          remaining.push(...queue.slice(i));
+          break;
+        }
+      }
+      savePendingQueue(remaining);
+    } finally {
+      flushing = false;
+    }
+    return { flushed, remaining: remaining.length };
+  }
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('online', () => {
+      flushPendingQueue().catch(() => {});
+    });
+  }
+
   async function initCloud() {
     try {
       const h = await request('/api/health', { method: 'GET' });
@@ -95,6 +194,7 @@
       const savedId = getCachedStudentId();
       const matched = fam.students.find((s) => s.id === savedId) || fam.students[0] || null;
       setCachedStudentId(matched ? matched.id : null);
+      await flushPendingQueue().catch(() => {});
       return { backendAvailable: true, family: fam, activeStudent: matched };
     } catch {
       currentFamily = null;
@@ -155,14 +255,15 @@
   }
 
   async function updateStudent(studentId, payload) {
-    const st = await request(`/api/students/${studentId}`, {
-      method: 'PATCH',
-      body: JSON.stringify(payload),
-    });
-    if (currentFamily) {
+    const st = await requestWithQueue(`/api/students/${studentId}`, 'PATCH', payload);
+    if (currentFamily && st && st.id) {
       currentFamily.students = currentFamily.students.map((item) => (item.id === st.id ? st : item));
     }
     return st;
+  }
+
+  async function syncStudentPrefs(studentId, prefs) {
+    return updateStudent(studentId, { prefs });
   }
 
   async function setParentPin(oldPin, newPin) {
@@ -194,29 +295,51 @@
       body: JSON.stringify({
         stats: localState.stats || {},
         checkins: localState.checkins || {},
+        prefs: {
+          learnedSecrets: localState.learnedSecrets || [],
+          bestRoundSec: localState.bestRoundSec || {},
+          totalGoldStars: localState.totalGoldStars || 0,
+          lastStage: localState.lastStage || 'carry20',
+          activeShip: localState.activeShip || '🚀',
+          lastWarmupDate: localState.lastWarmupDate || '',
+          shieldUsedDates: localState.shieldUsedDates || [],
+          showQuizTimer: Boolean(localState.showQuizTimer),
+          verticalMode: Boolean(localState.verticalMode),
+        },
+        paper_sheets: (localState.paperSheets || []).slice(0, 20),
       }),
     });
   }
 
   async function logAttempt(studentId, attemptPayload) {
-    return request(`/api/students/${studentId}/attempts`, {
-      method: 'POST',
-      body: JSON.stringify(attemptPayload),
-    });
+    return requestWithQueue(`/api/students/${studentId}/attempts`, 'POST', attemptPayload);
   }
 
   async function markFact(studentId, markPayload) {
-    return request(`/api/students/${studentId}/facts/mark`, {
-      method: 'POST',
-      body: JSON.stringify(markPayload),
-    });
+    return requestWithQueue(`/api/students/${studentId}/facts/mark`, 'POST', markPayload);
   }
 
   async function logPaperCheckin(studentId, durationSec, dateStr) {
-    return request(`/api/students/${studentId}/checkins/paper`, {
-      method: 'POST',
-      body: JSON.stringify({ duration_sec: durationSec, date_str: dateStr }),
+    return requestWithQueue(`/api/students/${studentId}/checkins/paper`, 'POST', {
+      duration_sec: durationSec,
+      date_str: dateStr,
     });
+  }
+
+  async function savePaperSheets(studentId, sheets) {
+    return requestWithQueue(`/api/students/${studentId}/paper-sheets`, 'POST', { sheets });
+  }
+
+  async function fetchPaperSheets(studentId) {
+    return request(`/api/students/${studentId}/paper-sheets`, { method: 'GET' });
+  }
+
+  async function reviewPaperSheet(studentId, seedCode, payload) {
+    return requestWithQueue(
+      `/api/students/${studentId}/paper-sheets/${encodeURIComponent(seedCode)}/review`,
+      'POST',
+      payload
+    );
   }
 
   async function resetStats(studentId, pin = '') {
@@ -243,12 +366,15 @@
     getFamily: () => currentFamily,
     getActiveStudent,
     setActiveStudentId: setCachedStudentId,
+    getPendingCount: () => loadPendingQueue().length,
+    flushPendingQueue,
     initCloud,
     createFamily,
     joinFamily,
     logoutFamily,
     addStudent,
     updateStudent,
+    syncStudentPrefs,
     setParentPin,
     verifyParentPin,
     fetchStudentState,
@@ -256,6 +382,9 @@
     logAttempt,
     markFact,
     logPaperCheckin,
+    savePaperSheets,
+    fetchPaperSheets,
+    reviewPaperSheet,
     resetStats,
     fetchDiagnosis,
     fetchAdaptiveSet,

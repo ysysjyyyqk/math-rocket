@@ -2235,6 +2235,7 @@ body.view-practice #panel-practice:not([hidden]) {
 /* ==================== 平板大字全屏专注模式 ==================== */
 
 body.is-kid-focus .app-header,
+body.is-kid-focus .parent-subnav,
 body.is-kid-focus .reminder-banner,
 body.is-kid-focus .app-footer,
 body.is-kid-focus #heatmap-card {
@@ -3251,7 +3252,7 @@ dialog::backdrop {
     box-shadow: 0 -4px 16px rgb(34 38 46 / 0.08);
     padding: 0.28rem 0.45rem max(0.32rem, env(safe-area-inset-bottom, 0px));
     display: grid;
-    grid-template-columns: 1.3fr 1fr 1fr 1fr 1fr;
+    grid-template-columns: 1.25fr 1fr 1fr 1fr;
     gap: 0.25rem;
   }
 
@@ -3273,7 +3274,22 @@ dialog::backdrop {
 
   .main-tabs .tab-btn--hero {
     font-size: 0.78rem;
+    background-color: #fff5ef;
+    border-color: transparent;
+  }
+
+  .main-tabs .tab-btn.is-active:not(.tab-btn--hero):not(.tab-btn--parent) {
     background-color: #fff0e9;
+    color: var(--primary);
+    font-weight: 800;
+    box-shadow: none;
+  }
+
+  .main-tabs .tab-btn--parent.is-active {
+    background-color: #e8f2ff;
+    color: #165ca3;
+    font-weight: 800;
+    box-shadow: none;
   }
 
   .main-tabs .tab-btn--hero.is-active {
@@ -5258,6 +5274,1118 @@ dialog::backdrop {
   }
 }
 
+/* ==================== 10. 星际航行收藏、两位数竖式闯关、纸质卷回录与多卷连打样式 ==================== */
+
+.brand-icon--btn {
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  transition: transform 0.14s ease;
+}
+
+.brand-icon--btn:hover {
+  transform: scale(1.08) rotate(-4deg);
+}
+
+.btn-planet {
+  background: linear-gradient(135deg, #fff6df, #ffe5a8);
+  border: 1.5px solid #eebb52;
+  color: #7d4500;
+  font-weight: 800;
+}
+
+.btn-planet:hover {
+  background: linear-gradient(135deg, #ffefc7, #ffd982);
+}
+
+.quiz-card[data-theme="space"] .btn-planet {
+  background: #2f2a57;
+  border-color: #ffd166;
+  color: #ffe699;
+}
+
+.progress-goal-btn {
+  position: absolute;
+  inset-inline-end: -6px;
+  inset-block-start: 50%;
+  transform: translateY(-54%);
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font-size: clamp(1rem, 2.2dvh, 1.25rem);
+  line-height: 1;
+  min-block-size: 0;
+  min-inline-size: 0;
+  cursor: pointer;
+  transition: transform 0.16s ease;
+}
+
+.progress-goal-btn:hover {
+  transform: translateY(-56%) scale(1.22);
+}
+
+.quiz-prompt-row[hidden],
+.quiz-vertical-board[hidden],
+.btn-vertical-toggle[hidden],
+#pr-meta-bar[hidden],
+#btn-pr-save[hidden],
+#btn-pr-print-weak[hidden] {
+  display: none !important;
+}
+
+/* 两位数竖式对齐互动答题板 */
+.btn-vertical-toggle {
+  background-color: #eef5ff;
+  border: 2px solid #8bb8f5;
+  color: #1953a6;
+  border-radius: 999px;
+  padding: clamp(0.28rem, 1cqh, 0.5rem) clamp(0.72rem, 1.8cqi, 1.05rem);
+  font-size: clamp(0.78rem, 2.4cqh, 0.96rem);
+  font-weight: 800;
+  min-block-size: clamp(32px, 6.8cqh, 44px);
+  box-shadow: 0 3px 0 #70a3eb;
+}
+
+.btn-vertical-toggle[aria-pressed="true"] {
+  background-color: #2563eb;
+  border-color: #1d4ed8;
+  color: #ffffff;
+  box-shadow: 0 3px 0 #1e40af;
+}
+
+.quiz-vertical-board {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  inline-size: 100%;
+}
+
+.vboard-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(2px, 0.8cqh, 6px);
+  padding: clamp(8px, 1.8cqh, 16px) clamp(14px, 3cqi, 28px);
+  border-radius: 18px;
+  background: rgb(255 255 255 / 0.88);
+  border: 2px solid var(--slot-border);
+  box-shadow: 0 8px 20px rgb(30 60 110 / 0.1);
+}
+
+.quiz-card[data-theme="space"] .vboard-card {
+  background: rgb(30 34 68 / 0.88);
+  border-color: #5b69b8;
+}
+
+.vboard-labels,
+.vboard-row {
+  display: grid;
+  grid-template-columns: clamp(56px, 12cqi, 92px) clamp(52px, 11cqi, 72px) clamp(52px, 11cqi, 72px);
+  align-items: center;
+  justify-items: center;
+  gap: 0.25rem;
+}
+
+.vboard-labels span {
+  font-size: clamp(0.7rem, 2cqh, 0.82rem);
+  font-weight: 800;
+  color: var(--stage-muted);
+}
+
+.vboard-digit {
+  position: relative;
+  font-family: var(--font-math);
+  font-size: clamp(1.85rem, min(7.5cqi, 10cqh), 3.2rem);
+  font-weight: 900;
+  line-height: 1.1;
+  color: var(--stage-text);
+  min-block-size: 1.1em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vboard-op {
+  font-family: var(--font-math);
+  font-size: clamp(1.75rem, min(6.5cqi, 9cqh), 2.8rem);
+  justify-self: end;
+  padding-inline-end: 0.2rem;
+}
+
+.vboard-row--top {
+  margin-block-start: 0.45rem;
+}
+
+.vmark-borrow {
+  position: absolute;
+  inset-block-start: -0.74em;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  inline-size: 18px;
+  block-size: 18px;
+  min-block-size: 18px;
+  min-inline-size: 18px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1.5px dashed #ef6c57;
+  background: #fff5f3;
+  color: #e04f39;
+  font-size: 0.62rem;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.vmark-borrow.is-on {
+  border-style: solid;
+  background: #e04f39;
+  color: #ffffff;
+}
+
+.vmark-carry {
+  position: absolute;
+  inset-inline-end: -0.85em;
+  inset-block-end: -0.02em;
+  inline-size: 22px;
+  block-size: 22px;
+  min-block-size: 22px;
+  min-inline-size: 22px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1.5px dashed #f09c38;
+  background: #fff7e8;
+  color: #c25b0a;
+  font-family: var(--font-math);
+  font-size: 0.74rem;
+  font-weight: 900;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.vmark-carry.is-on {
+  border-style: solid;
+  background: #f08a24;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgb(240 138 36 / 0.4);
+}
+
+.vboard-line {
+  inline-size: 100%;
+  block-size: 3px;
+  border-radius: 999px;
+  background: var(--stage-text);
+  margin-block: 0.15rem;
+}
+
+.vboard-step-tag {
+  font-size: clamp(0.7rem, 2cqh, 0.84rem);
+  font-weight: 800;
+  color: var(--slot-text);
+  white-space: nowrap;
+  justify-self: end;
+}
+
+.vslot {
+  inline-size: clamp(48px, 10.5cqi, 66px);
+  block-size: clamp(46px, 9.5cqh, 64px);
+  min-block-size: 0;
+  min-inline-size: 0;
+  padding: 0;
+  border-radius: 12px;
+  border: 2.5px solid #c7d3e6;
+  background: #ffffff;
+  color: #1c2432;
+  font-family: var(--font-math);
+  font-size: clamp(1.6rem, min(6.2cqi, 8.2cqh), 2.6rem);
+  font-weight: 900;
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
+}
+
+.vslot.is-focused {
+  border-color: var(--slot-border);
+  background: var(--slot-bg);
+  color: var(--slot-text);
+  box-shadow: 0 0 0 3px rgb(42 132 222 / 0.24);
+  transform: scale(1.05);
+}
+
+.vslot.is-wrong-shake {
+  border-color: #e04f4f;
+  background: #fff0f0;
+  color: #c72626;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: slot-wrong-shake 0.38s ease-in-out;
+  }
+}
+
+/* 新星球解锁横幅（闯关结算弹窗内） */
+.planet-unlock-banner {
+  padding: 0.65rem 0.85rem;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #fff5d6, #ffe39e);
+  border: 1.5px solid #f0b33e;
+  color: #7c4200;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-align: center;
+  margin-block-end: 0.75rem;
+}
+
+/* 星际航行图鉴 & 飞船换装 Dialog */
+#planet-dialog:modal {
+  inline-size: min(94vw, 720px);
+  max-inline-size: 720px;
+  max-block-size: 88dvh;
+  padding: 0;
+  border-radius: 22px;
+  overscroll-behavior: contain;
+}
+
+.planet-dialog-content {
+  padding: 1.2rem 1.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.planet-summary-banner {
+  padding: 0.9rem 1rem;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #f3f7ff, #eef3ff);
+  border: 1.5px solid #c6daf7;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.planet-sum-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.94rem;
+}
+
+.planet-star-total {
+  padding: 0.18rem 0.65rem;
+  border-radius: 999px;
+  background: #fff7df;
+  border: 1.5px solid #f0be5b;
+  color: #8a4b00;
+  font-weight: 700;
+}
+
+.planet-bar {
+  block-size: 10px;
+  border-radius: 999px;
+  background: rgb(35 65 120 / 0.12);
+  overflow: hidden;
+}
+
+.planet-bar-fill {
+  block-size: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ff9947, #f5b82e, #24b677);
+  transition: inline-size 0.35s ease;
+}
+
+.planet-sum-sub {
+  margin: 0;
+  font-size: 0.86rem;
+  color: #3c4a63;
+}
+
+.ship-wardrobe {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.ship-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.18rem;
+  padding: 0.65rem 0.45rem;
+  border-radius: 13px;
+  border: 2px solid var(--border);
+  background: #ffffff;
+  color: var(--text);
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.ship-card.is-unlocked:hover {
+  border-color: var(--primary);
+  transform: translateY(-2px);
+}
+
+.ship-card.is-equipped {
+  border-color: var(--primary);
+  background: linear-gradient(180deg, #fff9f0, #ffedd4);
+  box-shadow: 0 4px 12px rgb(235 120 40 / 0.18);
+}
+
+.ship-card.is-locked {
+  background: #f5f4f0;
+  opacity: 0.62;
+  cursor: not-allowed;
+}
+
+.ship-emoji {
+  font-size: 1.65rem;
+  line-height: 1.1;
+}
+
+.ship-card strong {
+  font-size: 0.82rem;
+}
+
+.ship-card small {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.ship-card.is-equipped small {
+  color: #c7530e;
+}
+
+.planet-route-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.planet-stop {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.62rem 0.75rem;
+  border-radius: 13px;
+  border: 1.5px solid var(--border);
+  background: #fafafa;
+  opacity: 0.68;
+}
+
+.planet-stop.is-unlocked {
+  opacity: 1;
+  background: #f3fcf7;
+  border-color: #9adab9;
+}
+
+.planet-stop.is-next {
+  opacity: 1;
+  background: #fffaf0;
+  border: 2px dashed #f0b24a;
+}
+
+.ps-icon {
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+.ps-info {
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+
+.ps-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  font-size: 0.88rem;
+}
+
+.ps-req {
+  font-size: 0.74rem;
+  font-weight: 800;
+  padding: 0.08rem 0.45rem;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid #d9e0ea;
+}
+
+.planet-stop.is-unlocked .ps-req {
+  background: #dcf5e8;
+  border-color: #9adab9;
+  color: #117a4d;
+}
+
+.ps-info small {
+  display: block;
+  margin-block-start: 0.15rem;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+/* 纸质卷错题一键回录 Dialog */
+#paper-review-dialog:modal {
+  inline-size: min(95vw, 760px);
+  max-inline-size: 760px;
+  max-block-size: 88dvh;
+  padding: 0;
+  border-radius: 22px;
+  overscroll-behavior: contain;
+}
+
+.paper-review-content {
+  padding: 1.2rem 1.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.pr-sheet-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.pr-meta-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.55rem 0.85rem;
+  border-radius: 11px;
+  background: #f5f7fb;
+  border: 1px solid #dce4f0;
+  font-size: 0.86rem;
+}
+
+.pr-problem-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  max-block-size: 36dvh;
+  overflow: auto;
+  padding: 0.1rem;
+}
+
+.pr-empty-box {
+  grid-column: 1 / -1;
+  padding: 1.4rem 1rem;
+  border-radius: 14px;
+  background: #faf7f0;
+  border: 1.5px dashed #dfd5c3;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.pr-item-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.16rem;
+  padding: 0.55rem 0.68rem;
+  border-radius: 11px;
+  border: 1.5px solid #dce2ec;
+  background: #ffffff;
+  color: #1f2633;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.pr-item-btn:hover {
+  border-color: #8bb5f0;
+}
+
+.pr-item-btn.is-wrong {
+  border-color: #e25555;
+  background: #fff1f1;
+}
+
+.pr-item-btn.is-slow {
+  border-color: #eab038;
+  background: #fff9e6;
+}
+
+.pr-item-idx {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.pr-item-expr {
+  font-family: var(--font-math);
+  font-size: 0.98rem;
+  font-weight: 800;
+}
+
+.pr-item-tag {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #168052;
+}
+
+.pr-item-btn.is-wrong .pr-item-tag {
+  color: #c22828;
+}
+
+.pr-item-btn.is-slow .pr-item-tag {
+  color: #9c6000;
+}
+
+.pr-footer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding-block-start: 0.45rem;
+  border-block-start: 1px solid var(--border);
+}
+
+.pr-status-msg {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #15734b;
+}
+
+.pr-btn-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.answer-group-head {
+  margin: 0.85rem 0 0.4rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: 6px;
+  background: #f3f0e8;
+  font-size: 0.86rem;
+  color: #363d4a;
+}
+
+@media (max-width: 639px) {
+  .ship-wardrobe {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .planet-route-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .pr-problem-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ==================== 11. 日用极简：儿童/家长双空间、我的太空舱、14天星际贴纸簿 ==================== */
+
+#parent-subnav[hidden],
+#btn-hint-secret[hidden],
+#cabin-shield-banner[hidden],
+#cabin-pwa-tip[hidden] {
+  display: none !important;
+}
+
+.tab-btn--parent {
+  color: var(--text-light);
+}
+
+.tab-btn--parent.is-active {
+  color: #165ca3;
+  background: #edf5ff;
+  box-shadow: var(--shadow-sm);
+}
+
+/* 家长/教师专属工作台次导航（仅在家长模式显示） */
+.parent-subnav {
+  background: linear-gradient(180deg, #f3f7fc, #eaf1fa);
+  border-block-end: 1px solid #d1dfef;
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+}
+
+.parent-subnav-inner {
+  max-inline-size: 1420px;
+  margin-inline: auto;
+  padding: 0.5rem 1.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem 0.9rem;
+}
+
+.parent-subnav-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.38rem;
+  background: rgb(255 255 255 / 0.72);
+  padding: 0.22rem;
+  border-radius: 11px;
+  border: 1px solid #cddcee;
+}
+
+.psub-btn {
+  border: 0;
+  background: transparent;
+  padding: 0.36rem 0.85rem;
+  border-radius: 9px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #465872;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.psub-btn:hover {
+  color: #173a66;
+  background: rgb(255 255 255 / 0.8);
+}
+
+.psub-btn.is-active {
+  background: #ffffff;
+  color: #165ca3;
+  box-shadow: 0 2px 6px rgb(22 92 163 / 0.12);
+}
+
+.parent-subnav-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+/* 卡壳提示框内「🪄 看 30 秒秘籍」直达按钮 */
+.btn-secret-jump {
+  background: linear-gradient(135deg, #eef4ff, #e2ecff);
+  border: 1.5px solid #96b9f5;
+  color: #1a4f9e;
+  border-radius: 999px;
+  padding: 0.24rem 0.78rem;
+  font-size: 0.8rem;
+  font-weight: 800;
+  min-block-size: 30px;
+}
+
+.btn-secret-jump:hover {
+  background: linear-gradient(135deg, #dfeaff, #cfe0ff);
+  border-color: #6b9df0;
+}
+
+.quiz-card[data-theme="space"] .btn-secret-jump {
+  background: #2f3e73;
+  border-color: #7da2f5;
+  color: #e6efff;
+}
+
+/* 矮屏/手机竖屏防重叠保护：提示展开时自动隐藏顶部原因胶囊，给 4 行键盘留足空间 */
+@media (max-width: 639px) and (orientation: portrait) and (max-height: 660px) {
+  .quiz-reason-pill {
+    padding: 0.1rem 0.56rem;
+    font-size: 0.7rem;
+  }
+
+  .quiz-main-col:has(#quiz-hint-box:not([hidden])) .quiz-reason-pill {
+    display: none;
+  }
+
+  .btn-secret-jump {
+    padding: 0.14rem 0.58rem;
+    font-size: 0.72rem;
+    min-block-size: 26px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 450px) {
+  .quiz-reason-pill {
+    padding: 0.08rem 0.52rem;
+    font-size: 0.68rem;
+  }
+
+  .quiz-main-col:has(#quiz-hint-box:not([hidden])) .quiz-reason-pill {
+    display: none;
+  }
+
+  .btn-secret-jump {
+    padding: 0.12rem 0.52rem;
+    font-size: 0.72rem;
+    min-block-size: 24px;
+  }
+}
+
+/* 今日任务达成庆贺条（结算弹窗内） */
+.today-done-banner {
+  padding: 0.7rem 0.9rem;
+  border-radius: 13px;
+  background: linear-gradient(135deg, #e7fbf1, #d8f5e5);
+  border: 1.5px solid #6fd1a2;
+  color: #0e5d3a;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  margin-block-end: 0.75rem;
+}
+
+/* ==================== 小朋友专属「🪐 我的太空舱」视图 ==================== */
+
+.cabin-container {
+  max-inline-size: 1120px;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.cabin-hero-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1rem 1.25rem;
+  background: linear-gradient(135deg, #eef6ff 0%, #fffdf5 55%, #fff3e6 100%);
+  border-color: #cde0f7;
+  padding: 1.25rem 1.4rem;
+}
+
+.cabin-ship-badge {
+  inline-size: 84px;
+  block-size: 84px;
+  border-radius: 24px;
+  background: linear-gradient(145deg, #ffffff, #e9f3ff);
+  border: 2px solid #bed7f7;
+  box-shadow: 0 8px 20px rgb(36 120 204 / 0.14);
+  display: grid;
+  place-items: center;
+  font-size: 2.85rem;
+  line-height: 1;
+}
+
+.cabin-hero-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  min-inline-size: 0;
+}
+
+.cabin-hero-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.85rem;
+}
+
+.cabin-hero-top h2 {
+  margin: 0;
+  font-size: 1.32rem;
+  font-weight: 900;
+  color: #1c2840;
+}
+
+.cabin-star-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.22rem 0.72rem;
+  border-radius: 999px;
+  background: #fff6dc;
+  border: 1.5px solid #f0be5b;
+  color: #8c4d00;
+  font-size: 0.84rem;
+  font-weight: 800;
+}
+
+.cabin-mood-bubble {
+  margin: 0;
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: #354764;
+}
+
+.cabin-gauges {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem 1rem;
+  margin-block-start: 0.2rem;
+}
+
+.cabin-gauge-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+}
+
+.cg-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.planet-bar-fill.is-daily {
+  background: linear-gradient(90deg, #36b5f5, #22b573);
+}
+
+.cabin-hero-cta {
+  display: flex;
+  align-items: center;
+}
+
+.cabin-hero-cta .btn {
+  padding: 0.72rem 1.25rem;
+  font-size: 0.96rem;
+  border-radius: 13px;
+  box-shadow: 0 6px 16px rgb(232 93 42 / 0.26);
+}
+
+/* 连胜保护盾提示条 */
+.cabin-shield-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  background: linear-gradient(135deg, #fff8e6, #ffefc7);
+  border-color: #f0be5b;
+}
+
+.shield-copy strong {
+  display: block;
+  font-size: 0.98rem;
+  color: #854600;
+  margin-block-end: 0.2rem;
+}
+
+.shield-copy p {
+  margin: 0;
+  font-size: 0.86rem;
+  color: #6b4b1a;
+}
+
+/* 飞船换装 + 护眼主题 双列卡 */
+.cabin-dress-grid {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 1rem;
+  align-items: start;
+}
+
+.cabin-theme-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.cabin-theme-btn.theme-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.22rem;
+  padding: 0.85rem 0.5rem;
+  border-radius: 14px;
+  border: 2px solid var(--border);
+  background: #ffffff;
+  color: var(--text);
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.cabin-theme-btn[data-kid-theme="sky"] {
+  background: linear-gradient(160deg, #e7f3ff, #f6fbff);
+}
+
+.cabin-theme-btn[data-kid-theme="meadow"] {
+  background: linear-gradient(160deg, #e7f8ec, #f7fcf8);
+}
+
+.cabin-theme-btn[data-kid-theme="space"] {
+  background: linear-gradient(160deg, #212e58, #192242);
+  color: #f2f5ff;
+  border-color: #3a4c84;
+}
+
+.cabin-theme-btn[data-kid-theme="space"] small {
+  color: #b7c5ec;
+}
+
+.cabin-theme-btn.theme-pill:hover {
+  transform: translateY(-2px);
+}
+
+.cabin-theme-btn.theme-pill.is-active {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgb(232 93 42 / 0.22);
+}
+
+.cabin-theme-btn .ct-icon {
+  font-size: 1.7rem;
+  line-height: 1.1;
+}
+
+.cabin-theme-btn strong {
+  font-size: 0.88rem;
+  font-weight: 800;
+}
+
+.cabin-theme-btn small {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+/* 14 天星际贴纸簿 */
+.sticker-wall {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.sticker-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.14rem;
+  padding: 0.55rem 0.3rem;
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  background: #faf8f2;
+  text-align: center;
+  min-block-size: 76px;
+}
+
+.sticker-cell.is-done {
+  background: linear-gradient(180deg, #effcf5, #e0f7eb);
+  border-color: #7bd6a8;
+}
+
+.sticker-cell.is-shield {
+  background: linear-gradient(180deg, #fffaf0, #ffefc7);
+  border-color: #f0be5b;
+}
+
+.sticker-cell.is-today {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px rgb(232 93 42 / 0.16);
+}
+
+.st-date {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.st-icon {
+  font-size: 1.45rem;
+  line-height: 1.1;
+}
+
+.st-sub {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  min-block-size: 1em;
+}
+
+.sticker-cell.is-done .st-sub {
+  color: #0e6f46;
+}
+
+.sticker-cell.is-shield .st-sub {
+  color: #915400;
+}
+
+/* iPad / 手机添桌一次性提示 */
+.cabin-pwa-tip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  background: linear-gradient(135deg, #f0f7ff, #f7fbff);
+  border-color: #bdd8f6;
+  padding: 0.85rem 1.1rem;
+}
+
+.cabin-pwa-tip p {
+  margin: 0;
+  font-size: 0.86rem;
+  color: #24476e;
+  flex: 1 1 260px;
+}
+
+@media (max-width: 860px) {
+  .cabin-hero-card {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .cabin-hero-cta {
+    grid-column: 1 / -1;
+  }
+
+  .cabin-hero-cta .btn {
+    inline-size: 100%;
+  }
+
+  .cabin-dress-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 639px) {
+  .parent-subnav-inner {
+    padding: 0.45rem 0.65rem;
+  }
+
+  .parent-subnav-tabs {
+    inline-size: 100%;
+    justify-content: space-between;
+  }
+
+  .psub-btn {
+    flex: 1 1 0;
+    text-align: center;
+    padding: 0.34rem 0.4rem;
+    font-size: 0.8rem;
+  }
+
+  .parent-subnav-tools {
+    inline-size: 100%;
+    justify-content: flex-start;
+  }
+
+  .cabin-hero-card {
+    grid-template-columns: 1fr;
+    text-align: center;
+    justify-items: center;
+    padding: 1rem;
+  }
+
+  .cabin-hero-top {
+    justify-content: center;
+  }
+
+  .cabin-gauges {
+    grid-template-columns: 1fr;
+    text-align: left;
+  }
+
+  .sticker-wall {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.4rem;
+  }
+
+  .cabin-theme-cards {
+    gap: 0.42rem;
+  }
+
+  .cabin-theme-btn.theme-pill {
+    padding: 0.68rem 0.35rem;
+  }
+}
+
 /* ==================== 精准 A4 打印样式 (@media print) ==================== */
 
 @page {
@@ -5287,8 +6415,10 @@ dialog::backdrop {
   .app-footer,
   #panel-learn,
   #panel-practice,
+  #panel-cabin,
   #panel-diagnosis,
-  #panel-reminder {
+  #panel-reminder,
+  #parent-subnav {
     display: none !important;
   }
 
@@ -5321,6 +6451,13 @@ dialog::backdrop {
     box-shadow: none !important;
     padding: 0 !important;
     margin: 0 !important;
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .a4-sheet:last-child {
+    break-after: auto;
+    page-break-after: auto;
   }
 
   .answer-sheet:not([hidden]) {

@@ -68,9 +68,29 @@ def init_db(db_path: Path = DEFAULT_DB_PATH) -> None:
                 grade TEXT NOT NULL DEFAULT '一年级',
                 kid_theme TEXT NOT NULL DEFAULT 'sky',
                 sound_enabled INTEGER NOT NULL DEFAULT 1,
+                prefs_json TEXT NOT NULL DEFAULT '{}',
                 created_at INTEGER NOT NULL,
                 FOREIGN KEY (family_id) REFERENCES families(id) ON DELETE CASCADE
             );
+
+            CREATE TABLE IF NOT EXISTS paper_sheets (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                student_id INTEGER NOT NULL,
+                seed_code TEXT NOT NULL,
+                title TEXT NOT NULL,
+                stage TEXT NOT NULL DEFAULT 'carry20',
+                date_str TEXT NOT NULL DEFAULT '',
+                problems_json TEXT NOT NULL DEFAULT '[]',
+                wrong_ids_json TEXT NOT NULL DEFAULT '[]',
+                slow_ids_json TEXT NOT NULL DEFAULT '[]',
+                reviewed_at INTEGER NOT NULL DEFAULT 0,
+                created_at INTEGER NOT NULL,
+                UNIQUE(student_id, seed_code),
+                FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_paper_sheets_student_time
+                ON paper_sheets(student_id, created_at DESC);
 
             CREATE TABLE IF NOT EXISTS attempt_logs (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -134,6 +154,10 @@ def init_db(db_path: Path = DEFAULT_DB_PATH) -> None:
             );
             """
         )
+        # 幂等迁移：为已有生产库 students 表补充 prefs_json 列
+        cols = {row["name"] for row in conn.execute("PRAGMA table_info(students)").fetchall()}
+        if "prefs_json" not in cols:
+            conn.execute("ALTER TABLE students ADD COLUMN prefs_json TEXT NOT NULL DEFAULT '{}'")
 
 
 def hash_pin(pin: str) -> str:

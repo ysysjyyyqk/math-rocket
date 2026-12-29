@@ -75,6 +75,26 @@ class StudentUpdateReq(BaseModel):
     grade: str | None = Field(default=None, max_length=16)
     kid_theme: str | None = Field(default=None, max_length=16)
     sound_enabled: bool | None = None
+    prefs: dict[str, Any] | None = None
+
+
+class PaperSheetItem(BaseModel):
+    seed_code: str = Field(..., min_length=1, max_length=24)
+    title: str = Field(..., min_length=1, max_length=120)
+    stage: str = Field(default="carry20", max_length=24)
+    date_str: str = Field(default="", max_length=24)
+    problems: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class PaperSheetsBatchReq(BaseModel):
+    sheets: list[PaperSheetItem] = Field(default_factory=list)
+
+
+class PaperReviewReq(BaseModel):
+    wrong_ids: list[str] = Field(default_factory=list)
+    slow_ids: list[str] = Field(default_factory=list)
+    duration_sec: int | None = Field(default=None, ge=0, le=7200)
+    date_str: str = Field(default="", max_length=16)
 
 
 class AttemptReq(BaseModel):
@@ -117,6 +137,52 @@ class ResetStatsReq(BaseModel):
 class SyncLocalReq(BaseModel):
     stats: dict[str, Any] = Field(default_factory=dict)
     checkins: dict[str, Any] = Field(default_factory=dict)
+    prefs: dict[str, Any] = Field(default_factory=dict)
+    paper_sheets: list[dict[str, Any]] = Field(default_factory=list)
+
+
+def _parse_prefs(raw: str | None) -> dict[str, Any]:
+    if not raw:
+        return {}
+    try:
+        val = json.loads(raw)
+        return val if isinstance(val, dict) else {}
+    except Exception:
+        return {}
+
+
+def _merge_prefs(base: dict[str, Any], incoming: dict[str, Any]) -> dict[str, Any]:
+    """安全合并学习成长偏好（不丢秘籍点亮、不丢最高金星、保留各关最快纪录）。"""
+    out = dict(base or {})
+    if not isinstance(incoming, dict):
+        return out
+    if isinstance(incoming.get("learnedSecrets"), list):
+        prev_list = out.get("learnedSecrets") if isinstance(out.get("learnedSecrets"), list) else []
+        merged = list(dict.fromkeys([str(x)[:32] for x in [*prev_list, *incoming["learnedSecrets"]]]))
+        out["learnedSecrets"] = merged[:20]
+    if isinstance(incoming.get("totalGoldStars"), (int, float)):
+        out["totalGoldStars"] = max(int(out.get("totalGoldStars") or 0), int(incoming["totalGoldStars"]))
+    if isinstance(incoming.get("bestRoundSec"), dict):
+        prev_best = dict(out.get("bestRoundSec") or {}) if isinstance(out.get("bestRoundSec"), dict) else {}
+        for stg, sec in incoming["bestRoundSec"].items():
+            try:
+                sec_i = int(sec)
+                if sec_i > 0:
+                    prev_best[str(stg)[:24]] = min(int(prev_best[str(stg)[:24]]), sec_i) if str(stg)[:24] in prev_best else sec_i
+            except (TypeError, ValueError):
+                continue
+        out["bestRoundSec"] = prev_best
+    for key in ("lastStage", "activeShip", "lastWarmupDate"):
+        if isinstance(incoming.get(key), str) and incoming[key].strip():
+            out[key] = incoming[key].strip()[:24]
+    if isinstance(incoming.get("shieldUsedDates"), list):
+        prev_sh = out.get("shieldUsedDates") if isinstance(out.get("shieldUsedDates"), list) else []
+        merged_sh = list(dict.fromkeys([str(x)[:16] for x in [*prev_sh, *incoming["shieldUsedDates"]]]))
+        out["shieldUsedDates"] = merged_sh[-30:]
+    for key in ("showQuizTimer", "verticalMode"):
+        if isinstance(incoming.get(key), bool):
+            out[key] = incoming[key]
+    return out
 
 
 # ==================== 辅助方法 ====================
@@ -343,9 +409,10 @@ def update_student(student_id: int, req: StudentUpdateReq, request: Request) -> 
         grade = req.grade.strip()[:16] if (req.grade is not None and req.grade.strip()) else st["grade"]
         theme = req.kid_theme if (req.kid_theme in ALLOWED_THEMES) else st["kid_theme"]
         sound = int(req.sound_enabled) if (req.sound_enabled is not None) else st["sound_enabled"]
+        merged_prefs = _merge_prefs(_parse_prefs(st.get("prefs_json")), req.prefs) if req.prefs is not None else _parse_prefs(st.get("prefs_json"))
         conn.execute(
-            "UPDATE students SET name = ?, avatar = ?, grade = ?, kid_theme = ?, sound_enabled = ? WHERE id = ?",
-            (name, avatar, grade, theme, sound, student_id),
+            "UPDATE students SET name = ?, avatar = ?, grade = ?, kid_theme = ?, sound_enabled = ?, prefs_json = ? WHERE id = ?",
+            (name, avatar, grade, theme, sound, json.dumps(merged_prefs, ensure_ascii=False), student_id),
         )
         return {
             "id": student_id,
@@ -354,6 +421,7 @@ def update_student(student_id: int, req: StudentUpdateReq, request: Request) -> 
             "grade": grade,
             "kid_theme": theme,
             "sound_enabled": bool(sound),
+            "prefs": merged_prefs,
         }
 
 
@@ -396,6 +464,31 @@ def get_student_state(student_id: int, request: Request) -> dict[str, Any]:
                 "bestTimeSec": c["best_time_sec"],
             }
 
+        sheet_rows = conn.execute(
+            """
+            SELECT seed_code, title, stage, date_str, problems_json, wrong_ids_json, slow_ids_json, reviewed_at, created_at
+            FROM paper_sheets
+            WHERE student_id = ?
+            ORDER BY created_at DESC
+            LIMIT 20
+            """,
+            (student_id,),
+        ).fetchall()
+        paper_sheets = [
+            {
+                "seedCode": r["seed_code"],
+                "title": r["title"],
+                "stage": r["stage"],
+                "dateStr": r["date_str"],
+                "problems": json.loads(r["problems_json"] or "[]"),
+                "wrongIds": json.loads(r["wrong_ids_json"] or "[]"),
+                "slowIds": json.loads(r["slow_ids_json"] or "[]"),
+                "reviewedAt": int(r["reviewed_at"] or 0) * 1000,
+                "createdAt": int(r["created_at"] or 0) * 1000,
+            }
+            for r in sheet_rows
+        ]
+
         return {
             "student": {
                 "id": st["id"],
@@ -404,9 +497,11 @@ def get_student_state(student_id: int, request: Request) -> dict[str, Any]:
                 "grade": st["grade"],
                 "kid_theme": st["kid_theme"],
                 "sound_enabled": bool(st["sound_enabled"]),
+                "prefs": _parse_prefs(st.get("prefs_json")),
             },
             "stats": stats_map,
             "checkins": checkins_map,
+            "paperSheets": paper_sheets,
             "totalPrintedSheets": total_printed,
             "streakDays": _compute_streak(checkins_map),
         }
@@ -701,7 +796,223 @@ def sync_local_to_cloud(student_id: int, req: SyncLocalReq, request: Request) ->
             )
             merged_days += 1
 
+        if req.prefs:
+            st_row = conn.execute("SELECT prefs_json FROM students WHERE id = ?", (student_id,)).fetchone()
+            merged_p = _merge_prefs(_parse_prefs(st_row["prefs_json"] if st_row else "{}"), req.prefs)
+            conn.execute(
+                "UPDATE students SET prefs_json = ? WHERE id = ?",
+                (json.dumps(merged_p, ensure_ascii=False), student_id),
+            )
+
+        for sh in (req.paper_sheets or [])[:20]:
+            if not isinstance(sh, dict) or not sh.get("seedCode"):
+                continue
+            conn.execute(
+                """
+                INSERT OR IGNORE INTO paper_sheets (
+                    student_id, seed_code, title, stage, date_str, problems_json,
+                    wrong_ids_json, slow_ids_json, reviewed_at, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    student_id,
+                    str(sh.get("seedCode"))[:24],
+                    str(sh.get("title") or "口算题单")[:120],
+                    str(sh.get("stage") or "carry20")[:24],
+                    str(sh.get("dateStr") or "")[:24],
+                    json.dumps((sh.get("problems") or [])[:60], ensure_ascii=False),
+                    json.dumps((sh.get("wrongIds") or [])[:60], ensure_ascii=False),
+                    json.dumps((sh.get("slowIds") or [])[:60], ensure_ascii=False),
+                    int((sh.get("reviewedAt") or 0) / 1000),
+                    int((sh.get("createdAt") or now * 1000) / 1000),
+                ),
+            )
+
     return {"ok": True, "merged_facts": merged_facts, "merged_days": merged_days}
+
+
+@app.post("/api/students/{student_id}/paper-sheets")
+def save_paper_sheets(student_id: int, req: PaperSheetsBatchReq, request: Request) -> dict[str, Any]:
+    """打印时保存卷号与题单内容，便于家长后续按卷号回录纸质卷错题。"""
+    now = int(time.time())
+    saved = 0
+    with db_session() as conn:
+        fam = _get_current_family(request, conn)
+        _get_owned_student(conn, fam["id"], student_id)
+        for item in (req.sheets or [])[:10]:
+            conn.execute(
+                """
+                INSERT INTO paper_sheets (
+                    student_id, seed_code, title, stage, date_str, problems_json,
+                    wrong_ids_json, slow_ids_json, reviewed_at, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, '[]', '[]', 0, ?)
+                ON CONFLICT(student_id, seed_code)
+                DO UPDATE SET title = excluded.title, stage = excluded.stage,
+                              date_str = excluded.date_str, problems_json = excluded.problems_json
+                """,
+                (
+                    student_id,
+                    item.seed_code[:24],
+                    item.title[:120],
+                    item.stage[:24],
+                    item.date_str[:24],
+                    json.dumps((item.problems or [])[:60], ensure_ascii=False),
+                    now,
+                ),
+            )
+            saved += 1
+    return {"ok": True, "saved": saved}
+
+
+@app.get("/api/students/{student_id}/paper-sheets")
+def list_paper_sheets(student_id: int, request: Request) -> dict[str, Any]:
+    with db_session() as conn:
+        fam = _get_current_family(request, conn)
+        _get_owned_student(conn, fam["id"], student_id)
+        rows = conn.execute(
+            """
+            SELECT seed_code, title, stage, date_str, problems_json, wrong_ids_json, slow_ids_json, reviewed_at, created_at
+            FROM paper_sheets
+            WHERE student_id = ?
+            ORDER BY created_at DESC
+            LIMIT 20
+            """,
+            (student_id,),
+        ).fetchall()
+        return {
+            "sheets": [
+                {
+                    "seedCode": r["seed_code"],
+                    "title": r["title"],
+                    "stage": r["stage"],
+                    "dateStr": r["date_str"],
+                    "problems": json.loads(r["problems_json"] or "[]"),
+                    "wrongIds": json.loads(r["wrong_ids_json"] or "[]"),
+                    "slowIds": json.loads(r["slow_ids_json"] or "[]"),
+                    "reviewedAt": int(r["reviewed_at"] or 0) * 1000,
+                    "createdAt": int(r["created_at"] or 0) * 1000,
+                }
+                for r in rows
+            ]
+        }
+
+
+@app.post("/api/students/{student_id}/paper-sheets/{seed_code}/review")
+def review_paper_sheet(student_id: int, seed_code: str, req: PaperReviewReq, request: Request) -> dict[str, Any]:
+    """纸质卷批改错题/慢题回录：自动更新熟练度矩阵与举一反三薄弱队列。"""
+    now = int(time.time())
+    date_str = req.date_str if re.match(r"^\d{4}-\d{2}-\d{2}$", req.date_str or "") else _today_str()
+    wrong_set = {str(x) for x in (req.wrong_ids or [])}
+    slow_set = {str(x) for x in (req.slow_ids or [])} - wrong_set
+
+    with db_session() as conn:
+        fam = _get_current_family(request, conn)
+        _get_owned_student(conn, fam["id"], student_id)
+        sheet = conn.execute(
+            "SELECT * FROM paper_sheets WHERE student_id = ? AND seed_code = ?",
+            (student_id, seed_code[:24]),
+        ).fetchone()
+        if not sheet:
+            raise HTTPException(status_code=404, detail="未找到该纸质卷号档案")
+
+        problems = json.loads(sheet["problems_json"] or "[]")
+        stage = sheet["stage"] or "carry20"
+        updated_count = 0
+
+        for p in problems:
+            fid = str(p.get("id") or "")
+            if not fid:
+                continue
+            is_wrong = fid in wrong_set
+            is_slow = fid in slow_set
+            if not is_wrong and not is_slow:
+                continue
+
+            a = int(p.get("a") or 0)
+            b = int(p.get("b") or 0)
+            op = str(p.get("op") or "+")
+            ans = int(p.get("ans") or 0)
+            kind = str(p.get("kind") or "normal")
+            tags = extract_skill_tags(a, b, op, kind)
+            sim_ms = 6500 if is_wrong else 5200
+
+            conn.execute(
+                """
+                INSERT INTO attempt_logs (
+                    student_id, fact_id, a, b, op, ans, kind, stage,
+                    skill_tags_json, is_correct, first_key_ms, total_ms,
+                    backspace_count, hint_level, wrong_inputs_json, source, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, '[]', 'paper', ?)
+                """,
+                (student_id, fid, a, b, op, ans, kind, stage, json.dumps(tags, ensure_ascii=False), 0 if is_wrong else 1, sim_ms, sim_ms, now),
+            )
+
+            prev = conn.execute(
+                "SELECT * FROM fact_mastery WHERE student_id = ? AND fact_id = ?",
+                (student_id, fid),
+            ).fetchone()
+            upd = compute_mastery_update(prev, not is_wrong, sim_ms, sim_ms, 0, 0, now)
+            mark = "weak" if is_wrong else (prev["manual_mark"] if prev else "")
+            score = min(upd["mastery_score"], 28.0) if is_wrong else min(upd["mastery_score"], 56.0)
+
+            if prev:
+                conn.execute(
+                    """
+                    UPDATE fact_mastery
+                    SET attempts = attempts + 1,
+                        correct = correct + ?,
+                        wrong = wrong + ?,
+                        total_first_ms = total_first_ms + ?,
+                        total_ms = total_ms + ?,
+                        mastery_score = ?,
+                        interval_days = 0,
+                        next_review_at = ?,
+                        manual_mark = ?,
+                        last_seen_at = ?
+                    WHERE student_id = ? AND fact_id = ?
+                    """,
+                    (0 if is_wrong else 1, 1 if is_wrong else 0, sim_ms, sim_ms, score, now + 3600, mark, now, student_id, fid),
+                )
+            else:
+                conn.execute(
+                    """
+                    INSERT INTO fact_mastery (
+                        student_id, fact_id, a, b, op, ans, kind,
+                        attempts, correct, wrong, total_first_ms, total_ms,
+                        mastery_score, interval_days, next_review_at, manual_mark, last_seen_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, 0, ?, ?, ?)
+                    """,
+                    (student_id, fid, a, b, op, ans, kind, 0 if is_wrong else 1, 1 if is_wrong else 0, sim_ms, sim_ms, score, now + 3600, mark, now),
+                )
+            updated_count += 1
+
+        conn.execute(
+            """
+            UPDATE paper_sheets
+            SET wrong_ids_json = ?, slow_ids_json = ?, reviewed_at = ?
+            WHERE student_id = ? AND seed_code = ?
+            """,
+            (json.dumps(sorted(wrong_set)), json.dumps(sorted(slow_set)), now, student_id, seed_code[:24]),
+        )
+
+        # 顺手完成今日纸质卷打卡
+        conn.execute(
+            """
+            INSERT INTO daily_checkins (student_id, date_str, online_count, printed_count, best_time_sec)
+            VALUES (?, ?, 0, 1, ?)
+            ON CONFLICT(student_id, date_str)
+            DO UPDATE SET printed_count = MAX(daily_checkins.printed_count, 1)
+            """,
+            (student_id, date_str, req.duration_sec if (req.duration_sec and req.duration_sec > 0) else None),
+        )
+
+    return {
+        "ok": True,
+        "seed_code": seed_code,
+        "updated_facts": updated_count,
+        "wrong_count": len(wrong_set),
+        "slow_count": len(slow_set),
+    }
 
 
 @app.get("/api/students/{student_id}/diagnosis")

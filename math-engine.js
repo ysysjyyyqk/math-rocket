@@ -93,12 +93,54 @@
     within100_basic: 11500,
     carry100: 15000,
     borrow100: 15000,
+    daily: 9000,
     adaptive: 9000,
     weak: 9000,
   };
 
   /**
-   * 默认本地状态（熟练度、错题本、打卡记录、提醒配置、错因计数、个人最佳纪录）
+   * 8 大星际航行站点（累计纯金星解锁星球站点与飞船外观）
+   */
+  const PLANET_STATIONS = [
+    { id: 'moon', name: '月球基地', icon: '🌙', needStars: 0, ship: '🚀', shipName: '经典小火箭', desc: '启航出发，点亮第一颗纯金星！' },
+    { id: 'mercury', name: '水星前哨', icon: '☄️', needStars: 10, ship: '🛸', shipName: '探索飞碟', desc: '累计 10 颗金星，首站轻松降落！' },
+    { id: 'venus', name: '金星云城', icon: '🌕', needStars: 30, ship: '🛰️', shipName: '轨道空间站', desc: '坚持 3 天就能抵达金色云海！' },
+    { id: 'mars', name: '火星红谷', icon: '🔴', needStars: 60, ship: '🌠', shipName: '彗星快艇', desc: '稳稳练习 1 周，征服红色星球！' },
+    { id: 'saturn', name: '土星光环', icon: '🪐', needStars: 100, ship: '⚡', shipName: '闪电巡洋舰', desc: '百星达人！穿越土星冰晶光环！' },
+    { id: 'jupiter', name: '木星风暴', icon: '🌀', needStars: 160, ship: '🐉', shipName: '神龙星舰', desc: '口算高手！驾驭太阳系最大行星！' },
+    { id: 'uranus', name: '天王冰星', icon: '❄️', needStars: 240, ship: '🦄', shipName: '独角兽星舰', desc: '又快又细心，冰蓝星域畅通无阻！' },
+    { id: 'galaxy', name: '银河司令部', icon: '🌌', needStars: 360, ship: '👑', shipName: '银河总司令', desc: '传说级口算大王，称霸星辰大海！' },
+  ];
+
+  function getPlanetProgress(totalGoldStars = 0) {
+    const stars = Math.max(0, Number(totalGoldStars) || 0);
+    let current = PLANET_STATIONS[0];
+    let next = null;
+    const unlocked = [];
+    for (const st of PLANET_STATIONS) {
+      if (stars >= st.needStars) {
+        current = st;
+        unlocked.push(st);
+      } else if (!next) {
+        next = st;
+      }
+    }
+    const starsToNext = next ? Math.max(0, next.needStars - stars) : 0;
+    const segmentSpan = next ? Math.max(1, next.needStars - current.needStars) : 1;
+    const segmentPct = next ? Math.min(100, Math.round(((stars - current.needStars) / segmentSpan) * 100)) : 100;
+    return {
+      stars,
+      current,
+      next,
+      unlocked,
+      unlockedShips: unlocked.map((s) => s.ship),
+      starsToNext,
+      segmentPct,
+    };
+  }
+
+  /**
+   * 默认本地状态（熟练度、错题本、打卡记录、提醒配置、错因计数、个人最佳纪录、星际进度、纸质卷档案）
    */
   function getDefaultState() {
     return {
@@ -116,9 +158,17 @@
       soundEnabled: true,
       kidTheme: 'sky',
       showQuizTimer: false,
+      lastStage: 'carry20',
+      verticalMode: true,
+      totalGoldStars: 0,
+      activeShip: '🚀',
       bestRoundSec: {},
+      lastWarmupDate: '', // 每日首次打开「点火热身题」日期 YYYY-MM-DD
+      shieldUsedDates: [], // 使用「连胜保护盾」补签的日期列表 YYYY-MM-DD
+      dismissPwaTip: false,
       localErrorLogs: [], // 本地最近 60 条错答记录，离线也能看错因分析
       learnedSecrets: [], // 已点亮的口算提速秘籍招式 ID
+      paperSheets: [], // 最近 20 份打印卷号档案（支持纸质卷错题回录）
     };
   }
 
@@ -135,8 +185,16 @@
         stats: parsed.stats || {},
         checkins: parsed.checkins || {},
         bestRoundSec: parsed.bestRoundSec || {},
+        lastWarmupDate: typeof parsed.lastWarmupDate === 'string' ? parsed.lastWarmupDate : '',
+        shieldUsedDates: Array.isArray(parsed.shieldUsedDates) ? parsed.shieldUsedDates.slice(-30) : [],
+        dismissPwaTip: Boolean(parsed.dismissPwaTip),
         localErrorLogs: Array.isArray(parsed.localErrorLogs) ? parsed.localErrorLogs.slice(-60) : [],
         learnedSecrets: Array.isArray(parsed.learnedSecrets) ? parsed.learnedSecrets : [],
+        paperSheets: Array.isArray(parsed.paperSheets) ? parsed.paperSheets.slice(0, 20) : [],
+        totalGoldStars: Math.max(0, Number(parsed.totalGoldStars) || 0),
+        lastStage: typeof parsed.lastStage === 'string' && parsed.lastStage ? parsed.lastStage : 'carry20',
+        activeShip: typeof parsed.activeShip === 'string' && parsed.activeShip ? parsed.activeShip : '🚀',
+        verticalMode: parsed.verticalMode !== false,
       };
     } catch {
       return getDefaultState();
@@ -1291,6 +1349,300 @@
   }
 
   /**
+   * 为任意题目匹配最对口的「8 大秘籍」招式 ID（用于错题随身锦囊一键直达）
+   */
+  function recommendSecretForProblem(problem) {
+    if (!problem) return null;
+    const { a, b, op, kind, analysis } = problem;
+    const method = analysis ? analysis.method : '';
+
+    if (kind === 'make10-blank' || (op === '-' && a === 10) || (op === '+' && problem.ans === 10)) {
+      return { id: 'friends10', title: '凑十好朋友' };
+    }
+    if (kind && kind.startsWith('unknown-')) {
+      return { id: 'family4', title: '加减一家亲' };
+    }
+    if (kind === 'chain') {
+      return { id: 'chainpair', title: '连算先找好朋友' };
+    }
+    if (method === 'make10') {
+      const big = Math.max(a, b);
+      if (Math.abs(a - b) <= 2 && a >= 5 && b >= 5) {
+        return { id: 'doubles', title: '双胞胎与夹心数' };
+      }
+      if (big === 9 || big === 8) {
+        return { id: 'fast98', title: '9和8加几秒杀' };
+      }
+      return { id: 'move10', title: '点子搬家凑十' };
+    }
+    if (method === 'break10') {
+      return { id: 'borrow3', title: '退位减法三绝招' };
+    }
+    if (method === 'carry100' || method === 'borrow100' || method === 'carry100_1d' || method === 'borrow100_1d') {
+      return { id: 'round10', title: '两位数凑整魔法' };
+    }
+    return null;
+  }
+
+  /**
+   * 生成「今日 5 分钟专属任务」（首题含每日一次「🎁 点火热身题」+ 最多 3 道复习 + 主攻关新题）
+   */
+  function generateDailyMission(state, primaryStage = 'carry20', count = 10) {
+    const safePrimary = STAGE_ORDER.includes(primaryStage) ? primaryStage : 'carry20';
+    const weakList = state ? getWeakAndSlowFacts(state) : [];
+    const today = getTodayStr();
+    const needWarmup = Boolean(state && state.lastWarmupDate !== today);
+
+    const reviewPicked = [];
+    const usedIds = new Set();
+    let warmupProblem = null;
+
+    // 每日首题「🎁 点火热身题」：优先抽一道孩子已掌握的自信题，否则给一道友好凑十/9加几，答对送 +2⭐
+    if (needWarmup) {
+      const masteredIds = Object.entries((state && state.stats) || {})
+        .filter(([, st]) => getFactStatus(st) === 'mastered')
+        .map(([fid]) => fid);
+      const knownMap = new Map([...CORE_CARRY_FACTS, ...CORE_BORROW_FACTS].map((f) => [f.id, f]));
+      const masteredFacts = masteredIds.map((id) => knownMap.get(id)).filter(Boolean);
+      if (masteredFacts.length > 0) {
+        const picked = shuffle(masteredFacts)[0];
+        warmupProblem = {
+          ...picked,
+          kind: 'normal',
+          isWarmup: true,
+          reasonLabel: '🎁 今日点火热身 · 答对立送 +2⭐！',
+        };
+      } else {
+        const friendlyPool = [
+          { id: '9+3', a: 9, b: 3, op: '+', ans: 12, kind: 'normal' },
+          { id: '9+4', a: 9, b: 4, op: '+', ans: 13, kind: 'normal' },
+          { id: '9+5', a: 9, b: 5, op: '+', ans: 14, kind: 'normal' },
+          { id: '8+2', a: 8, b: 2, op: '+', ans: 10, kind: 'normal' },
+          { id: '7+3', a: 7, b: 3, op: '+', ans: 10, kind: 'normal' },
+        ];
+        const picked = shuffle(friendlyPool)[0];
+        warmupProblem = {
+          ...picked,
+          isWarmup: true,
+          reasonLabel: '🎁 今日点火热身 · 答对立送 +2⭐！',
+        };
+      }
+      warmupProblem.analysis = analyzeProblem(warmupProblem);
+      usedIds.add(warmupProblem.id);
+    }
+
+    for (const wf of shuffle(weakList).slice(0, 3)) {
+      if (usedIds.has(wf.id)) continue;
+      usedIds.add(wf.id);
+      const p = {
+        id: wf.id,
+        a: wf.a,
+        b: wf.b,
+        op: wf.op,
+        ans: wf.ans,
+        kind: 'normal',
+        reasonLabel: wf.status === 'weak' ? '🔄 今日任务 · 攻克薄弱复习' : '🔄 今日任务 · 提速复习',
+      };
+      p.analysis = analyzeProblem(p);
+      reviewPicked.push(p);
+    }
+
+    const reserved = (warmupProblem ? 1 : 0) + reviewPicked.length;
+    const needMain = Math.max(1, count - reserved);
+    const mainCandidates = generateProblems(safePrimary, needMain + 8, { boostWeak: false }, state);
+    const mainPicked = [];
+    const stageShort = (STAGE_META[safePrimary] && STAGE_META[safePrimary].shortName) || '主线关';
+    for (const mp of mainCandidates) {
+      if (mainPicked.length >= needMain) break;
+      if (usedIds.has(mp.id)) continue;
+      usedIds.add(mp.id);
+      mainPicked.push({
+        ...mp,
+        reasonLabel: `🚀 今日主线 · ${stageShort}`,
+      });
+    }
+
+    const combined = [];
+    if (warmupProblem) combined.push(warmupProblem);
+    else if (mainPicked.length > 0) combined.push(mainPicked.shift());
+    combined.push(...shuffle([...reviewPicked, ...mainPicked]));
+    return combined.slice(0, count).map((item, idx) => ({ ...item, index: idx + 1 }));
+  }
+
+  /**
+   * 获取今日任务进度（每天 10 题或 1 份纸质卷即达标下班）
+   */
+  function getTodayGoalProgress(state) {
+    const today = getTodayStr();
+    const log = (state && state.checkins && state.checkins[today]) || { onlineCount: 0, printedCount: 0 };
+    const online = Number(log.onlineCount) || 0;
+    const printed = Number(log.printedCount) || 0;
+    const goal = 10;
+    const done = online >= goal || printed >= 1;
+    return {
+      online,
+      printed,
+      goal,
+      remain: done ? 0 : Math.max(0, goal - online),
+      pct: done ? 100 : Math.min(100, Math.round((online / goal) * 100)),
+      done,
+    };
+  }
+
+  /**
+   * 检查本周是否可用「🛡️ 连胜保护盾」救回昨天漏签的连续记录
+   */
+  function getStreakShieldStatus(state) {
+    const checkins = (state && state.checkins) || {};
+    const shields = new Set((state && state.shieldUsedDates) || []);
+    const isDayActive = (k) => Boolean(shields.has(k) || (checkins[k] && (checkins[k].onlineCount > 0 || checkins[k].printedCount > 0)));
+
+    const now = new Date();
+    const yest = new Date(now);
+    yest.setDate(now.getDate() - 1);
+    const yestKey = getTodayStr(yest);
+    const prev2 = new Date(now);
+    prev2.setDate(now.getDate() - 2);
+    const prev2Key = getTodayStr(prev2);
+
+    // 统计近 7 天内是否已经用过保护盾（每周免费 1 次）
+    let usedIn7Days = false;
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(now);
+      d.setDate(now.getDate() - i);
+      if (shields.has(getTodayStr(d))) {
+        usedIn7Days = true;
+        break;
+      }
+    }
+
+    const canRescueYesterday = !isDayActive(yestKey) && isDayActive(prev2Key) && !usedIn7Days;
+    return {
+      canRescueYesterday,
+      yesterdayKey: yestKey,
+      usedIn7Days,
+      availableCount: usedIn7Days ? 0 : 1,
+    };
+  }
+
+  function applyStreakShield(state) {
+    const info = getStreakShieldStatus(state);
+    if (!info.canRescueYesterday) return false;
+    if (!Array.isArray(state.shieldUsedDates)) state.shieldUsedDates = [];
+    if (!state.shieldUsedDates.includes(info.yesterdayKey)) {
+      state.shieldUsedDates.push(info.yesterdayKey);
+      state.shieldUsedDates = state.shieldUsedDates.slice(-30);
+    }
+    saveState(state);
+    return true;
+  }
+
+  /**
+   * 序列化打印卷并存入本地历史卷号档案（支持后续纸质卷错题回录）
+   */
+  function savePrintedSheetsToState(state, sheetRecords) {
+    if (!Array.isArray(state.paperSheets)) state.paperSheets = [];
+    for (const rec of sheetRecords) {
+      const compactProblems = (rec.problems || []).map((p) => ({
+        id: p.id,
+        a: p.a,
+        b: p.b,
+        c: p.c,
+        op: p.op,
+        op1: p.op1,
+        op2: p.op2,
+        ans: p.ans,
+        ansSymbol: p.ansSymbol,
+        leftExpr: p.leftExpr,
+        rightExpr: p.rightExpr,
+        kind: p.kind || 'normal',
+        index: p.index,
+      }));
+      const entry = {
+        seedCode: String(rec.seedCode),
+        title: rec.title || '口算题单',
+        stage: rec.stage || 'carry20',
+        dateStr: rec.dateStr || getTodayStr(),
+        problems: compactProblems,
+        wrongIds: [],
+        slowIds: [],
+        reviewedAt: 0,
+        createdAt: Date.now(),
+      };
+      const existingIdx = state.paperSheets.findIndex((s) => s.seedCode === entry.seedCode);
+      if (existingIdx >= 0) {
+        state.paperSheets[existingIdx] = entry;
+      } else {
+        state.paperSheets.unshift(entry);
+      }
+    }
+    state.paperSheets = state.paperSheets.slice(0, 20);
+    saveState(state);
+  }
+
+  /**
+   * 本地回录纸质卷错题/慢题并同步更新熟练度
+   */
+  function applyPaperSheetReview(state, seedCode, wrongIds = [], slowIds = []) {
+    if (!Array.isArray(state.paperSheets)) return { updated: 0 };
+    const sheet = state.paperSheets.find((s) => String(s.seedCode) === String(seedCode));
+    if (!sheet) return { updated: 0 };
+
+    const wrongSet = new Set(wrongIds.map(String));
+    const slowSet = new Set(slowIds.map(String));
+    let updated = 0;
+    const now = Date.now();
+
+    for (const p of sheet.problems || []) {
+      const fid = String(p.id || '');
+      if (!fid) continue;
+      const isWrong = wrongSet.has(fid);
+      const isSlow = !isWrong && slowSet.has(fid);
+      if (!isWrong && !isSlow) continue;
+
+      const prev = state.stats[fid] || {
+        attempts: 0,
+        correct: 0,
+        wrong: 0,
+        totalMs: 0,
+        lastSeen: 0,
+        manualMark: '',
+      };
+      state.stats[fid] = {
+        ...prev,
+        attempts: prev.attempts + 1,
+        correct: prev.correct + (isWrong ? 0 : 1),
+        wrong: prev.wrong + (isWrong ? 1 : 0),
+        totalMs: prev.totalMs + (isWrong ? 6500 : 5200),
+        lastSeen: now,
+        manualMark: isWrong ? 'weak' : prev.manualMark,
+      };
+      updated += 1;
+    }
+
+    sheet.wrongIds = Array.from(wrongSet);
+    sheet.slowIds = Array.from(slowSet).filter((id) => !wrongSet.has(id));
+    sheet.reviewedAt = now;
+
+    // 顺手完成今日纸质打卡
+    const today = getTodayStr();
+    const dayLog = state.checkins[today] || { onlineCount: 0, printedCount: 0, bestTimeSec: null };
+    dayLog.printedCount = Math.max(1, dayLog.printedCount || 0);
+    state.checkins[today] = dayLog;
+    saveState(state);
+    return { updated, sheet };
+  }
+
+  /**
+   * 判断一道题是否支持「两位数竖式对齐答题模式」
+   */
+  function supportsVerticalQuiz(problem) {
+    if (!problem || problem.kind !== 'normal') return false;
+    if (problem.op !== '+' && problem.op !== '-') return false;
+    return (problem.a >= 10 || problem.b >= 10) && problem.ans >= 0 && problem.ans < 100 && problem.a < 100 && problem.b < 100;
+  }
+
+  /**
    * 生成「一图四式 / 加减一家亲」打印题组
    */
   function generateFactFamilies(count = 6) {
@@ -1366,18 +1718,20 @@
   }
 
   /**
-   * 计算连续打卡天数
+   * 计算连续打卡天数（计入「🛡️ 连胜保护盾」补签日期）
    */
   function getStreakDays(state) {
-    const checkins = state.checkins || {};
+    const checkins = (state && state.checkins) || {};
+    const shields = new Set((state && state.shieldUsedDates) || []);
+    const isDayDone = (k) => Boolean(shields.has(k) || (checkins[k] && (checkins[k].onlineCount > 0 || checkins[k].printedCount > 0)));
     let streak = 0;
     const d = new Date();
     let key = getTodayStr(d);
-    if (!checkins[key] || (checkins[key].onlineCount === 0 && checkins[key].printedCount === 0)) {
+    if (!isDayDone(key)) {
       d.setDate(d.getDate() - 1);
       key = getTodayStr(d);
     }
-    while (checkins[key] && (checkins[key].onlineCount > 0 || checkins[key].printedCount > 0)) {
+    while (isDayDone(key)) {
       streak++;
       d.setDate(d.getDate() - 1);
       key = getTodayStr(d);
@@ -1486,21 +1840,31 @@
     CORE_CARRY_FACTS,
     CORE_BORROW_FACTS,
     CORE_FACT_FAMILIES,
+    PLANET_STATIONS,
     STAGE_ORDER,
     STAGE_NUDGE_MS,
     STAGE_META,
     loadState,
     saveState,
     getTodayStr,
+    getPlanetProgress,
     compareSymbolToInt,
     compareIntToSymbol,
     analyzeProblem,
     diagnoseWrongInput,
+    recommendSecretForProblem,
     getMaxInputDigits,
+    supportsVerticalQuiz,
     getFactStatus,
     getWeakAndSlowFacts,
     generateProblems,
+    generateDailyMission,
+    getTodayGoalProgress,
+    getStreakShieldStatus,
+    applyStreakShield,
     generateFactFamilies,
+    savePrintedSheetsToState,
+    applyPaperSheetReview,
     recordAnswer,
     recordPrintOrPaperCheckin,
     getStreakDays,

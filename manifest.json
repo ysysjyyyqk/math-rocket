@@ -1,7 +1,7 @@
 {
   "name": "算术小飞船 · 小学数学口算平台",
   "short_name": "算术小飞船",
-  "description": "小学10以内/20以内/100以内口算动态打印、凑十法速记与平板大字闯关教育平台",
+  "description": "小学10以内/20以内/100以内口算动态打印、8大提速秘籍与平板大字闯关教育平台",
   "start_url": "/",
   "display": "standalone",
   "orientation": "any",
@@ -9,10 +9,22 @@
   "theme_color": "#faf7f0",
   "icons": [
     {
+      "src": "/icon-180.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
       "src": "/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }

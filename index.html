@@ -13,18 +13,18 @@
   <title>算术小飞船 · 小学10/20以内口算动态打印 &amp; 速记训练</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
-  <link rel="apple-touch-icon" href="icon.svg">
-  <link rel="stylesheet" href="styles.css?v=20261229i">
+  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+  <link rel="stylesheet" href="styles.css?v=20261229k">
 </head>
 <body class="view-practice">
-  <!-- 顶部主导航栏（打印时自动隐藏） -->
+  <!-- 顶部主导航栏（打印时自动隐藏；默认呈现极简儿童空间，成人工具收拢进家长区） -->
   <header class="app-header no-print">
     <div class="header-inner">
       <div class="brand">
-        <span class="brand-icon" aria-hidden="true">🚀</span>
+        <button type="button" class="brand-icon brand-icon--btn" id="btn-brand-planets" aria-label="进入我的太空舱" title="进入我的太空舱与飞船换装">🚀</button>
         <div class="brand-copy">
           <h1>算术小飞船</h1>
-          <p class="brand-sub">小学口算动态打印 · 凑十法速记 · 每日提醒打卡</p>
+          <p class="brand-sub">每天 5 分钟 · 攒金星闯星球</p>
         </div>
       </div>
 
@@ -32,36 +32,49 @@
         <button type="button" class="tab-btn tab-btn--hero is-active" data-tab="practice" aria-pressed="true">
           <span aria-hidden="true">⚡</span> 闯关
         </button>
-        <button type="button" class="tab-btn" data-tab="print" aria-pressed="false">
-          <span aria-hidden="true">🖨️</span> 打印
-        </button>
-        <button type="button" class="tab-btn" data-tab="diagnosis" aria-pressed="false">
-          <span aria-hidden="true">📊</span> 诊断
-        </button>
-        <button type="button" class="tab-btn" data-tab="reminder" aria-pressed="false">
-          <span aria-hidden="true">⏰</span> 打卡
-        </button>
         <button type="button" class="tab-btn" data-tab="learn" aria-pressed="false">
           <span aria-hidden="true">🧠</span> 秘籍
+        </button>
+        <button type="button" class="tab-btn" data-tab="cabin" aria-pressed="false">
+          <span aria-hidden="true">🪐</span> 太空舱
+        </button>
+        <button type="button" class="tab-btn tab-btn--parent" data-tab="parent" aria-pressed="false">
+          <span aria-hidden="true">👨‍👩‍👧</span> 家长
         </button>
       </nav>
 
       <div class="header-badges">
-        <button type="button" class="pill-stat pill-sync" id="btn-family-open" aria-label="家庭同步与孩子档案">
-          <span id="header-avatar" aria-hidden="true">☁️</span>
-          <span id="header-sync-label">开启云同步</span>
-        </button>
         <button type="button" class="pill-stat" id="btn-sound-toggle" aria-label="切换音效开关">
           <span id="sound-icon" aria-hidden="true">🔊</span>
           <span id="sound-label">音效开</span>
         </button>
-        <div class="pill-stat pill-streak" id="header-streak" title="连续打卡天数">
+        <button type="button" class="pill-stat pill-streak" id="header-streak" title="查看连续打卡与星际贴纸簿">
           <span aria-hidden="true">🔥</span>
           <span>连续 <strong id="streak-days">0</strong> 天</span>
-        </div>
+        </button>
       </div>
     </div>
   </header>
+
+  <!-- 家长/教师专属工作台次导航（仅进入「👨‍👩‍👧 家长」模式时显示，平时完全隐藏零干扰） -->
+  <nav class="parent-subnav no-print" id="parent-subnav" hidden aria-label="家长与教师工具切换">
+    <div class="parent-subnav-inner">
+      <div class="parent-subnav-tabs" role="group" aria-label="家长功能页">
+        <button type="button" class="psub-btn is-active" data-parent-tab="print">🖨️ 动态打印</button>
+        <button type="button" class="psub-btn" data-parent-tab="diagnosis">📊 学情诊断</button>
+        <button type="button" class="psub-btn" data-parent-tab="reminder">⏰ 提醒与闹钟</button>
+      </div>
+      <div class="parent-subnav-tools">
+        <button type="button" class="btn btn-sm btn-accent" id="btn-parent-review">📝 纸质错题回录</button>
+        <button type="button" class="btn btn-sm btn-secondary" id="btn-parent-flashcard">🖥️ 课堂闪卡</button>
+        <button type="button" class="pill-stat pill-sync" id="btn-family-open" aria-label="家庭同步与孩子档案">
+          <span id="header-avatar" aria-hidden="true">☁️</span>
+          <span id="header-sync-label">开启云同步</span>
+        </button>
+        <button type="button" class="btn btn-sm btn-ghost" id="btn-exit-parent">← 孩子模式</button>
+      </div>
+    </div>
+  </nav>
 
   <!-- 每日复习/定时提醒横幅（有需要时动态显示，打印时隐藏） -->
   <div class="reminder-banner no-print" id="smart-banner" hidden role="status" aria-live="polite">
@@ -241,9 +254,19 @@
               </div>
             </div>
 
-            <div class="field">
-              <label for="input-child-name">小朋友姓名（可选，印在卷头）</label>
-              <input type="text" id="input-child-name" placeholder="例如：乐乐（留空则打印下划线）" maxlength="16">
+            <div class="form-grid-2">
+              <div class="field">
+                <label for="select-sheet-copies">连续打印份数（一周连打）</label>
+                <select id="select-sheet-copies">
+                  <option value="1" selected>1 份（今日单张）</option>
+                  <option value="3">3 份（连续3天不重样）</option>
+                  <option value="5">5 份（一周周一~周五）</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="input-child-name">小朋友姓名（印在卷头）</label>
+                <input type="text" id="input-child-name" placeholder="例如：乐乐（留空打横线）" maxlength="16">
+              </div>
             </div>
 
             <div class="checkbox-stack">
@@ -289,11 +312,14 @@
               <span id="preview-meta-text">A4 实时预览 · 18 题</span>
             </div>
             <div class="preview-quick-actions">
+              <button type="button" class="btn btn-sm btn-accent" id="btn-open-paper-review" title="批改完纸质卷后勾选错题回录到系统">
+                <span aria-hidden="true">📝</span> 错题回录
+              </button>
               <button type="button" class="btn btn-sm btn-secondary" id="btn-open-flashcard-print">
                 <span aria-hidden="true">🖥️</span> 课堂闪卡
               </button>
               <button type="button" class="btn btn-sm btn-ghost" id="btn-jump-timer">
-                <span aria-hidden="true">⏱️</span> 纸质卷计时
+                <span aria-hidden="true">⏱️</span> 计时
               </button>
               <button type="button" class="btn btn-sm btn-primary" id="btn-print-top">
                 <span aria-hidden="true">🖨️</span> 立即打印
@@ -301,58 +327,7 @@
             </div>
           </div>
 
-          <div id="print-sheet-wrapper" class="print-sheet-wrapper">
-            <article class="a4-sheet" id="a4-sheet" aria-label="可打印口算题单">
-              <header class="sheet-header">
-                <div class="sheet-title-row">
-                  <h2 class="sheet-title" id="sheet-title">20以内进位加法专项训练（凑十法）</h2>
-                  <span class="sheet-badge" id="sheet-badge">算术小飞船</span>
-                </div>
-                <div class="sheet-meta-row">
-                  <span>姓名：<strong class="meta-fill" id="sheet-name-slot">____________</strong></span>
-                  <span>日期：<strong class="meta-fill" id="sheet-date-slot"></strong></span>
-                  <span>用时：<strong class="meta-fill">_____ 分 _____ 秒</strong></span>
-                  <span>全对奖励：<strong class="meta-stars" aria-hidden="true">☆☆☆☆☆</strong></span>
-                </div>
-              </header>
-
-              <!-- 顶部口诀小贴士条（可开关） -->
-              <div class="sheet-chant-bar" id="sheet-chant-bar">
-                <div class="chant-friends">
-                  <strong>凑十好朋友：</strong>
-                  <span>1↔9</span>
-                  <span>2↔8</span>
-                  <span>3↔7</span>
-                  <span>4↔6</span>
-                  <span>5↔5</span>
-                </div>
-                <div class="chant-rule" id="sheet-rule-text">
-                  <strong>口诀：</strong>看大数，分小数，凑成十，算得数（如 8+5：把5分成2和3，8+2=10，10+3=13）
-                </div>
-              </div>
-
-              <!-- 题目网格 -->
-              <div class="sheet-problems cols-3" id="sheet-problems"></div>
-
-              <footer class="sheet-footer">
-                <span>家长签字：______________</span>
-                <span>错题标记：把算得慢或错的题圈出来，明天重点再练 3 遍！</span>
-                <span id="sheet-seed-code">卷号 #101</span>
-              </footer>
-            </article>
-
-            <!-- 可选的家长核对答案页 -->
-            <article class="a4-sheet answer-sheet" id="answer-sheet" hidden aria-label="家长核对答案页">
-              <header class="sheet-header">
-                <div class="sheet-title-row">
-                  <h2 class="sheet-title" id="answer-title">家长核对答案页</h2>
-                  <span class="sheet-badge">仅家长查看</span>
-                </div>
-                <p class="answer-subtitle">含每题得数与巧算拆分提示，方便核对并讲解给小朋友听。</p>
-              </header>
-              <div class="answer-grid" id="answer-grid"></div>
-            </article>
-          </div>
+          <div id="print-sheet-wrapper" class="print-sheet-wrapper"></div>
         </div>
       </div>
     </section>
@@ -406,6 +381,7 @@
             <div class="quiz-title-group">
               <h2 id="practice-heading" class="visually-hidden">小飞船口算闯关</h2>
               <select id="quiz-stage-select" class="quiz-stage-select-lg" aria-label="选择闯关阶段">
+                <option value="daily">🌟 今日 5 分钟任务（3复习+7新题）</option>
                 <option value="within10">第1关 · 10以内加减（3+4）</option>
                 <option value="make10">第2关 · 凑十好朋友（8+?=10）</option>
                 <option value="carry20" selected>第3关 · 20以内进位加（5+8、6+7）</option>
@@ -433,13 +409,9 @@
             </div>
 
             <div class="quiz-controls-inline">
-              <div class="theme-switcher" role="group" aria-label="切换护眼背景">
-                <button type="button" class="theme-pill is-active" data-kid-theme="sky" aria-pressed="true">☁️ 晴空</button>
-                <button type="button" class="theme-pill" data-kid-theme="meadow" aria-pressed="false">🌿 草地</button>
-                <button type="button" class="theme-pill" data-kid-theme="space" aria-pressed="false">✨ 星空</button>
-              </div>
-              <button type="button" class="btn btn-sm btn-secondary" id="btn-open-flashcard" title="课堂 3 分钟大屏闪卡模式">
-                <span aria-hidden="true">🖥️</span> 闪卡
+              <button type="button" class="btn btn-sm btn-planet" id="btn-open-planets" title="进入太空舱换飞船、看贴纸簿">
+                <span id="planet-chip-icon" aria-hidden="true">🌙</span>
+                <span id="planet-chip-text">0⭐</span>
               </button>
               <button type="button" class="btn btn-sm btn-accent" id="btn-kid-focus" aria-pressed="false">
                 <span aria-hidden="true">📱</span> <span id="kid-focus-label">全屏专注</span>
@@ -461,7 +433,7 @@
               <div class="quiz-progress-fill" id="quiz-progress-fill" style="--pct: 0%;">
                 <span class="progress-rocket" id="progress-rocket" aria-hidden="true">🚀</span>
               </div>
-              <span class="progress-goal" aria-hidden="true">🪐</span>
+              <button type="button" class="progress-goal-btn" id="btn-progress-planet" title="打开星际航行图鉴与飞船换装" aria-label="打开星际航行图鉴">☄️</button>
             </div>
           </div>
 
@@ -479,9 +451,12 @@
               <!-- 左栏：超大题目 + 读题 + 小提示 -->
               <div class="quiz-main-col">
                 <div class="quiz-reason-pill" id="quiz-reason-pill" hidden></div>
-                <div class="quiz-prompt-row">
+                <div class="quiz-prompt-row" id="quiz-prompt-row">
                   <div class="quiz-prompt" id="quiz-prompt">5 + 8 = <span class="quiz-answer-slot" id="quiz-answer-slot">?</span></div>
                 </div>
+
+                <!-- 两位数竖式对齐互动答题板（第 9~12 关一键切换：从个位算起、可点进位1与退位点） -->
+                <div class="quiz-vertical-board" id="quiz-vertical-board" hidden aria-label="两位数竖式对齐答题板"></div>
 
                 <div class="quiz-feedback" id="quiz-feedback" aria-live="polite"></div>
 
@@ -492,16 +467,16 @@
                   <button type="button" class="btn btn-hint" id="btn-quiz-hint">
                     <span aria-hidden="true">💡</span> 小提示
                   </button>
-                  <label class="inline-switch">
-                    <input type="checkbox" id="chk-auto-hint" checked>
-                    <span>温和提醒</span>
-                  </label>
+                  <button type="button" class="btn btn-vertical-toggle" id="btn-vertical-toggle" hidden aria-pressed="false">
+                    <span aria-hidden="true">📝</span> <span id="vertical-toggle-label">竖式算</span>
+                  </button>
                 </div>
 
                 <div class="quiz-hint-box" id="quiz-hint-box" hidden aria-live="polite">
                   <button type="button" class="hint-close-btn" id="btn-hint-close" aria-label="收起提示">✕</button>
                   <div class="quiz-hint-text" id="quiz-hint-text"></div>
                   <div class="quiz-hint-visual" id="quiz-hint-visual"></div>
+                  <button type="button" class="btn btn-sm btn-secret-jump" id="btn-hint-secret" hidden>🪄 看 30 秒秘籍</button>
                 </div>
               </div>
 
@@ -544,6 +519,105 @@
       </div>
     </section>
 
+    <!-- ==================== 视图 3B：小朋友专属「🪐 我的太空舱」 ==================== -->
+    <section class="tab-panel" id="panel-cabin" hidden aria-labelledby="cabin-heading">
+      <div class="cabin-container">
+        <!-- 1. 飞船心情 + 今日 10 题充能状态卡 -->
+        <div class="card cabin-hero-card" id="cabin-hero-card">
+          <div class="cabin-ship-badge" id="cabin-ship-avatar" aria-hidden="true">🚀</div>
+          <div class="cabin-hero-body">
+            <div class="cabin-hero-top">
+              <h2 id="cabin-heading">🪐 我的太空舱</h2>
+              <span class="cabin-star-pill" id="cabin-star-total">⭐ 累计 0 颗纯金星</span>
+            </div>
+            <p class="cabin-mood-bubble" id="cabin-mood-text">🔋 飞船能量槽还没满，完成今天 10 题就满能起飞啦！</p>
+            <div class="cabin-gauges">
+              <div class="cabin-gauge-row">
+                <span class="cg-label" id="cabin-daily-label">今日充能：0 / 10 题</span>
+                <div class="planet-bar"><div class="planet-bar-fill is-daily" id="cabin-daily-fill" style="inline-size: 0%;"></div></div>
+              </div>
+              <div class="cabin-gauge-row">
+                <span class="cg-label" id="cabin-planet-label">下一站：☄️ 水星前哨（还差 10⭐）</span>
+                <div class="planet-bar"><div class="planet-bar-fill" id="cabin-planet-fill" style="inline-size: 0%;"></div></div>
+              </div>
+            </div>
+          </div>
+          <div class="cabin-hero-cta">
+            <button type="button" class="btn btn-primary" id="btn-cabin-go-daily">🚀 开始今日 5 分钟任务</button>
+          </div>
+        </div>
+
+        <!-- 2. 每周 1 次「🛡️ 连胜保护盾」救回连续打卡提示（仅昨天漏签且本周有盾时显示） -->
+        <div class="card cabin-shield-banner" id="cabin-shield-banner" hidden>
+          <div class="shield-copy">
+            <strong>🛡️ 哎呀，昨天忘打卡啦？别伤心！</strong>
+            <p id="cabin-shield-desc">每周送你 1 次免费「连胜保护盾」，点一下就能救回你的连续打卡记录！</p>
+          </div>
+          <button type="button" class="btn btn-accent" id="btn-use-shield">🛡️ 立刻修补连胜</button>
+        </div>
+
+        <!-- 3. 装扮区：专属飞船换装 + 护眼太空主题 -->
+        <div class="cabin-dress-grid">
+          <div class="card">
+            <div class="card-head">
+              <h3>🚀 专属飞船换装</h3>
+              <span class="tag tag-orange">攒金星解锁</span>
+            </div>
+            <div class="ship-wardrobe" id="cabin-ship-wardrobe" role="group" aria-label="选择飞船外观"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>🎨 驾驶舱护眼背景</h3>
+              <span class="tag tag-blue">随心切换</span>
+            </div>
+            <p class="card-desc">选一个你最喜欢的闯关天空，随时都可以换哦：</p>
+            <div class="cabin-theme-cards" role="group" aria-label="切换护眼背景主题">
+              <button type="button" class="cabin-theme-btn theme-pill is-active" data-kid-theme="sky" aria-pressed="true">
+                <span class="ct-icon" aria-hidden="true">☁️</span>
+                <strong>晴空蓝天</strong>
+                <small>清爽明亮</small>
+              </button>
+              <button type="button" class="cabin-theme-btn theme-pill" data-kid-theme="meadow" aria-pressed="false">
+                <span class="ct-icon" aria-hidden="true">🌿</span>
+                <strong>护眼草地</strong>
+                <small>柔和清新</small>
+              </button>
+              <button type="button" class="cabin-theme-btn theme-pill" data-kid-theme="space" aria-pressed="false">
+                <span class="ct-icon" aria-hidden="true">✨</span>
+                <strong>星际夜空</strong>
+                <small>酷炫太空</small>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. 14 天星际贴纸簿 -->
+        <div class="card">
+          <div class="card-head">
+            <h3>🌟 14 天星际贴纸簿</h3>
+            <span class="tag tag-green" id="cabin-shield-status">🛡️ 本周保护盾可用</span>
+          </div>
+          <div class="sticker-wall" id="cabin-sticker-wall"></div>
+        </div>
+
+        <!-- 5. 8 大星际航行站点 -->
+        <div class="card">
+          <div class="card-head">
+            <h3>🌌 8 大星际航行路线</h3>
+            <span class="tag tag-blue" id="cabin-unlocked-count">已抵达 1 / 8 站</span>
+          </div>
+          <div class="planet-route-grid" id="cabin-planet-route"></div>
+        </div>
+
+        <!-- 6. 一次性 iPad / 手机主屏幕快捷方式提示（非独立 PWA 模式下显示） -->
+        <div class="card cabin-pwa-tip" id="cabin-pwa-tip" hidden>
+          <p>📱 <strong>小提示</strong>：在 iPad / 手机浏览器点「分享 → 添加到主屏幕」，以后小朋友直接点桌面 <strong>🚀 算术小飞船</strong> 图标就能 1 秒直达今日任务（断网也能练）！</p>
+          <button type="button" class="btn btn-sm btn-ghost" id="btn-dismiss-pwa-tip">知道了</button>
+        </div>
+      </div>
+    </section>
+
     <!-- ==================== 视图 4：学情诊断 & 举一反三 & 热力图 ==================== -->
     <section class="tab-panel" id="panel-diagnosis" hidden aria-labelledby="diagnosis-heading">
       <div class="diag-container">
@@ -553,6 +627,7 @@
             <p id="diag-subtitle">自动追踪每道题的思考反应时间、退格犹豫、提示依赖与错误模式，越用越懂孩子的薄弱点。</p>
           </div>
           <div class="diag-head-actions">
+            <button type="button" class="btn btn-accent" id="btn-diag-paper-review">📝 录入纸质卷错题</button>
             <button type="button" class="btn btn-secondary" id="btn-diag-refresh">🔄 刷新诊断</button>
             <button type="button" class="btn btn-primary" id="btn-diag-open-sync">☁️ 家庭同步管理</button>
           </div>
@@ -991,11 +1066,51 @@
     </div>
   </dialog>
 
-  <script defer src="math-engine.js?v=20261229i"></script>
-  <script defer src="svg-helpers.js?v=20261229i"></script>
-  <script defer src="reminder.js?v=20261229i"></script>
-  <script defer src="api-client.js?v=20261229i"></script>
-  <script defer src="learn-hub.js?v=20261229i"></script>
-  <script defer src="app.js?v=20261229i"></script>
+  <!-- 原生模态弹窗：星际航行收藏与飞船换装舱 -->
+  <dialog id="planet-dialog" closedby="any" aria-labelledby="planet-dialog-title">
+    <div class="dialog-content planet-dialog-content">
+      <div class="dialog-head">
+        <h1 id="planet-dialog-title">🌌 星际航行图鉴 &amp; 飞船换装</h1>
+        <form method="dialog">
+          <button type="submit" value="close" class="icon-close-btn" aria-label="关闭星际图鉴">✕</button>
+        </form>
+      </div>
+      <div class="planet-summary-banner" id="planet-summary-banner"></div>
+      <h2 class="sub-head">选择你的专属飞船（解锁新星球自动获赠）</h2>
+      <div class="ship-wardrobe" id="ship-wardrobe" role="group" aria-label="选择飞船外观"></div>
+      <h2 class="sub-head">8 大星际航行站点</h2>
+      <div class="planet-route-grid" id="planet-route-grid"></div>
+    </div>
+  </dialog>
+
+  <!-- 原生模态弹窗：纸质卷批改 · 错题一键回录 -->
+  <dialog id="paper-review-dialog" closedby="any" aria-labelledby="paper-review-title">
+    <div class="dialog-content paper-review-content">
+      <div class="dialog-head">
+        <h1 id="paper-review-title">📝 纸质卷批改 · 错题一键回录</h1>
+        <form method="dialog">
+          <button type="submit" value="close" class="icon-close-btn" aria-label="关闭纸质卷回录">✕</button>
+        </form>
+      </div>
+      <p class="card-desc">选择最近打印的卷号，<strong>点一下纸上做错或算慢的题</strong>（点1下变🔴错题、点2下变🟡偏慢），保存后立刻同步进热力图与明天举一反三题单！</p>
+      <div class="pr-sheet-tabs" id="pr-sheet-tabs" role="group" aria-label="选择历史打印卷号"></div>
+      <div class="pr-meta-bar" id="pr-meta-bar" hidden></div>
+      <div class="pr-problem-grid" id="pr-problem-grid"></div>
+      <div class="pr-footer-actions">
+        <span class="pr-status-msg" id="pr-status-msg" aria-live="polite"></span>
+        <div class="pr-btn-group">
+          <button type="button" class="btn btn-secondary" id="btn-pr-print-weak" hidden>🖨️ 生成举一反三卷</button>
+          <button type="button" class="btn btn-primary" id="btn-pr-save" hidden>✅ 保存回录并更新错题本</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <script defer src="math-engine.js?v=20261229k"></script>
+  <script defer src="svg-helpers.js?v=20261229k"></script>
+  <script defer src="reminder.js?v=20261229k"></script>
+  <script defer src="api-client.js?v=20261229k"></script>
+  <script defer src="learn-hub.js?v=20261229k"></script>
+  <script defer src="app.js?v=20261229k"></script>
 </body>
 </html>

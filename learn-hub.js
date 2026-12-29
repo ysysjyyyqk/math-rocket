@@ -187,6 +187,7 @@
     if (!st.learnedSecrets.includes(secretId)) {
       st.learnedSecrets.push(secretId);
       if (hubState.saveState) hubState.saveState(st);
+      if (hubState.onPrefsChanged) hubState.onPrefsChanged({ learnedSecrets: st.learnedSecrets });
     }
     renderSecretDeck();
   }
@@ -1493,10 +1494,11 @@
     });
   }
 
-  function init({ getState, saveState, onJumpToStage }) {
+  function init({ getState, saveState, onJumpToStage, onPrefsChanged }) {
     hubState.getState = getState;
     hubState.saveState = saveState;
     hubState.onJumpToStage = onJumpToStage;
+    hubState.onPrefsChanged = onPrefsChanged || null;
     bindHubEvents();
     selectSecret('friends10');
   }

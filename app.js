@@ -22,6 +22,7 @@
     hintMode: 'branch-blank',
     count: 18,
     cols: 3,
+    copies: 1, // 1 | 3 | 5（一键连打一周）
     showChantBar: true,
     boostWeak: true,
     showAnswerKey: false,
@@ -29,9 +30,14 @@
     seedCode: Math.floor(100 + Math.random() * 899),
   };
 
-  let currentPrintProblems = [];
-  let currentPrintFamilies = [];
+  let currentPrintSheets = [];
   let heatmapMode = 'carry'; // 'carry' | 'borrow'
+
+  function syncPrefsToCloud(partialPrefs) {
+    const activeStudent = ApiClient && ApiClient.getActiveStudent();
+    if (!activeStudent) return;
+    ApiClient.syncStudentPrefs(activeStudent.id, partialPrefs).catch(() => {});
+  }
 
   /* ==================== 原生 Modal Dialog 辅助 ==================== */
 
@@ -60,6 +66,10 @@
   attachLightDismissFallback(familyDialogEl);
   const flashcardDialogEl = $('#flashcard-dialog');
   attachLightDismissFallback(flashcardDialogEl);
+  const planetDialogEl = $('#planet-dialog');
+  attachLightDismissFallback(planetDialogEl);
+  const paperReviewDialogEl = $('#paper-review-dialog');
+  attachLightDismissFallback(paperReviewDialogEl);
 
   if (dialogEl) {
     dialogEl.addEventListener('close', () => {
@@ -93,30 +103,54 @@
     });
   }
 
-  /* ==================== 顶部导航 & 全局状态刷新 ==================== */
+  /* ==================== 顶部导航（小朋友空间 vs 家长区双视角） ==================== */
+
+  const PARENT_TABS = new Set(['print', 'diagnosis', 'reminder']);
+  let lastParentTab = 'print';
 
   function switchTab(tabName) {
-    document.body.classList.toggle('view-practice', tabName === 'practice');
-    if (tabName !== 'practice') {
+    let target = tabName;
+    if (target === 'parent') {
+      target = lastParentTab || 'print';
+    }
+    const isParent = PARENT_TABS.has(target);
+    if (isParent) lastParentTab = target;
+
+    document.body.classList.toggle('view-practice', target === 'practice');
+    document.body.classList.toggle('is-parent-mode', isParent);
+    if (target !== 'practice') {
       setKidFocusMode(false);
     } else {
-      // 闯关页保持极简无干扰，隐藏顶部打卡提醒条
       $('#smart-banner').hidden = true;
     }
+
+    const parentNav = $('#parent-subnav');
+    if (parentNav) parentNav.hidden = !isParent;
+
     $$('.tab-btn').forEach((btn) => {
-      const active = btn.dataset.tab === tabName;
+      const active = isParent ? (btn.dataset.tab === 'parent') : (btn.dataset.tab === target);
       btn.classList.toggle('is-active', active);
       btn.setAttribute('aria-pressed', String(active));
     });
+
+    $$('.psub-btn').forEach((btn) => {
+      const active = isParent && btn.dataset.parentTab === target;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+
     $$('.tab-panel').forEach((panel) => {
-      const active = panel.id === `panel-${tabName}`;
+      const active = panel.id === `panel-${target}`;
       panel.hidden = !active;
       panel.classList.toggle('is-active', active);
     });
-    if (tabName === 'diagnosis') {
+
+    if (target === 'cabin') {
+      renderCabinView();
+    } else if (target === 'diagnosis') {
       renderHeatmap();
       refreshDiagnosisView();
-    } else if (tabName === 'reminder') {
+    } else if (target === 'reminder') {
       renderReminderUI();
       renderCheckinWall();
     }
@@ -194,7 +228,7 @@
     }
   }
 
-  /* ==================== 视图 1：动态打印题单 ==================== */
+  /* ==================== 视图 1：动态打印题单（支持一周 1/3/5 份连打 + 卷号存档） ==================== */
 
   function syncPrintControlsFromConfig() {
     $$('.stage-chip').forEach((chip) => {
@@ -209,6 +243,8 @@
     });
     $('#select-count').value = String(printConfig.count);
     $('#select-cols').value = String(printConfig.cols);
+    const copiesSel = $('#select-sheet-copies');
+    if (copiesSel) copiesSel.value = String(printConfig.copies);
     $('#select-carry-focus').value = printConfig.carryFocus;
     $('#select-borrow-method').value = printConfig.borrowMethod;
     $('#select-within10-op').value = printConfig.within10Op;
@@ -218,40 +254,113 @@
     $('#chk-mono-ink').checked = printConfig.monoInk;
   }
 
-  async function regeneratePrintSheet() {
-    printConfig.seedCode = Math.floor(100 + Math.random() * 899);
-    currentPrintFamilies = [];
-
-    if (printConfig.stage === 'borrow20' && printConfig.borrowMethod === 'family') {
-      currentPrintFamilies = MathEngine.generateFactFamilies(6);
-      currentPrintProblems = [];
-      renderPrintSheet('第4关 · 加减一家亲「一图四式」专项训练（记1组会4题）');
-      return;
-    }
-
-    const activeStudent = ApiClient && ApiClient.getActiveStudent();
-    if (printConfig.stage === 'weak' && activeStudent && ApiClient.isBackendAvailable()) {
-      try {
-        const res = await ApiClient.fetchAdaptiveSet(activeStudent.id, printConfig.count, true);
-        if (res && Array.isArray(res.problems) && res.problems.length > 0) {
-          currentPrintProblems = hydrateServerProblems(res.problems);
-          renderPrintSheet('举一反三 · 专属薄弱特训卷');
-          return;
-        }
-      } catch {
-        // fallback to local
+  function resolvePrintTitle(overrideTitle = '') {
+    const meta = MathEngine.STAGE_META[printConfig.stage] || MathEngine.STAGE_META.carry20;
+    let title = overrideTitle || meta.printTitle;
+    if (printConfig.stage === 'carry20' && printConfig.carryFocus !== 'all') {
+      const focusLabels = {
+        '9': '20以内进位加法（专攻9加几 · 凑十法）',
+        '8': '20以内进位加法（专攻8加几 · 凑十法）',
+        '76': '20以内进位加法（专攻7加几/6加几 · 重点攻克）',
+        'doubles': '20以内进位加法（双胞胎 & 邻居数速记）',
+      };
+      title = focusLabels[printConfig.carryFocus] || title;
+    } else if (printConfig.stage === 'borrow20' && !overrideTitle) {
+      if (printConfig.borrowMethod === 'flat10') {
+        title = '第4关 · 20以内退位减法专项训练（平十法 · 连减凑十）';
+      } else if (printConfig.borrowMethod === 'break10') {
+        title = '第4关 · 20以内退位减法专项训练（破十法）';
+      } else if (printConfig.borrowMethod === 'family') {
+        title = '第4关 · 加减一家亲「一图四式」专项训练（记1组会4题）';
       }
     }
-    currentPrintProblems = MathEngine.generateProblems(
-      printConfig.stage,
-      printConfig.count,
-      {
-        carryFocus: printConfig.carryFocus,
-        within10Op: printConfig.within10Op,
-        boostWeak: printConfig.boostWeak,
-      },
-      state
-    );
+    return title;
+  }
+
+  function formatAnswerExpr(p) {
+    if (p.kind === 'make10-blank') return `${p.a} + (${p.ans}) = 10`;
+    if (p.kind === 'unknown-add-right') return `${p.a} + (${p.ans}) = ${p.b}`;
+    if (p.kind === 'unknown-add-left') return `(${p.ans}) + ${p.a} = ${p.b}`;
+    if (p.kind === 'unknown-sub-right') return `${p.a} − (${p.ans}) = ${p.b}`;
+    if (p.kind === 'unknown-sub-left') return `(${p.ans}) − ${p.a} = ${p.b}`;
+    if (p.kind === 'chain') {
+      const s1 = p.op1 === '-' ? '−' : '+';
+      const s2 = p.op2 === '-' ? '−' : '+';
+      return `${p.a} ${s1} ${p.b} ${s2} ${p.c} = ${p.ans}`;
+    }
+    if (p.kind === 'compare') return `${p.leftExpr} ${p.ansSymbol} ${p.rightExpr}`;
+    return `${p.a} ${p.op === '-' ? '−' : '+'} ${p.b} = ${p.ans}`;
+  }
+
+  async function regeneratePrintSheet() {
+    const baseSeed = Math.floor(100 + Math.random() * 880);
+    printConfig.seedCode = baseSeed;
+    const copies = Math.max(1, Math.min(5, Number(printConfig.copies) || 1));
+    const isFamily = printConfig.stage === 'borrow20' && printConfig.borrowMethod === 'family';
+    const activeStudent = ApiClient && ApiClient.getActiveStudent();
+    const baseTitle = resolvePrintTitle(printConfig.stage === 'weak' ? '举一反三 · 专属薄弱特训卷' : '');
+    const sheets = [];
+
+    for (let i = 0; i < copies; i++) {
+      const dayDate = new Date();
+      dayDate.setDate(dayDate.getDate() + i);
+      const weekdayNames = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+      const dateLabel = `${dayDate.getFullYear()}年${dayDate.getMonth() + 1}月${dayDate.getDate()}日${copies > 1 ? ` (${weekdayNames[dayDate.getDay()]})` : ''}`;
+      const dateStr = MathEngine.getTodayStr(dayDate);
+      const seedCode = String(baseSeed + i);
+      const title = copies > 1 ? `${baseTitle}（第 ${i + 1} / ${copies} 天）` : baseTitle;
+
+      if (isFamily) {
+        sheets.push({
+          seedCode,
+          dayOffset: i,
+          dateLabel,
+          dateStr,
+          title,
+          stage: printConfig.stage,
+          problems: [],
+          families: MathEngine.generateFactFamilies(6),
+        });
+        continue;
+      }
+
+      let problems = null;
+      if (printConfig.stage === 'weak' && activeStudent && ApiClient.isBackendAvailable()) {
+        try {
+          const res = await ApiClient.fetchAdaptiveSet(activeStudent.id, printConfig.count, true);
+          if (res && Array.isArray(res.problems) && res.problems.length > 0) {
+            problems = hydrateServerProblems(res.problems);
+          }
+        } catch {
+          // fallback to local
+        }
+      }
+      if (!problems) {
+        problems = MathEngine.generateProblems(
+          printConfig.stage,
+          printConfig.count,
+          {
+            carryFocus: printConfig.carryFocus,
+            within10Op: printConfig.within10Op,
+            boostWeak: printConfig.boostWeak,
+          },
+          state
+        );
+      }
+
+      sheets.push({
+        seedCode,
+        dayOffset: i,
+        dateLabel,
+        dateStr,
+        title,
+        stage: printConfig.stage,
+        problems,
+        families: [],
+      });
+    }
+
+    currentPrintSheets = sheets;
     renderPrintSheet();
   }
 
@@ -273,117 +382,131 @@
     });
   }
 
-  function renderPrintSheet(overrideTitle = '') {
+  function renderPrintSheet() {
+    const wrapper = $('#print-sheet-wrapper');
+    if (!wrapper) return;
+
     const meta = MathEngine.STAGE_META[printConfig.stage] || MathEngine.STAGE_META.carry20;
-    const sheet = $('#a4-sheet');
-    const answerSheet = $('#answer-sheet');
-    const problemsGrid = $('#sheet-problems');
+    const childNameDisplay = state.childName ? state.childName : '____________';
+    const monoCls = printConfig.monoInk ? ' sheet--mono' : '';
 
-    // 标题与日期
-    let title = overrideTitle || meta.printTitle;
-    if (printConfig.stage === 'carry20' && printConfig.carryFocus !== 'all') {
-      const focusLabels = {
-        '9': '20以内进位加法（专攻9加几 · 凑十法）',
-        '8': '20以内进位加法（专攻8加几 · 凑十法）',
-        '76': '20以内进位加法（专攻7加几/6加几 · 重点攻克）',
-        'doubles': '20以内进位加法（双胞胎 & 邻居数速记）',
-      };
-      title = focusLabels[printConfig.carryFocus] || title;
-    } else if (printConfig.stage === 'borrow20' && !overrideTitle) {
-      if (printConfig.borrowMethod === 'flat10') {
-        title = '第4关 · 20以内退位减法专项训练（平十法 · 连减凑十）';
-      } else if (printConfig.borrowMethod === 'break10') {
-        title = '第4关 · 20以内退位减法专项训练（破十法）';
-      }
-    }
-
-    $('#sheet-title').textContent = title;
-    $('#sheet-name-slot').textContent = state.childName ? state.childName : '____________';
-    const d = new Date();
-    $('#sheet-date-slot').textContent = `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
-    $('#sheet-seed-code').textContent = `卷号 #${printConfig.seedCode}`;
-
-    // 口诀栏
-    const chantBar = $('#sheet-chant-bar');
-    chantBar.hidden = !printConfig.showChantBar;
     let tipText = meta.tip;
     if (printConfig.stage === 'borrow20' && printConfig.borrowMethod === 'flat10') {
       tipText = '平十法（连减法）：把减数拆成两部分，先减去和被减数个位相同的数归到 10，再减剩下的！如 13−8：13−3=10，10−5=5。';
     } else if (printConfig.stage === 'borrow20' && printConfig.borrowMethod === 'family') {
       tipText = '一图四式（加减一家亲）：根据三角形里的 3 个数，写出 2 道加法 + 2 道减法，记住 1 组就能秒答 4 道题！';
     }
-    $('#sheet-rule-text').innerHTML = `<strong>方法提醒：</strong>${tipText}`;
 
-    // 黑白省墨模式
-    sheet.classList.toggle('sheet--mono', printConfig.monoInk);
-    answerSheet.classList.toggle('sheet--mono', printConfig.monoInk);
+    const chantBarHtml = printConfig.showChantBar
+      ? `
+        <div class="sheet-chant-bar">
+          <div class="chant-friends">
+            <strong>凑十好朋友：</strong>
+            <span>1↔9</span><span>2↔8</span><span>3↔7</span><span>4↔6</span><span>5↔5</span>
+          </div>
+          <div class="chant-rule"><strong>方法提醒：</strong>${tipText}</div>
+        </div>
+      `
+      : '';
 
-    // 题目列数与渲染
-    if (currentPrintFamilies.length > 0) {
-      problemsGrid.className = 'sheet-problems cols-2 mode-visual';
-      const fMode = printConfig.hintMode === 'branch-full' ? 'full' : 'blank';
-      problemsGrid.innerHTML = currentPrintFamilies
-        .map((fam) => SvgHelpers.renderFactFamilyCardHTML(fam, fMode))
+    const sheetsHtml = currentPrintSheets
+      .map((sh) => {
+        const isFamily = sh.families && sh.families.length > 0;
+        const totalQ = isFamily ? sh.families.length * 4 : sh.problems.length;
+        const gridCls = isFamily
+          ? 'sheet-problems cols-2 mode-visual'
+          : `sheet-problems cols-${printConfig.cols} ${printConfig.hintMode === 'none' ? 'mode-plain' : 'mode-visual'}`;
+        const fMode = printConfig.hintMode === 'branch-full' ? 'full' : 'blank';
+        const itemsHtml = isFamily
+          ? sh.families.map((fam) => SvgHelpers.renderFactFamilyCardHTML(fam, fMode)).join('')
+          : sh.problems
+              .map((p) => SvgHelpers.renderPrintableItemHTML(p, printConfig.hintMode, { borrowMethod: printConfig.borrowMethod }))
+              .join('');
+
+        return `
+          <article class="a4-sheet${monoCls}" aria-label="${sh.title}">
+            <header class="sheet-header">
+              <div class="sheet-title-row">
+                <h2 class="sheet-title">${sh.title}</h2>
+                <span class="sheet-badge">算术小飞船</span>
+              </div>
+              <div class="sheet-meta-row">
+                <span>姓名：<strong class="meta-fill">${childNameDisplay}</strong></span>
+                <span>日期：<strong class="meta-fill">${sh.dateLabel}</strong></span>
+                <span>用时：<strong class="meta-fill">___ 分 ___ 秒</strong></span>
+                <span>对：<strong class="meta-fill">___ / ${totalQ} 题</strong></span>
+                <span>奖励：<strong class="meta-stars" aria-hidden="true">☆☆☆☆☆</strong></span>
+              </div>
+            </header>
+            ${chantBarHtml}
+            <div class="${gridCls}">${itemsHtml}</div>
+            <footer class="sheet-footer">
+              <span>家长签字：______________</span>
+              <span>批改后可在网站「📝 错题回录」按卷号勾选错题，明天自动举一反三！</span>
+              <span>卷号 #${sh.seedCode}</span>
+            </footer>
+          </article>
+        `;
+      })
+      .join('');
+
+    let answerHtml = '';
+    if (printConfig.showAnswerKey && currentPrintSheets.length > 0) {
+      const blocks = currentPrintSheets
+        .map((sh) => {
+          const isFamily = sh.families && sh.families.length > 0;
+          const items = isFamily
+            ? sh.families
+                .map((f) => `
+                  <div class="answer-item">
+                    <strong>${f.index}. 三角组（${f.sum}、${f.a}、${f.b}）</strong>
+                    <small>${f.a}+${f.b}=${f.sum}；${f.b}+${f.a}=${f.sum}；${f.sum}−${f.a}=${f.b}；${f.sum}−${f.b}=${f.a}</small>
+                  </div>
+                `)
+                .join('')
+            : sh.problems
+                .map((p) => {
+                  const tip = (printConfig.stage === 'borrow20' && printConfig.borrowMethod === 'flat10' && p.analysis.flatTip)
+                    ? p.analysis.flatTip
+                    : p.analysis.shortTip;
+                  return `
+                    <div class="answer-item">
+                      <strong>${p.index}. ${formatAnswerExpr(p)}</strong>
+                      <small>${tip}</small>
+                    </div>
+                  `;
+                })
+                .join('');
+          const subHead = currentPrintSheets.length > 1
+            ? `<h3 class="answer-group-head">卷号 #${sh.seedCode} · ${sh.dateLabel}</h3>`
+            : '';
+          return `${subHead}<div class="answer-grid">${items}</div>`;
+        })
         .join('');
-      $('#preview-meta-text').textContent = `A4 实时预览 · 一图四式 · ${currentPrintFamilies.length} 组（共 ${currentPrintFamilies.length * 4} 道算式）`;
-    } else {
-      problemsGrid.className = `sheet-problems cols-${printConfig.cols} ${printConfig.hintMode === 'none' ? 'mode-plain' : 'mode-visual'}`;
-      problemsGrid.innerHTML = currentPrintProblems
-        .map((p) => SvgHelpers.renderPrintableItemHTML(p, printConfig.hintMode, { borrowMethod: printConfig.borrowMethod }))
-        .join('');
 
-      const hintLabels = {
-        'branch-full': '全提示',
-        'branch-blank': '填空引导',
-        'tenframe': '十格阵图示',
-        'none': '纯题冲刺',
-      };
-      $('#preview-meta-text').textContent = `A4 实时预览 · ${meta.shortName} · ${currentPrintProblems.length} 题 · ${hintLabels[printConfig.hintMode]}`;
+      answerHtml = `
+        <article class="a4-sheet answer-sheet${monoCls}" aria-label="家长核对答案页">
+          <header class="sheet-header">
+            <div class="sheet-title-row">
+              <h2 class="sheet-title">${resolvePrintTitle()} — 家长核对答案</h2>
+              <span class="sheet-badge">仅家长查看</span>
+            </div>
+            <p class="answer-subtitle">含每题得数与巧算拆分提示，批改完可在网页按卷号勾选错题回录系统。</p>
+          </header>
+          ${blocks}
+        </article>
+      `;
     }
 
-    // 答案页
-    answerSheet.hidden = !printConfig.showAnswerKey;
-    if (printConfig.showAnswerKey) {
-      $('#answer-title').textContent = `${title} — 家长核对答案`;
-      if (currentPrintFamilies.length > 0) {
-        $('#answer-grid').innerHTML = currentPrintFamilies
-          .map((f) => `
-            <div class="answer-item">
-              <strong>${f.index}. 三角组（${f.sum}、${f.a}、${f.b}）</strong>
-              <small>${f.a}+${f.b}=${f.sum}；${f.b}+${f.a}=${f.sum}；${f.sum}−${f.a}=${f.b}；${f.sum}−${f.b}=${f.a}</small>
-            </div>
-          `)
-          .join('');
-      } else {
-        $('#answer-grid').innerHTML = currentPrintProblems
-          .map((p) => {
-            let expr = '';
-            if (p.kind === 'make10-blank') expr = `${p.a} + (${p.ans}) = 10`;
-            else if (p.kind === 'unknown-add-right') expr = `${p.a} + (${p.ans}) = ${p.b}`;
-            else if (p.kind === 'unknown-add-left') expr = `(${p.ans}) + ${p.a} = ${p.b}`;
-            else if (p.kind === 'unknown-sub-right') expr = `${p.a} − (${p.ans}) = ${p.b}`;
-            else if (p.kind === 'unknown-sub-left') expr = `(${p.ans}) − ${p.a} = ${p.b}`;
-            else if (p.kind === 'chain') {
-              const s1 = p.op1 === '-' ? '−' : '+';
-              const s2 = p.op2 === '-' ? '−' : '+';
-              expr = `${p.a} ${s1} ${p.b} ${s2} ${p.c} = ${p.ans}`;
-            } else if (p.kind === 'compare') {
-              expr = `${p.leftExpr} ${p.ansSymbol} ${p.rightExpr}`;
-            } else {
-              expr = `${p.a} ${p.op === '-' ? '−' : '+'} ${p.b} = ${p.ans}`;
-            }
-            const tip = (printConfig.stage === 'borrow20' && printConfig.borrowMethod === 'flat10' && p.analysis.flatTip)
-              ? p.analysis.flatTip
-              : p.analysis.shortTip;
-            return `
-              <div class="answer-item">
-                <strong>${p.index}. ${expr}</strong>
-                <small>${tip}</small>
-              </div>
-            `;
-          })
-          .join('');
-      }
+    wrapper.innerHTML = sheetsHtml + answerHtml;
+
+    const first = currentPrintSheets[0];
+    const hintLabels = { 'branch-full': '全提示', 'branch-blank': '填空引导', 'tenframe': '十格阵图示', 'none': '纯题冲刺' };
+    const copiesLabel = currentPrintSheets.length > 1 ? ` · 连打 ${currentPrintSheets.length} 份不重样` : '';
+    if (first && first.families.length > 0) {
+      $('#preview-meta-text').textContent = `A4 实时预览 · 一图四式 · ${first.families.length} 组/页${copiesLabel}`;
+    } else if (first) {
+      $('#preview-meta-text').textContent = `A4 实时预览 · ${meta.shortName} · ${first.problems.length} 题/页 · ${hintLabels[printConfig.hintMode]}${copiesLabel}`;
     }
   }
 
@@ -392,19 +515,425 @@
     printConfig.hintMode = 'branch-blank';
     printConfig.count = 18;
     printConfig.cols = 3;
+    printConfig.copies = 1;
     syncPrintControlsFromConfig();
     regeneratePrintSheet();
     switchTab('print');
   }
 
   function handlePrintAction() {
+    // 1. 存档本次打印的全部卷号与题目，便于批改后「错题一键回录」
+    const saveable = currentPrintSheets.filter((s) => s.problems && s.problems.length > 0);
+    if (saveable.length > 0) {
+      MathEngine.savePrintedSheetsToState(state, saveable);
+      const activeStudent = ApiClient && ApiClient.getActiveStudent();
+      if (activeStudent) {
+        ApiClient.savePaperSheets(
+          activeStudent.id,
+          saveable.map((s) => ({
+            seed_code: s.seedCode,
+            title: s.title,
+            stage: s.stage,
+            date_str: s.dateStr,
+            problems: s.problems.map((p) => ({
+              id: p.id,
+              a: p.a,
+              b: p.b,
+              c: p.c,
+              op: p.op,
+              op1: p.op1,
+              op2: p.op2,
+              ans: p.ans,
+              ansSymbol: p.ansSymbol,
+              leftExpr: p.leftExpr,
+              rightExpr: p.rightExpr,
+              kind: p.kind || 'normal',
+              index: p.index,
+            })),
+          }))
+        ).catch(() => {});
+      }
+    }
+
     MathEngine.recordPrintOrPaperCheckin(state);
     const activeStudent = ApiClient && ApiClient.getActiveStudent();
-    if (activeStudent && ApiClient.isBackendAvailable()) {
+    if (activeStudent) {
       ApiClient.logPaperCheckin(activeStudent.id, null, MathEngine.getTodayStr()).catch(() => {});
     }
     updateHeaderStats();
     window.print();
+  }
+
+  /* ==================== 纸质卷批改 · 错题一键回录弹窗 ==================== */
+
+  const paperReview = {
+    activeSeed: '',
+    marks: {}, // factId -> 'wrong' | 'slow'
+  };
+
+  async function openPaperReviewDialog() {
+    if (!paperReviewDialogEl) return;
+    // 如果当前预览的卷还没存进历史，先友好允许立即回录当前预览卷（也可拉云端最新）
+    const activeStudent = ApiClient && ApiClient.getActiveStudent();
+    if (activeStudent && ApiClient.isBackendAvailable()) {
+      try {
+        const res = await ApiClient.fetchPaperSheets(activeStudent.id);
+        if (res && Array.isArray(res.sheets) && res.sheets.length > 0) {
+          // 合并云端与本地卷号
+          const byCode = new Map((state.paperSheets || []).map((s) => [String(s.seedCode), s]));
+          for (const sh of res.sheets) byCode.set(String(sh.seedCode), sh);
+          state.paperSheets = Array.from(byCode.values())
+            .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+            .slice(0, 20);
+          MathEngine.saveState(state);
+        }
+      } catch {
+        // offline fallback
+      }
+    }
+
+    const sheets = state.paperSheets || [];
+    if (sheets.length > 0) {
+      selectPaperReviewSheet(sheets[0].seedCode);
+    } else {
+      paperReview.activeSeed = '';
+      renderPaperReviewUI();
+    }
+    paperReviewDialogEl.showModal();
+  }
+
+  function selectPaperReviewSheet(seedCode) {
+    paperReview.activeSeed = String(seedCode);
+    const sheet = (state.paperSheets || []).find((s) => String(s.seedCode) === paperReview.activeSeed);
+    paperReview.marks = {};
+    if (sheet) {
+      for (const id of sheet.wrongIds || []) paperReview.marks[id] = 'wrong';
+      for (const id of sheet.slowIds || []) if (!paperReview.marks[id]) paperReview.marks[id] = 'slow';
+    }
+    renderPaperReviewUI();
+  }
+
+  function renderPaperReviewUI() {
+    const tabsEl = $('#pr-sheet-tabs');
+    const metaEl = $('#pr-meta-bar');
+    const gridEl = $('#pr-problem-grid');
+    const saveBtn = $('#btn-pr-save');
+    const printBtn = $('#btn-pr-print-weak');
+    const msgEl = $('#pr-status-msg');
+    if (!tabsEl || !gridEl) return;
+
+    const sheets = state.paperSheets || [];
+    if (sheets.length === 0) {
+      tabsEl.innerHTML = '';
+      metaEl.hidden = true;
+      gridEl.innerHTML = `
+        <div class="pr-empty-box">
+          <p>还没有已保存的纸质打印卷哦！</p>
+          <p>在「🖨️ 打印」页点击一次<strong>「立即打印 / 存PDF」</strong>后，系统会自动记住每张卷的卷号和题目，批改完就能在这里一键勾选错题回录！</p>
+        </div>
+      `;
+      saveBtn.hidden = true;
+      printBtn.hidden = true;
+      msgEl.textContent = '';
+      return;
+    }
+
+    tabsEl.innerHTML = sheets
+      .slice(0, 8)
+      .map((s) => {
+        const active = String(s.seedCode) === paperReview.activeSeed;
+        const revTag = s.reviewedAt ? '✓ 已回录' : '待批改';
+        return `
+          <button type="button" class="chip-btn ${active ? 'is-active' : ''}" data-pr-seed="${s.seedCode}">
+            #${s.seedCode} · ${s.dateStr ? s.dateStr.slice(5) : ''} (${revTag})
+          </button>
+        `;
+      })
+      .join('');
+
+    const sheet = sheets.find((s) => String(s.seedCode) === paperReview.activeSeed) || sheets[0];
+    paperReview.activeSeed = String(sheet.seedCode);
+
+    const wrongCnt = Object.values(paperReview.marks).filter((v) => v === 'wrong').length;
+    const slowCnt = Object.values(paperReview.marks).filter((v) => v === 'slow').length;
+
+    metaEl.hidden = false;
+    metaEl.innerHTML = `
+      <strong>卷号 #${sheet.seedCode} · ${sheet.title}</strong>
+      <span>已标：🔴 错题 <strong>${wrongCnt}</strong> 道 · 🟡 偏慢 <strong>${slowCnt}</strong> 道</span>
+    `;
+
+    gridEl.innerHTML = (sheet.problems || [])
+      .map((p, i) => {
+        const m = paperReview.marks[p.id] || '';
+        const cls = m === 'wrong' ? 'is-wrong' : (m === 'slow' ? 'is-slow' : '');
+        const tag = m === 'wrong' ? '🔴 错题' : (m === 'slow' ? '🟡 偏慢' : '✓ 做对了');
+        return `
+          <button type="button" class="pr-item-btn ${cls}" data-pr-fid="${p.id}">
+            <span class="pr-item-idx">${p.index || i + 1}.</span>
+            <strong class="pr-item-expr">${formatAnswerExpr(p)}</strong>
+            <small class="pr-item-tag">${tag}</small>
+          </button>
+        `;
+      })
+      .join('');
+
+    saveBtn.hidden = false;
+    printBtn.hidden = false;
+    msgEl.textContent = wrongCnt + slowCnt > 0
+      ? `点保存即可把这 ${wrongCnt + slowCnt} 道题记入薄弱错题本！`
+      : '如果全对，也可以直接点保存完成今日纸质卷打卡！';
+  }
+
+  async function saveCurrentPaperReview() {
+    if (!paperReview.activeSeed) return;
+    const wrongIds = Object.entries(paperReview.marks).filter(([, v]) => v === 'wrong').map(([k]) => k);
+    const slowIds = Object.entries(paperReview.marks).filter(([, v]) => v === 'slow').map(([k]) => k);
+
+    MathEngine.applyPaperSheetReview(state, paperReview.activeSeed, wrongIds, slowIds);
+
+    const activeStudent = ApiClient && ApiClient.getActiveStudent();
+    if (activeStudent) {
+      ApiClient.reviewPaperSheet(activeStudent.id, paperReview.activeSeed, {
+        wrong_ids: wrongIds,
+        slow_ids: slowIds,
+        date_str: MathEngine.getTodayStr(),
+      }).catch(() => {});
+    }
+
+    updateHeaderStats();
+    renderHeatmap();
+    renderCheckinWall();
+    if (!$('#panel-diagnosis').hidden) refreshDiagnosisView();
+    renderPaperReviewUI();
+    ReminderKit.playSound('celebrate', state.soundEnabled);
+    $('#pr-status-msg').textContent = `✅ 已回录！标红错题 ${wrongIds.length} 道、偏慢 ${slowIds.length} 道，热力图与举一反三题库已更新！`;
+  }
+
+  /* ==================== 星际航行收藏与飞船换装舱 ==================== */
+
+  function updatePlanetUI() {
+    const prog = MathEngine.getPlanetProgress(state.totalGoldStars || 0);
+    const ship = prog.unlockedShips.includes(state.activeShip) ? state.activeShip : prog.current.ship;
+    if (state.activeShip !== ship) {
+      state.activeShip = ship;
+      MathEngine.saveState(state);
+    }
+
+    const chipIcon = $('#planet-chip-icon');
+    const chipText = $('#planet-chip-text');
+    const goalBtn = $('#btn-progress-planet');
+    const rocketEl = $('#progress-rocket');
+    const brandBtn = $('#btn-brand-planets');
+
+    if (chipIcon) chipIcon.textContent = prog.current.icon;
+    if (chipText) chipText.textContent = `${prog.stars}⭐`;
+    if (goalBtn) {
+      const target = prog.next || prog.current;
+      goalBtn.textContent = target.icon;
+      goalBtn.title = prog.next
+        ? `下一站：${prog.next.name}（还差 ${prog.starsToNext} 颗纯金星）· 点此查看星际收藏`
+        : '已抵达银河司令部！点此更换飞船外观';
+    }
+    if (rocketEl) rocketEl.textContent = ship;
+    if (brandBtn) brandBtn.textContent = ship;
+  }
+
+  function renderPlanetDialog() {
+    const prog = MathEngine.getPlanetProgress(state.totalGoldStars || 0);
+    const bannerEl = $('#planet-summary-banner');
+    const wardrobeEl = $('#ship-wardrobe');
+    const routeEl = $('#planet-route-grid');
+    if (!bannerEl || !wardrobeEl || !routeEl) return;
+
+    const nextText = prog.next
+      ? `距离降落 <strong>${prog.next.icon} ${prog.next.name}</strong> 还差 <strong>${prog.starsToNext}</strong> 颗纯金星（解锁 ${prog.next.ship} ${prog.next.shipName}）`
+      : '🏆 你已征服太阳系全部 8 大站点，成为传说级银河口算总司令！';
+
+    bannerEl.innerHTML = `
+      <div class="planet-sum-top">
+        <span class="planet-cur-badge">${prog.current.icon} 当前驻地：<strong>${prog.current.name}</strong></span>
+        <span class="planet-star-total">⭐ 累计纯金星 <strong>${prog.stars}</strong> 颗</span>
+      </div>
+      <div class="planet-bar"><div class="planet-bar-fill" style="inline-size:${prog.segmentPct}%;"></div></div>
+      <p class="planet-sum-sub">${nextText}</p>
+    `;
+
+    wardrobeEl.innerHTML = MathEngine.PLANET_STATIONS
+      .map((st) => {
+        const unlocked = prog.stars >= st.needStars;
+        const equipped = state.activeShip === st.ship;
+        return `
+          <button type="button" class="ship-card ${unlocked ? 'is-unlocked' : 'is-locked'} ${equipped ? 'is-equipped' : ''}" data-ship-icon="${st.ship}" ${unlocked ? '' : 'disabled'}>
+            <span class="ship-emoji" aria-hidden="true">${unlocked ? st.ship : '🔒'}</span>
+            <strong>${st.shipName}</strong>
+            <small>${equipped ? '✓ 驾驶中' : (unlocked ? '点击换装' : `需 ${st.needStars}⭐`)}</small>
+          </button>
+        `;
+      })
+      .join('');
+
+    routeEl.innerHTML = MathEngine.PLANET_STATIONS
+      .map((st) => {
+        const unlocked = prog.stars >= st.needStars;
+        const isNext = prog.next && prog.next.id === st.id;
+        return `
+          <div class="planet-stop ${unlocked ? 'is-unlocked' : ''} ${isNext ? 'is-next' : ''}">
+            <span class="ps-icon" aria-hidden="true">${st.icon}</span>
+            <div class="ps-info">
+              <div class="ps-head">
+                <strong>${st.name}</strong>
+                <span class="ps-req">${unlocked ? '✓ 已抵达' : `${st.needStars}⭐`}</span>
+              </div>
+              <small>${st.desc}</small>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  function openPlanetDialog() {
+    switchTab('cabin');
+  }
+
+  /* ==================== 小朋友专属「🪐 我的太空舱」视图 ==================== */
+
+  function renderCabinView() {
+    const prog = MathEngine.getPlanetProgress(state.totalGoldStars || 0);
+    const todayProg = MathEngine.getTodayGoalProgress(state);
+    const shieldInfo = MathEngine.getStreakShieldStatus(state);
+    const streak = MathEngine.getStreakDays(state);
+    const ship = state.activeShip || prog.current.ship;
+
+    const shipEl = $('#cabin-ship-avatar');
+    const starTotalEl = $('#cabin-star-total');
+    const moodEl = $('#cabin-mood-text');
+    const dailyLabel = $('#cabin-daily-label');
+    const dailyFill = $('#cabin-daily-fill');
+    const planetLabel = $('#cabin-planet-label');
+    const planetFill = $('#cabin-planet-fill');
+    const goBtn = $('#btn-cabin-go-daily');
+
+    if (shipEl) shipEl.textContent = ship;
+    if (starTotalEl) starTotalEl.textContent = `⭐ 累计 ${prog.stars} 颗纯金星`;
+
+    if (moodEl) {
+      if (todayProg.done) {
+        moodEl.textContent = `🚀 满能起飞啦！今天任务已全部达成（连续 ${streak} 天），好好保护眼睛，明天再来玩哦！`;
+      } else if (todayProg.online > 0) {
+        moodEl.textContent = `⚡ 飞船充能中！再算 ${todayProg.remain} 题就能点亮今天的小贴纸起飞啦！`;
+      } else {
+        moodEl.textContent = `🔋 飞船快没电啦！每天只要 10 题（约 5 分钟），就能点亮今天的星际贴纸哦！`;
+      }
+    }
+
+    if (dailyLabel) {
+      dailyLabel.textContent = todayProg.done
+        ? `✅ 今日充能已满（今日已算 ${todayProg.online} 题${todayProg.printed ? ` + ${todayProg.printed} 份卷` : ''}）`
+        : `🔋 今日充能：${todayProg.online} / ${todayProg.goal} 题（还差 ${todayProg.remain} 题下班！）`;
+    }
+    if (dailyFill) dailyFill.style.inlineSize = `${todayProg.pct}%`;
+
+    if (planetLabel) {
+      planetLabel.textContent = prog.next
+        ? `下一站：${prog.next.icon} ${prog.next.name}（还差 ${prog.starsToNext}⭐ 解锁 ${prog.next.ship}）`
+        : '🌌 已抵达最高站点：银河司令部！';
+    }
+    if (planetFill) planetFill.style.inlineSize = `${prog.segmentPct}%`;
+
+    if (goBtn) {
+      goBtn.textContent = todayProg.done ? '⚡ 今日已达标 · 再玩一组' : '🚀 开始今日 5 分钟任务';
+    }
+
+    // 每周 1 次连胜保护盾横幅
+    const shieldBanner = $('#cabin-shield-banner');
+    const shieldStatusTag = $('#cabin-shield-status');
+    if (shieldBanner) {
+      shieldBanner.hidden = !shieldInfo.canRescueYesterday;
+    }
+    if (shieldStatusTag) {
+      shieldStatusTag.textContent = shieldInfo.usedIn7Days ? '🛡️ 本周保护盾已用' : '🛡️ 本周保护盾可用 (1/1)';
+    }
+
+    // 飞船换装区
+    const wardrobeEl = $('#cabin-ship-wardrobe');
+    if (wardrobeEl) {
+      wardrobeEl.innerHTML = MathEngine.PLANET_STATIONS
+        .map((st) => {
+          const unlocked = prog.stars >= st.needStars;
+          const equipped = ship === st.ship;
+          return `
+            <button type="button" class="ship-card ${unlocked ? 'is-unlocked' : 'is-locked'} ${equipped ? 'is-equipped' : ''}" data-ship-icon="${st.ship}" ${unlocked ? '' : 'disabled'}>
+              <span class="ship-emoji" aria-hidden="true">${unlocked ? st.ship : '🔒'}</span>
+              <strong>${st.shipName}</strong>
+              <small>${equipped ? '✓ 驾驶中' : (unlocked ? '点击换装' : `需 ${st.needStars}⭐`)}</small>
+            </button>
+          `;
+        })
+        .join('');
+    }
+
+    // 14 天星际贴纸簿
+    const stickerEl = $('#cabin-sticker-wall');
+    if (stickerEl) {
+      const stickers = ['🚀', '⭐', '🪐', '🌟', '🛸', '☄️', '🌕'];
+      const shields = new Set(state.shieldUsedDates || []);
+      const today = new Date();
+      const todayKey = MathEngine.getTodayStr(today);
+      const html = [];
+      for (let offset = 13; offset >= 0; offset--) {
+        const d = new Date(today);
+        d.setDate(today.getDate() - offset);
+        const key = MathEngine.getTodayStr(d);
+        const log = state.checkins && state.checkins[key];
+        const isShield = shields.has(key);
+        const done = Boolean(log && (log.onlineCount > 0 || log.printedCount > 0));
+        const label = key === todayKey ? '今天' : `${d.getMonth() + 1}/${d.getDate()}`;
+        const icon = isShield ? '🛡️' : (done ? stickers[(d.getDate() + d.getMonth()) % stickers.length] : (key === todayKey ? '🔋' : '·'));
+        const sub = isShield ? '盾牌保护' : (done ? `${log.onlineCount || 0}题` : (key === todayKey ? '待充能' : ''));
+        html.push(`
+          <div class="sticker-cell ${done ? 'is-done' : ''} ${isShield ? 'is-shield' : ''} ${key === todayKey ? 'is-today' : ''}">
+            <span class="st-date">${label}</span>
+            <span class="st-icon" aria-hidden="true">${icon}</span>
+            <span class="st-sub">${sub}</span>
+          </div>
+        `);
+      }
+      stickerEl.innerHTML = html.join('');
+    }
+
+    // 8 大星际航行站点
+    const routeEl = $('#cabin-planet-route');
+    const unlockedCountEl = $('#cabin-unlocked-count');
+    if (unlockedCountEl) unlockedCountEl.textContent = `已抵达 ${prog.unlocked.length} / ${MathEngine.PLANET_STATIONS.length} 站`;
+    if (routeEl) {
+      routeEl.innerHTML = MathEngine.PLANET_STATIONS
+        .map((st) => {
+          const unlocked = prog.stars >= st.needStars;
+          const isNext = prog.next && prog.next.id === st.id;
+          return `
+            <div class="planet-stop ${unlocked ? 'is-unlocked' : ''} ${isNext ? 'is-next' : ''}">
+              <span class="ps-icon" aria-hidden="true">${st.icon}</span>
+              <div class="ps-info">
+                <div class="ps-head">
+                  <strong>${st.name}</strong>
+                  <span class="ps-req">${unlocked ? '✓ 已抵达' : `${st.needStars}⭐`}</span>
+                </div>
+                <small>${st.desc}</small>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    // iPad / 手机添桌一次性提示（非独立 PWA 模式下显示）
+    const pwaTip = $('#cabin-pwa-tip');
+    if (pwaTip) {
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      pwaTip.hidden = Boolean(isStandalone || state.dismissPwaTip);
+    }
   }
 
   /* ==================== 视图 2：8 大口算提速秘籍（由 learn-hub.js 独立驱动） ==================== */
@@ -433,6 +962,9 @@
     currentWrongInputs: [],
     firstErrorCode: '',
     firstWrongVal: null,
+    newlyUnlockedPlanet: null,
+    todayWasDoneBeforeRound: false,
+    vert: { activeSlot: 'ones', ones: '', tens: '', carryOn: false, borrowOn: false },
     qTimerId: null,
     nudgeTimerId: null,
     shakeTimerId: null,
@@ -609,6 +1141,81 @@
     return String(expr).replace(/[+−-]/g, (m) => styleOpSpan(m === '+' ? '+' : '-', false));
   }
 
+  function isVerticalActiveFor(p) {
+    return Boolean(p && MathEngine.supportsVerticalQuiz(p) && state.verticalMode);
+  }
+
+  function getVerticalInputStr() {
+    const t = quiz.vert.tens;
+    const o = quiz.vert.ones;
+    if (t === '' && o === '') return '';
+    return `${t}${o}`;
+  }
+
+  function renderVerticalBoard(overrideWrongText = '', isWrongShake = false) {
+    const board = $('#quiz-vertical-board');
+    const p = quiz.problems[quiz.idx];
+    if (!board || !p) return;
+    const a10 = Math.floor(p.a / 10);
+    const a1 = p.a % 10;
+    const b10 = Math.floor(p.b / 10);
+    const b1 = p.b % 10;
+    const isCarry = p.analysis && (p.analysis.method === 'carry100' || p.analysis.method === 'carry100_1d');
+    const isBorrow = p.analysis && (p.analysis.method === 'borrow100' || p.analysis.method === 'borrow100_1d');
+    const opCls = p.op === '-' ? 'prompt-op--minus' : 'prompt-op--plus';
+    const opSym = p.op === '-' ? '−' : '+';
+
+    let tensVal = quiz.vert.tens;
+    let onesVal = quiz.vert.ones;
+    if (overrideWrongText) {
+      const s = String(overrideWrongText);
+      if (s.length >= 2) {
+        tensVal = s.slice(0, -1);
+        onesVal = s.slice(-1);
+      } else {
+        tensVal = '';
+        onesVal = s;
+      }
+    }
+    const shakeCls = isWrongShake ? ' is-wrong-shake' : '';
+
+    board.innerHTML = `
+      <div class="vboard-card">
+        <div class="vboard-labels">
+          <span></span>
+          <span>十位</span>
+          <span>个位</span>
+        </div>
+
+        <div class="vboard-row vboard-row--top">
+          <span></span>
+          <span class="vboard-digit vboard-digit--tens">
+            ${isBorrow ? `<button type="button" class="vmark-borrow ${quiz.vert.borrowOn ? 'is-on' : ''}" data-vmark="borrow" title="点一下标记退位点（向十位借 1）" aria-pressed="${quiz.vert.borrowOn}">${quiz.vert.borrowOn ? '●' : '○'}</button>` : ''}
+            ${a10 > 0 ? a10 : ''}
+          </span>
+          <span class="vboard-digit">${a1}</span>
+        </div>
+
+        <div class="vboard-row vboard-row--mid">
+          <span class="vboard-op prompt-op ${opCls}">${opSym}</span>
+          <span class="vboard-digit vboard-digit--carry-host">
+            ${b10 > 0 ? b10 : ''}
+            ${isCarry ? `<button type="button" class="vmark-carry ${quiz.vert.carryOn ? 'is-on' : ''}" data-vmark="carry" title="满十点一下亮起进位小 1" aria-pressed="${quiz.vert.carryOn}">1</button>` : ''}
+          </span>
+          <span class="vboard-digit">${b1}</span>
+        </div>
+
+        <div class="vboard-line"></div>
+
+        <div class="vboard-row vboard-row--ans">
+          <span class="vboard-step-tag">${quiz.vert.activeSlot === 'ones' ? '先算个位→' : '再算十位→'}</span>
+          <button type="button" class="vslot ${quiz.vert.activeSlot === 'tens' ? 'is-focused' : ''}${shakeCls}" data-vslot="tens" aria-label="十位输入框">${tensVal || '?'}</button>
+          <button type="button" class="vslot ${quiz.vert.activeSlot === 'ones' ? 'is-focused' : ''}${shakeCls}" data-vslot="ones" aria-label="个位输入框">${onesVal || '?'}</button>
+        </div>
+      </div>
+    `;
+  }
+
   async function startQuizSession(customProblems = null, options = {}) {
     clearInterval(quiz.qTimerId);
     clearTimeout(quiz.nudgeTimerId);
@@ -617,6 +1224,15 @@
     quiz.stage = stage;
     quiz.isRevenge = Boolean(options.isRevenge);
 
+    // 记住主线关卡（切到 daily/adaptive 时保留上一次主线关卡）
+    if (MathEngine.STAGE_ORDER && MathEngine.STAGE_ORDER.includes(stage)) {
+      if (state.lastStage !== stage) {
+        state.lastStage = stage;
+        MathEngine.saveState(state);
+        syncPrefsToCloud({ lastStage: stage });
+      }
+    }
+
     if (Array.isArray(customProblems) && customProblems.length > 0) {
       quiz.problems = customProblems.map((p, i) => ({
         ...p,
@@ -624,6 +1240,8 @@
         analysis: p.analysis || MathEngine.analyzeProblem(p),
         reasonLabel: options.isRevenge ? '🛡️ 错题复仇战 · 这次赢回来！' : (p.reasonLabel || ''),
       }));
+    } else if (stage === 'daily') {
+      quiz.problems = MathEngine.generateDailyMission(state, state.lastStage || 'carry20', 10);
     } else if (stage === 'adaptive') {
       const activeStudent = ApiClient && ApiClient.getActiveStudent();
       if (activeStudent && ApiClient.isBackendAvailable()) {
@@ -651,6 +1269,8 @@
     quiz.combo = 0;
     quiz.maxCombo = 0;
     quiz.lastOp = '';
+    quiz.newlyUnlockedPlanet = null;
+    quiz.todayWasDoneBeforeRound = MathEngine.getTodayGoalProgress(state).done;
     quiz.roundStartTime = Date.now();
     $('#quiz-correct-text').textContent = '0';
     updateComboUI();
@@ -670,6 +1290,7 @@
 
     quiz.locked = false;
     quiz.input = '';
+    quiz.vert = { activeSlot: 'ones', ones: '', tens: '', carryOn: false, borrowOn: false };
     quiz.hintLevel = 0;
     quiz.qStartTime = Date.now();
     quiz.firstKeyMs = 0;
@@ -686,7 +1307,9 @@
     const reasonPill = $('#quiz-reason-pill');
     if (reasonPill) {
       if (p.reasonLabel) {
-        reasonPill.textContent = p.reasonLabel.startsWith('🛡️') ? p.reasonLabel : `🎯 ${p.reasonLabel}`;
+        reasonPill.textContent = (p.reasonLabel.startsWith('🛡️') || p.reasonLabel.startsWith('🔄') || p.reasonLabel.startsWith('🚀') || p.reasonLabel.startsWith('🎁'))
+          ? p.reasonLabel
+          : `🎯 ${p.reasonLabel}`;
         reasonPill.hidden = false;
       } else if (opFlipped) {
         reasonPill.textContent = currMainOp === '-' ? '👀 变「减号 −」啦，看清符号！' : '👀 变「加号 +」啦，看清符号！';
@@ -694,6 +1317,16 @@
       } else {
         reasonPill.hidden = true;
       }
+    }
+
+    // 竖式切换按钮仅在两位数题（第 9~12 关）显示
+    const canVert = MathEngine.supportsVerticalQuiz(p);
+    const vBtn = $('#btn-vertical-toggle');
+    if (vBtn) {
+      vBtn.hidden = !canVert;
+      vBtn.setAttribute('aria-pressed', String(Boolean(canVert && state.verticalMode)));
+      const vLabel = $('#vertical-toggle-label');
+      if (vLabel) vLabel.textContent = state.verticalMode ? '横式算' : '竖式算';
     }
 
     // 切换数字键盘 vs 比大小3大键
@@ -706,7 +1339,7 @@
     $('#quiz-progress-fill').style.setProperty('--pct', `${pct}%`);
     $('#quiz-index-text').textContent = quiz.isRevenge
       ? `复仇 ${quiz.idx + 1} / ${quiz.problems.length}`
-      : `第 ${quiz.idx + 1} / ${quiz.problems.length} 题`;
+      : (quiz.stage === 'daily' ? `任务 ${quiz.idx + 1} / ${quiz.problems.length}` : `第 ${quiz.idx + 1} / ${quiz.problems.length} 题`);
 
     const hintBtn = $('#btn-quiz-hint');
     if (hintBtn) hintBtn.classList.remove('is-nudge');
@@ -724,20 +1357,31 @@
       $('#quiz-sec-text').textContent = `${sec.toFixed(1)}s`;
     }, 100);
 
-    // 温和提醒：按关卡难度延时，到点只让「💡 小提示」按钮柔和呼吸发光，不强行弹窗打断思考、不计入提示惩罚
-    if ($('#chk-auto-hint').checked) {
-      const nudgeMs = (MathEngine.STAGE_NUDGE_MS && MathEngine.STAGE_NUDGE_MS[quiz.stage]) || 8500;
-      quiz.nudgeTimerId = setTimeout(() => {
-        if (quiz.active && !quiz.locked && quiz.hintLevel === 0 && hintBtn) {
-          hintBtn.classList.add('is-nudge');
-        }
-      }, nudgeMs);
-    }
+    // 始终温和延时发光提醒（不弹窗打断、不计惩罚）
+    const nudgeMs = (MathEngine.STAGE_NUDGE_MS && MathEngine.STAGE_NUDGE_MS[quiz.stage]) || 8500;
+    quiz.nudgeTimerId = setTimeout(() => {
+      if (quiz.active && !quiz.locked && quiz.hintLevel === 0 && hintBtn) {
+        hintBtn.classList.add('is-nudge');
+      }
+    }, nudgeMs);
   }
 
   function renderQuizPrompt(overrideSlotText = '', isWrongShake = false, opFlipped = false) {
     const p = quiz.problems[quiz.idx];
     if (!p) return;
+    const promptRow = $('#quiz-prompt-row');
+    const vBoard = $('#quiz-vertical-board');
+
+    if (isVerticalActiveFor(p)) {
+      if (promptRow) promptRow.hidden = true;
+      if (vBoard) vBoard.hidden = false;
+      renderVerticalBoard(overrideSlotText, isWrongShake);
+      return;
+    }
+
+    if (promptRow) promptRow.hidden = false;
+    if (vBoard) vBoard.hidden = true;
+
     const promptEl = $('#quiz-prompt');
     const slotText = overrideSlotText || quiz.input || '?';
     const shakeCls = isWrongShake ? ' is-wrong-shake' : '';
@@ -833,6 +1477,19 @@
       }
     }
     hintVis.hidden = !hintVis.innerHTML.trim();
+
+    // 错题/卡壳随身锦囊：一键直达该题最对口的那一招秘籍
+    const secBtn = $('#btn-hint-secret');
+    if (secBtn && MathEngine.recommendSecretForProblem) {
+      const rec = MathEngine.recommendSecretForProblem(p);
+      if (rec) {
+        secBtn.hidden = false;
+        secBtn.dataset.secretId = rec.id;
+        secBtn.textContent = `🪄 看 30 秒秘籍：${rec.title} →`;
+      } else {
+        secBtn.hidden = true;
+      }
+    }
   }
 
   function evaluateQuizSubmission(rawVal) {
@@ -864,9 +1521,27 @@
       }
       quiz.results[quiz.idx] = isGold ? 'gold' : 'silver';
 
-      if (isGold) {
-        quiz.combo += 1;
-        quiz.maxCombo = Math.max(quiz.maxCombo, quiz.combo);
+      if (isGold || p.isWarmup) {
+        if (isGold) {
+          quiz.combo += 1;
+          quiz.maxCombo = Math.max(quiz.maxCombo, quiz.combo);
+        } else {
+          quiz.combo = 0;
+        }
+        const beforePlanet = MathEngine.getPlanetProgress(state.totalGoldStars || 0).current.id;
+        const bonus = p.isWarmup ? 2 : 1;
+        state.totalGoldStars = (state.totalGoldStars || 0) + bonus;
+        const prefsToSync = { totalGoldStars: state.totalGoldStars };
+        if (p.isWarmup) {
+          state.lastWarmupDate = MathEngine.getTodayStr();
+          prefsToSync.lastWarmupDate = state.lastWarmupDate;
+        }
+        const afterProg = MathEngine.getPlanetProgress(state.totalGoldStars);
+        if (afterProg.current.id !== beforePlanet) {
+          quiz.newlyUnlockedPlanet = afterProg.current;
+        }
+        updatePlanetUI();
+        syncPrefsToCloud(prefsToSync);
       } else {
         quiz.combo = 0;
         if (!quiz.revengeQueue.some((item) => item.id === p.id)) {
@@ -886,7 +1561,7 @@
       );
 
       const activeStudent = ApiClient && ApiClient.getActiveStudent();
-      if (activeStudent && ApiClient.isBackendAvailable()) {
+      if (activeStudent) {
         ApiClient.logAttempt(activeStudent.id, {
           fact_id: p.id,
           a: p.a,
@@ -911,7 +1586,9 @@
       const sec = (elapsedMs / 1000).toFixed(1);
       const isComboMilestone = isGold && (quiz.combo === 3 || quiz.combo === 5 || quiz.combo === 8);
       let praise = '';
-      if (isComboMilestone) {
+      if (p.isWarmup) {
+        praise = '🎁 点火成功！白送 +2 颗启动金星，出发啦！';
+      } else if (isComboMilestone) {
         praise = `🔥 ${quiz.combo} 连击达成！小飞船全速冲刺！`;
       } else if (isGold) {
         const pool = elapsedMs <= 3200 ? PRAISE_GOLD_FAST : PRAISE_GOLD;
@@ -959,6 +1636,7 @@
       clearTimeout(quiz.shakeTimerId);
       quiz.shakeTimerId = setTimeout(() => {
         quiz.input = '';
+        quiz.vert = { ...quiz.vert, activeSlot: 'ones', ones: '', tens: '' };
         quiz.locked = false;
         renderQuizPrompt('', false, false);
       }, 420);
@@ -968,8 +1646,10 @@
   function submitQuizAnswer() {
     if (!quiz.active || quiz.locked) return;
     const p = quiz.problems[quiz.idx];
-    if (!p || p.kind === 'compare' || quiz.input === '') return;
-    evaluateQuizSubmission(quiz.input);
+    if (!p || p.kind === 'compare') return;
+    const valStr = isVerticalActiveFor(p) ? getVerticalInputStr() : quiz.input;
+    if (valStr === '') return;
+    evaluateQuizSubmission(valStr);
   }
 
   function submitCompareAnswer(sym) {
@@ -991,6 +1671,44 @@
     }
     const p = quiz.problems[quiz.idx];
     if (!p || p.kind === 'compare') return;
+
+    // 竖式对齐输入模式：默认先填个位，再自动切到十位！
+    if (isVerticalActiveFor(p)) {
+      if (key === 'enter') {
+        submitQuizAnswer();
+        return;
+      }
+      if (key === 'backspace') {
+        quiz.backspaceCount += 1;
+        if (quiz.vert.activeSlot === 'tens') {
+          if (quiz.vert.tens !== '') {
+            quiz.vert.tens = '';
+          } else {
+            quiz.vert.activeSlot = 'ones';
+            quiz.vert.ones = '';
+          }
+        } else {
+          quiz.vert.ones = '';
+        }
+        ReminderKit.playSound('tap-back', state.soundEnabled);
+        renderVerticalBoard();
+        return;
+      }
+      if (/^\d$/.test(key)) {
+        if (quiz.firstKeyMs === 0) {
+          quiz.firstKeyMs = Date.now() - quiz.qStartTime;
+        }
+        if (quiz.vert.activeSlot === 'ones') {
+          quiz.vert.ones = key;
+          quiz.vert.activeSlot = 'tens';
+        } else {
+          quiz.vert.tens = key;
+        }
+        ReminderKit.playSound('tap', state.soundEnabled);
+        renderVerticalBoard();
+      }
+      return;
+    }
 
     if (key === 'backspace') {
       if (quiz.input.length > 0) {
@@ -1041,11 +1759,23 @@
       if (!prevBest || roundSec < prevBest) {
         state.bestRoundSec[quiz.stage] = roundSec;
         MathEngine.saveState(state);
+        syncPrefsToCloud({ bestRoundSec: state.bestRoundSec });
         isNewPB = Boolean(prevBest);
       }
     }
 
+    const justFinishedToday = !quiz.todayWasDoneBeforeRound && MathEngine.getTodayGoalProgress(state).done;
+    const todayBannerHtml = justFinishedToday
+      ? `<div class="today-done-banner">🎉 <strong>今日 5 分钟任务大功告成！</strong>已点亮今天的星际贴纸（连续 <strong>${MathEngine.getStreakDays(state)}</strong> 天），可以休息保护眼睛，明天再来给飞船充能哦！</div>`
+      : '';
+
+    const planetBannerHtml = quiz.newlyUnlockedPlanet
+      ? `<div class="planet-unlock-banner">🎉 恭喜抵达新星球 <strong>${quiz.newlyUnlockedPlanet.icon} ${quiz.newlyUnlockedPlanet.name}</strong>！已解锁新飞船 <strong>${quiz.newlyUnlockedPlanet.ship} ${quiz.newlyUnlockedPlanet.shipName}</strong>！</div>`
+      : '';
+
     const statsHtml = `
+      ${todayBannerHtml}
+      ${planetBannerHtml}
       <div class="battle-stats-grid">
         <div class="battle-stat is-gold"><strong>⭐ ${goldCount} / ${total}</strong><span>纯金星</span></div>
         <div class="battle-stat is-combo"><strong>🔥 ${quiz.maxCombo}</strong><span>最高连击</span></div>
@@ -1085,10 +1815,14 @@
       const hasNextStage = currIdx >= 0 && currIdx < stageOrder.length - 1;
       buttons = hasNextStage
         ? [
+            { label: '🪐 去太空舱看贴纸', value: 'cabin', cls: 'btn btn-secondary' },
             { label: '🚀 挑战下一关', value: 'next-stage', cls: 'btn btn-accent' },
             { label: '⚡ 再刷一组', value: 'again', cls: 'btn btn-primary', autofocus: true },
           ]
-        : [{ label: '⚡ 再来一组', value: 'again', cls: 'btn btn-primary', autofocus: true }];
+        : [
+            { label: '🪐 去太空舱看贴纸', value: 'cabin', cls: 'btn btn-secondary' },
+            { label: '⚡ 再来一组', value: 'again', cls: 'btn btn-primary', autofocus: true },
+          ];
     }
 
     const revengeCopy = quiz.revengeQueue.slice();
@@ -1096,9 +1830,12 @@
 
     if (choice === 'revenge' && revengeCopy.length > 0) {
       startQuizSession(revengeCopy, { isRevenge: true });
+    } else if (choice === 'cabin') {
+      switchTab('cabin');
     } else if (choice === 'next-stage') {
       const stageOrder = MathEngine.STAGE_ORDER || [];
-      const nextStage = stageOrder[stageOrder.indexOf(quiz.stage) + 1];
+      const currStage = quiz.stage === 'daily' ? (state.lastStage || 'carry20') : quiz.stage;
+      const nextStage = stageOrder[stageOrder.indexOf(currStage) + 1];
       if (nextStage) {
         $('#quiz-stage-select').value = nextStage;
       }
@@ -1476,11 +2213,43 @@
       state.stats = cloud.stats || {};
       state.checkins = cloud.checkins || {};
       state.totalPrintedSheets = cloud.totalPrintedSheets || 0;
+
+      // 合并云端成长偏好（8 招秘籍、累计纯金星、最快纪录、上次关卡、飞船外观）
+      const cp = cloud.student.prefs || {};
+      if (Array.isArray(cp.learnedSecrets)) {
+        state.learnedSecrets = Array.from(new Set([...(state.learnedSecrets || []), ...cp.learnedSecrets]));
+      }
+      if (typeof cp.totalGoldStars === 'number') {
+        state.totalGoldStars = Math.max(state.totalGoldStars || 0, cp.totalGoldStars);
+      }
+      if (cp.bestRoundSec && typeof cp.bestRoundSec === 'object') {
+        state.bestRoundSec = { ...(state.bestRoundSec || {}), ...cp.bestRoundSec };
+      }
+      if (typeof cp.lastStage === 'string' && cp.lastStage) state.lastStage = cp.lastStage;
+      if (typeof cp.activeShip === 'string' && cp.activeShip) state.activeShip = cp.activeShip;
+      if (typeof cp.lastWarmupDate === 'string' && cp.lastWarmupDate) state.lastWarmupDate = cp.lastWarmupDate;
+      if (Array.isArray(cp.shieldUsedDates)) {
+        state.shieldUsedDates = Array.from(new Set([...(state.shieldUsedDates || []), ...cp.shieldUsedDates])).slice(-30);
+      }
+      if (typeof cp.showQuizTimer === 'boolean') state.showQuizTimer = cp.showQuizTimer;
+      if (typeof cp.verticalMode === 'boolean') state.verticalMode = cp.verticalMode;
+
+      if (Array.isArray(cloud.paperSheets) && cloud.paperSheets.length > 0) {
+        const byCode = new Map((state.paperSheets || []).map((s) => [String(s.seedCode), s]));
+        for (const sh of cloud.paperSheets) byCode.set(String(sh.seedCode), sh);
+        state.paperSheets = Array.from(byCode.values())
+          .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+          .slice(0, 20);
+      }
+
       MathEngine.saveState(state);
 
       $('#input-child-name').value = state.childName || '';
       applyKidTheme(state.kidTheme);
       updateHeaderStats();
+      updatePlanetUI();
+      updateTimerToggleUI('0.0s');
+      if (window.LearnHub) window.LearnHub.refresh();
       renderPrintSheet();
       renderHeatmap();
       renderCheckinWall();
@@ -1745,9 +2514,57 @@
   /* ==================== 绑定所有事件监听器 ==================== */
 
   function bindEvents() {
-    // 顶部 Tab 切换
+    // 顶部 Tab 切换 + 家长区次导航
     $$('.tab-btn').forEach((btn) => {
       btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+    $$('.psub-btn').forEach((btn) => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.parentTab));
+    });
+    $('#btn-exit-parent')?.addEventListener('click', () => switchTab('practice'));
+    $('#btn-parent-review')?.addEventListener('click', openPaperReviewDialog);
+    $('#btn-parent-flashcard')?.addEventListener('click', () => openFlashcardDialog($('#quiz-stage-select').value));
+    $('#header-streak')?.addEventListener('click', () => switchTab('cabin'));
+
+    // 太空舱内部交互（飞船换装、一键开始今日任务、连胜保护盾、关闭添桌提示）
+    $('#btn-cabin-go-daily')?.addEventListener('click', () => {
+      const sel = $('#quiz-stage-select');
+      if (sel) sel.value = MathEngine.getTodayGoalProgress(state).done ? (state.lastStage || 'carry20') : 'daily';
+      switchTab('practice');
+      startQuizSession();
+    });
+    $('#cabin-ship-wardrobe')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-ship-icon]');
+      if (!btn || btn.disabled) return;
+      state.activeShip = btn.dataset.shipIcon;
+      MathEngine.saveState(state);
+      syncPrefsToCloud({ activeShip: state.activeShip });
+      ReminderKit.playSound('match', state.soundEnabled);
+      updatePlanetUI();
+      renderCabinView();
+    });
+    $('#btn-use-shield')?.addEventListener('click', () => {
+      if (MathEngine.applyStreakShield(state)) {
+        syncPrefsToCloud({ shieldUsedDates: state.shieldUsedDates });
+        ReminderKit.playSound('celebrate', state.soundEnabled);
+        updateHeaderStats();
+        renderCabinView();
+      }
+    });
+    $('#btn-dismiss-pwa-tip')?.addEventListener('click', () => {
+      state.dismissPwaTip = true;
+      MathEngine.saveState(state);
+      const tip = $('#cabin-pwa-tip');
+      if (tip) tip.hidden = true;
+    });
+
+    // 闯关提示框内「🪄 看 30 秒秘籍」一键直通对应招式
+    $('#btn-hint-secret')?.addEventListener('click', (e) => {
+      const sid = e.currentTarget.dataset.secretId;
+      switchTab('learn');
+      if (sid && window.LearnHub) {
+        window.LearnHub.selectSecret(sid);
+      }
     });
 
     // 音效开关
@@ -1884,6 +2701,7 @@
 
     // 学情诊断与举一反三操作
     $('#btn-diag-refresh').addEventListener('click', refreshDiagnosisView);
+    $('#btn-diag-paper-review')?.addEventListener('click', openPaperReviewDialog);
     $('#btn-adaptive-regen').addEventListener('click', loadAdaptivePreview);
 
     $('#btn-adaptive-quiz').addEventListener('click', () => {
@@ -1970,6 +2788,11 @@
       renderPrintSheet();
     });
 
+    $('#select-sheet-copies')?.addEventListener('change', (e) => {
+      printConfig.copies = Number(e.target.value) || 1;
+      regeneratePrintSheet();
+    });
+
     $('#input-child-name').addEventListener('input', (e) => {
       state.childName = e.target.value.trim();
       MathEngine.saveState(state);
@@ -2002,6 +2825,51 @@
     $('#btn-jump-timer').addEventListener('click', () => switchTab('reminder'));
     $('#btn-open-flashcard-print')?.addEventListener('click', () => openFlashcardDialog(printConfig.stage));
     $('#btn-open-flashcard')?.addEventListener('click', () => openFlashcardDialog($('#quiz-stage-select').value));
+    $('#btn-open-paper-review')?.addEventListener('click', openPaperReviewDialog);
+
+    // 纸质卷错题回录弹窗事件
+    if (paperReviewDialogEl) {
+      paperReviewDialogEl.addEventListener('close', () => { paperReviewDialogEl.returnValue = ''; });
+      $('#pr-sheet-tabs')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-pr-seed]');
+        if (!btn) return;
+        selectPaperReviewSheet(btn.dataset.prSeed);
+      });
+      $('#pr-problem-grid')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-pr-fid]');
+        if (!btn) return;
+        const fid = btn.dataset.prFid;
+        const curr = paperReview.marks[fid] || '';
+        if (curr === '') paperReview.marks[fid] = 'wrong';
+        else if (curr === 'wrong') paperReview.marks[fid] = 'slow';
+        else delete paperReview.marks[fid];
+        ReminderKit.playSound('tap', state.soundEnabled);
+        renderPaperReviewUI();
+      });
+      $('#btn-pr-save')?.addEventListener('click', saveCurrentPaperReview);
+      $('#btn-pr-print-weak')?.addEventListener('click', () => {
+        paperReviewDialogEl.close('');
+        jumpToWeakPrint();
+      });
+    }
+
+    // 星际航行图鉴与飞船换装弹窗事件
+    $('#btn-open-planets')?.addEventListener('click', openPlanetDialog);
+    $('#btn-progress-planet')?.addEventListener('click', openPlanetDialog);
+    $('#btn-brand-planets')?.addEventListener('click', openPlanetDialog);
+    if (planetDialogEl) {
+      planetDialogEl.addEventListener('close', () => { planetDialogEl.returnValue = ''; });
+      $('#ship-wardrobe')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-ship-icon]');
+        if (!btn || btn.disabled) return;
+        state.activeShip = btn.dataset.shipIcon;
+        MathEngine.saveState(state);
+        syncPrefsToCloud({ activeShip: state.activeShip });
+        ReminderKit.playSound('match', state.soundEnabled);
+        updatePlanetUI();
+        renderPlanetDialog();
+      });
+    }
 
     // 课堂 3 分钟闪卡大屏事件
     if (flashcardDialogEl) {
@@ -2054,8 +2922,37 @@
     $('#btn-timer-toggle')?.addEventListener('click', () => {
       state.showQuizTimer = !state.showQuizTimer;
       MathEngine.saveState(state);
+      syncPrefsToCloud({ showQuizTimer: state.showQuizTimer });
       const sec = quiz.active ? `${((Date.now() - quiz.qStartTime) / 1000).toFixed(1)}s` : '0.0s';
       updateTimerToggleUI(sec);
+    });
+    $('#btn-vertical-toggle')?.addEventListener('click', () => {
+      state.verticalMode = !state.verticalMode;
+      MathEngine.saveState(state);
+      syncPrefsToCloud({ verticalMode: state.verticalMode });
+      const vBtn = $('#btn-vertical-toggle');
+      if (vBtn) vBtn.setAttribute('aria-pressed', String(state.verticalMode));
+      const vLabel = $('#vertical-toggle-label');
+      if (vLabel) vLabel.textContent = state.verticalMode ? '横式算' : '竖式算';
+      quiz.input = '';
+      quiz.vert = { activeSlot: 'ones', ones: '', tens: '', carryOn: false, borrowOn: false };
+      renderQuizPrompt();
+    });
+    $('#quiz-vertical-board')?.addEventListener('click', (e) => {
+      const slotBtn = e.target.closest('[data-vslot]');
+      if (slotBtn) {
+        quiz.vert.activeSlot = slotBtn.dataset.vslot;
+        ReminderKit.playSound('tap', state.soundEnabled);
+        renderVerticalBoard();
+        return;
+      }
+      const markBtn = e.target.closest('[data-vmark]');
+      if (markBtn) {
+        if (markBtn.dataset.vmark === 'carry') quiz.vert.carryOn = !quiz.vert.carryOn;
+        else if (markBtn.dataset.vmark === 'borrow') quiz.vert.borrowOn = !quiz.vert.borrowOn;
+        ReminderKit.playSound('tap', state.soundEnabled);
+        renderVerticalBoard();
+      }
     });
     $('#quiz-numpad').addEventListener('click', (e) => {
       const keyBtn = e.target.closest('.num-key');
@@ -2272,15 +3169,28 @@
 
   async function init() {
     $('#input-child-name').value = state.childName || '';
+    // 每日 0 决策：今天还没打卡就自动就绪「🌟 今日 5 分钟任务」（含首题点火热身），已打卡则停在上次主攻关
+    const stageSel = $('#quiz-stage-select');
+    if (stageSel) {
+      const todayDone = MathEngine.getTodayGoalProgress(state).done;
+      if (!todayDone) {
+        stageSel.value = 'daily';
+      } else if (state.lastStage && Array.from(stageSel.options).some((o) => o.value === state.lastStage)) {
+        stageSel.value = state.lastStage;
+      }
+    }
+
     bindEvents();
     applyKidTheme(state.kidTheme || 'sky');
     updateHeaderStats();
+    updatePlanetUI();
     syncPrintControlsFromConfig();
     regeneratePrintSheet();
     if (window.LearnHub) {
       window.LearnHub.init({
         getState: () => state,
         saveState: (next) => MathEngine.saveState(next),
+        onPrefsChanged: (partial) => syncPrefsToCloud(partial),
         onJumpToStage: (stage) => {
           const sel = $('#quiz-stage-select');
           if (sel && Array.from(sel.options).some((o) => o.value === stage)) {
@@ -2304,6 +3214,11 @@
       if (cloudInfo.activeStudent) {
         await pullActiveStudentFromCloud();
       }
+    }
+
+    // 注册离线 PWA Service Worker（断网也能秒开做题玩秘籍）
+    if ('serviceWorker' in navigator && /^https?:$/.test(window.location.protocol)) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
     }
     // 默认首页为极简「闯关」页，不弹顶部横幅干扰小朋友
 
