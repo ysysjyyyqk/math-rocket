@@ -74,6 +74,7 @@ p, li {
 html {
   color-scheme: only light;
   forced-color-adjust: none;
+  overscroll-behavior: none;
   scrollbar-gutter: stable;
   background-color: #faf7f0;
   color: #22262e;
@@ -85,6 +86,7 @@ html {
 body {
   margin: 0;
   min-block-size: 100dvh;
+  overscroll-behavior: none;
   background-color: #faf7f0;
   color: #22262e;
   display: flex;
@@ -1511,7 +1513,33 @@ button:focus-visible {
   font-weight: 800;
 }
 
-/* ==================== 视图 3：极简儿童平板闯关 ==================== */
+/* ==================== 视图 3：极简儿童平板闯关（全比例 100dvh 零滚动自适应） ==================== */
+
+/* 在「闯关」视图下锁死整页高度为精确 100dvh，任何 16:9 / 16:10 / 4:3 横竖屏都不需要上下拖动 */
+body.view-practice {
+  block-size: 100dvh;
+  max-block-size: 100dvh;
+  overflow: clip;
+}
+
+body.view-practice .app-footer {
+  display: none;
+}
+
+body.view-practice .app-main {
+  flex: 1 1 0;
+  min-block-size: 0;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(0.35rem, 1.2dvh, 0.9rem) clamp(0.5rem, 1.4vw, 1.15rem);
+}
+
+body.view-practice #panel-practice:not([hidden]) {
+  flex: 1 1 0;
+  min-block-size: 0;
+  display: flex;
+  flex-direction: column;
+}
 
 .practice-layout {
   display: grid;
@@ -1521,20 +1549,29 @@ button:focus-visible {
 }
 
 .practice-layout--clean {
-  max-inline-size: 1120px;
+  inline-size: 100%;
+  max-inline-size: 1220px;
   margin-inline: auto;
+  flex: 1 1 0;
+  min-block-size: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .quiz-stage-select-lg {
   inline-size: auto;
   max-inline-size: 295px;
-  font-size: 0.95rem;
+  font-size: 0.92rem;
   font-weight: 700;
-  padding-block: 0.48rem;
+  padding-block: 0.42rem;
 }
 
 .quiz-card {
-  padding: 1.15rem 1.3rem 1.35rem;
+  flex: 1 1 0;
+  min-block-size: 0;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(0.55rem, 1.5dvh, 1.15rem) clamp(0.7rem, 1.6vw, 1.25rem);
   border-radius: var(--radius-lg);
   transition: background-color 0.28s ease, border-color 0.28s ease;
   user-select: none;
@@ -1542,32 +1579,33 @@ button:focus-visible {
 }
 
 .quiz-topbar {
+  flex: 0 0 auto;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.7rem 1rem;
-  margin-block-end: 0.85rem;
+  gap: 0.45rem 0.75rem;
+  margin-block-end: clamp(0.35rem, 1dvh, 0.75rem);
 }
 
 .quiz-title-group {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.65rem 0.9rem;
+  gap: 0.45rem 0.7rem;
 }
 
 .quiz-title-group h2 {
   margin: 0;
-  font-size: 1.2rem;
+  font-size: 1.15rem;
   font-weight: 800;
 }
 
 .theme-switcher {
   display: inline-flex;
   align-items: center;
-  gap: 0.28rem;
-  padding: 0.22rem;
+  gap: 0.22rem;
+  padding: 0.2rem;
   border-radius: 999px;
   background-color: #f2ede2;
 }
@@ -1575,13 +1613,13 @@ button:focus-visible {
 .theme-pill {
   border: 0;
   background-color: #f2ede2;
-  padding: 0.32rem 0.75rem;
+  padding: 0.26rem 0.65rem;
   border-radius: 999px;
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 700;
   color: #5f6672;
   cursor: pointer;
-  min-block-size: 32px;
+  min-block-size: 30px;
   white-space: nowrap;
   transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
 }
@@ -1596,7 +1634,7 @@ button:focus-visible {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.45rem;
 }
 
 .quiz-controls-inline select {
@@ -1607,37 +1645,40 @@ button:focus-visible {
 
 /* 飞船飞行轨道进度条 & 集星槽 */
 .rocket-track-wrap {
-  margin-block-end: 0.95rem;
+  flex: 0 0 auto;
+  margin-block-end: clamp(0.35rem, 1.1dvh, 0.8rem);
 }
 
 .quiz-status-row {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
-  margin-block-end: 0.55rem;
-  font-size: 0.92rem;
+  gap: 0.4rem;
+  margin-block-end: clamp(0.25rem, 0.7dvh, 0.48rem);
+  font-size: 0.86rem;
   font-variant-numeric: tabular-nums;
 }
 
 .status-chip {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
-  padding: 0.22rem 0.7rem;
+  gap: 0.25rem;
+  padding: 0.18rem 0.6rem;
   border-radius: 999px;
   background-color: #f3eee3;
   color: #2c3340;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .star-collector {
   display: inline-flex;
   align-items: center;
-  gap: 0.22rem;
-  font-size: 1.15rem;
+  gap: 0.16rem;
+  font-size: clamp(0.92rem, 1.8vw, 1.15rem);
   line-height: 1;
+  overflow: hidden;
 }
 
 .star-slot {
@@ -1654,7 +1695,7 @@ button:focus-visible {
 
 .quiz-progress-bar {
   position: relative;
-  block-size: 14px;
+  block-size: clamp(9px, 1.6dvh, 13px);
   border-radius: 999px;
   background: rgb(34 38 46 / 0.09);
   overflow: visible;
@@ -1671,10 +1712,10 @@ button:focus-visible {
 
 .progress-rocket {
   position: absolute;
-  inset-inline-end: -10px;
+  inset-inline-end: -9px;
   inset-block-start: 50%;
   transform: translateY(-54%) rotate(45deg);
-  font-size: 1.35rem;
+  font-size: clamp(1rem, 2.2dvh, 1.3rem);
   filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.18));
 }
 
@@ -1683,18 +1724,22 @@ button:focus-visible {
   inset-inline-end: -2px;
   inset-block-start: 50%;
   transform: translateY(-54%);
-  font-size: 1.15rem;
+  font-size: clamp(0.95rem, 2dvh, 1.15rem);
 }
 
-/* ==================== 儿童三大护眼童趣背景主题 ==================== */
+/* ==================== 儿童三大护眼童趣背景主题（具有确定高度，启用 size 容器查询） ==================== */
 
 .quiz-stage {
   position: relative;
+  flex: 1 1 0;
+  min-block-size: 0;
+  display: flex;
+  flex-direction: column;
   overflow: clip;
-  border-radius: 22px;
-  padding: clamp(1.15rem, 2.5vw, 2rem);
+  border-radius: 20px;
+  padding: clamp(0.55rem, 2dvh, 1.5rem) clamp(0.7rem, 2vw, 1.8rem);
   border: 2px solid transparent;
-  container: quiz-arena / inline-size;
+  container: quiz-arena / size;
   transition: background 0.35s ease, border-color 0.35s ease;
 }
 
@@ -1865,48 +1910,50 @@ button:focus-visible {
   }
 }
 
-/* 舞台内部布局：默认单列（手机与平板竖屏舒展上下排版），横屏宽屏切左右黄金双栏 */
+/* 舞台内部布局：按容器真实宽/高 (cqi/cqh) 全自动等比适配，16:9 / 4:3 横竖屏均零滚动 */
 .quiz-arena {
   position: relative;
   z-index: 2;
+  flex: 1 1 0;
+  min-block-size: 0;
+  block-size: 100%;
   display: grid;
   grid-template-columns: 1fr;
-  gap: 1.25rem;
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: clamp(8px, 2.2cqh, 22px);
   align-items: center;
 }
 
-@media (orientation: landscape) and (min-width: 760px) {
+/* 横屏（含 16:9 手机横屏、16:9 平板横屏、4:3 平板横屏、桌面宽屏）：强制左右双栏并撑满高度 */
+@media (orientation: landscape) and (min-width: 560px) {
   .quiz-arena {
-    grid-template-columns: minmax(0, 1.12fr) minmax(290px, 0.88fr);
-    gap: 1.5rem;
-  }
-}
-
-/* 宽屏桌面非竖屏 */
-@media (min-width: 1024px) and (min-aspect-ratio: 11/10) {
-  .quiz-arena {
-    grid-template-columns: minmax(0, 1.15fr) minmax(300px, 0.85fr);
-    gap: 1.65rem;
+    grid-template-columns: minmax(0, 1.15fr) minmax(220px, 0.85fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: clamp(10px, 2.5cqi, 28px);
+    align-items: stretch;
   }
 }
 
 .quiz-main-col {
+  block-size: 100%;
+  min-block-size: 0;
+  min-inline-size: 0;
   display: flex;
   flex-direction: column;
+  justify-content: center;
   align-items: center;
-  gap: 0.95rem;
-  min-inline-size: 0;
+  gap: clamp(4px, 1.8cqh, 14px);
 }
 
 .quiz-reason-pill {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  padding: 0.25rem 0.85rem;
+  padding: 0.18rem 0.75rem;
   border-radius: 999px;
-  font-size: 0.84rem;
+  font-size: clamp(0.72rem, 2.2cqh, 0.86rem);
   font-weight: 800;
-  background: rgb(255 255 255 / 0.88);
+  background-color: #ffffff;
   border: 1.5px solid var(--slot-border);
   color: var(--slot-text);
 }
@@ -1917,34 +1964,36 @@ button:focus-visible {
 
 .quiz-prompt-row {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: center;
-  gap: 0.75rem 1rem;
+  gap: 0.5rem;
+  max-inline-size: 100%;
 }
 
 .quiz-prompt {
   font-family: var(--font-math);
-  font-size: clamp(3rem, 7.2cqi, 5.2rem);
+  font-size: clamp(2rem, min(9.5cqi, 15.5cqh), 5.2rem);
   font-weight: 900;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
   color: var(--stage-text);
   display: inline-flex;
   align-items: center;
-  gap: 0.35em;
-  line-height: 1.1;
+  gap: 0.3em;
+  line-height: 1.08;
+  white-space: nowrap;
   text-shadow: 0 2px 0 rgb(255 255 255 / 0.25);
 }
 
 .quiz-answer-slot {
   display: inline-grid;
   place-items: center;
-  min-inline-size: clamp(86px, 14cqi, 124px);
-  block-size: clamp(72px, 12cqi, 100px);
-  padding-inline: 0.3em;
-  border-radius: 20px;
-  border: 4px solid var(--slot-border);
-  background: var(--slot-bg);
+  min-inline-size: clamp(64px, min(16cqi, 22cqh), 132px);
+  block-size: clamp(50px, min(14cqi, 19cqh), 106px);
+  padding-inline: 0.26em;
+  border-radius: clamp(12px, 3cqh, 20px);
+  border: 3.5px solid var(--slot-border);
+  background-color: var(--slot-bg);
   color: var(--slot-text);
   box-shadow: 0 6px 18px rgb(36 120 204 / 0.18);
   animation: slot-pulse 2.2s ease-in-out infinite;
@@ -1957,12 +2006,13 @@ button:focus-visible {
 
 .speak-q-btn {
   border-radius: 999px;
-  padding: 0.5rem 1.05rem;
+  padding: clamp(0.28rem, 1cqh, 0.5rem) clamp(0.72rem, 1.8cqi, 1.05rem);
   border: 2px solid var(--key-border);
-  background: var(--key-bg);
+  background-color: var(--key-bg);
   color: var(--key-text);
-  font-size: 0.95rem;
+  font-size: clamp(0.78rem, 2.4cqh, 0.96rem);
   font-weight: 800;
+  min-block-size: clamp(32px, 6.8cqh, 44px);
   box-shadow: 0 3px 0 var(--key-shadow);
   transition: transform 0.1s ease;
 }
@@ -1973,22 +2023,23 @@ button:focus-visible {
 }
 
 .quiz-feedback {
-  min-block-size: 2rem;
-  font-size: clamp(1.08rem, 2.3cqi, 1.35rem);
+  min-block-size: clamp(1.35rem, 3.8cqh, 2rem);
+  font-size: clamp(0.84rem, min(3.2cqi, 3.4cqh), 1.3rem);
   font-weight: 800;
   text-align: center;
-  padding: 0.2rem 0.9rem;
+  padding: 0.14rem 0.75rem;
   border-radius: 999px;
+  line-height: 1.3;
 }
 
 .quiz-feedback.is-good {
   color: #117a4d;
-  background: rgb(225 250 237 / 0.92);
+  background-color: #e1faed;
 }
 
 .quiz-feedback.is-oops {
   color: #b52b2b;
-  background: rgb(254 234 234 / 0.92);
+  background-color: #feeaea;
 }
 
 .quiz-hint-bar {
@@ -1996,51 +2047,54 @@ button:focus-visible {
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 0.75rem 1rem;
+  gap: 0.45rem 0.75rem;
 }
 
 .btn-hint {
-  background: #fff4d2;
+  background-color: #fff4d2;
   border: 2px solid #f0be5b;
   color: #7c4900;
   border-radius: 999px;
-  padding: 0.5rem 1.15rem;
-  font-size: 0.95rem;
+  padding: clamp(0.28rem, 1cqh, 0.5rem) clamp(0.78rem, 2cqi, 1.15rem);
+  font-size: clamp(0.78rem, 2.4cqh, 0.96rem);
   font-weight: 800;
+  min-block-size: clamp(32px, 6.8cqh, 44px);
   box-shadow: 0 3px 0 #e0aa40;
 }
 
 .btn-hint:hover {
-  background: #ffecb3;
+  background-color: #ffecb3;
 }
 
 .inline-switch {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  font-size: 0.88rem;
+  gap: 0.35rem;
+  font-size: clamp(0.74rem, 2.2cqh, 0.88rem);
   font-weight: 600;
   color: var(--stage-muted);
   cursor: pointer;
 }
 
 .inline-switch input {
-  inline-size: 18px;
-  block-size: 18px;
+  inline-size: 16px;
+  block-size: 16px;
   accent-color: var(--primary);
 }
 
 .quiz-hint-box {
   inline-size: 100%;
-  max-inline-size: 520px;
-  background: var(--hint-bg);
-  border: 2.5px dashed var(--hint-border);
-  border-radius: 18px;
-  padding: 0.9rem 1.1rem;
+  max-inline-size: 500px;
+  max-block-size: 38cqh;
+  overflow: auto;
+  background-color: var(--hint-bg);
+  border: 2px dashed var(--hint-border);
+  border-radius: 14px;
+  padding: clamp(0.38rem, 1.3cqh, 0.8rem) clamp(0.6rem, 1.8cqi, 1rem);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.65rem;
+  gap: clamp(0.25rem, 0.9cqh, 0.55rem);
 }
 
 .quiz-hint-box[hidden] {
@@ -2048,54 +2102,66 @@ button:focus-visible {
 }
 
 .quiz-hint-text {
-  font-size: clamp(1.02rem, 2.2cqi, 1.24rem);
+  font-size: clamp(0.78rem, min(2.8cqi, 2.9cqh), 1.14rem);
   font-weight: 800;
   color: var(--hint-text);
   text-align: center;
+  line-height: 1.35;
 }
 
 .quiz-hint-visual {
   color-scheme: only light;
   background-color: #ffffff;
   color: #1a1d24;
-  padding: 0.55rem 0.85rem;
-  border-radius: 12px;
-  border: 1px solid rgb(0 0 0 / 0.08);
+  padding: clamp(0.25rem, 0.8cqh, 0.5rem) clamp(0.45rem, 1.2cqi, 0.8rem);
+  border-radius: 10px;
+  border: 1px solid #e4ddd0;
+  max-inline-size: 100%;
 }
 
-.quiz-hint-visual .branch-svg {
-  max-inline-size: 240px;
+.quiz-hint-visual svg {
+  max-block-size: clamp(46px, 18cqh, 118px);
+  inline-size: auto;
+  max-inline-size: 100%;
 }
 
-/* 右栏：平板超大软糖触控数字键盘 */
+/* 右栏/下栏：高度完全按可用空间 4 行等分的超大触控数字键盘（永不截断） */
 .quiz-pad-col {
-  display: flex;
-  justify-content: center;
+  block-size: 100%;
+  min-block-size: 0;
   inline-size: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .numpad {
   inline-size: 100%;
-  max-inline-size: 400px;
+  block-size: 100%;
+  max-inline-size: min(100%, 440px);
+  max-block-size: min(100%, 410px);
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-auto-rows: 1fr;
-  gap: 0.72rem;
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  gap: clamp(6px, 1.6cqh, 12px);
 }
 
 .num-key {
-  min-block-size: clamp(64px, 9.5dvh, 84px);
-  padding: 0.5rem 0.35rem;
-  border-radius: 18px;
+  min-block-size: 0;
+  block-size: 100%;
+  padding: 0.2rem;
+  border-radius: clamp(12px, 2.8cqh, 18px);
   border: 2px solid var(--key-border);
-  background: var(--key-bg);
+  background-color: var(--key-bg);
   color: var(--key-text);
   font-family: var(--font-math);
-  font-size: clamp(1.75rem, 3.2vw, 2.25rem);
+  font-size: clamp(1.25rem, min(6.2cqh, 6.5cqi), 2.35rem);
   font-weight: 900;
   white-space: nowrap;
+  display: grid;
+  place-items: center;
   cursor: pointer;
-  box-shadow: 0 5px 0 var(--key-shadow);
+  box-shadow: 0 4px 0 var(--key-shadow);
   transition: transform 0.07s ease, box-shadow 0.07s ease, filter 0.12s ease;
 }
 
@@ -2104,24 +2170,24 @@ button:focus-visible {
 }
 
 .num-key:active {
-  transform: translateY(4px);
+  transform: translateY(3px);
   box-shadow: 0 1px 0 var(--key-shadow);
 }
 
 .num-key--clear {
-  font-size: clamp(0.98rem, 1.8vw, 1.18rem);
-  background: #fff1ec;
+  font-size: clamp(0.84rem, min(3.4cqh, 3.8cqi), 1.18rem);
+  background-color: #fff1ec;
   border-color: #f3b5a1;
   color: #be3f19;
-  box-shadow: 0 5px 0 #e69d85;
+  box-shadow: 0 4px 0 #e69d85;
 }
 
 .num-key--submit {
-  font-size: clamp(1.08rem, 2vw, 1.28rem);
+  font-size: clamp(0.92rem, min(3.8cqh, 4.2cqi), 1.28rem);
   background: linear-gradient(180deg, #27b97c, #1ca36a);
   border-color: #168c5a;
   color: #ffffff;
-  box-shadow: 0 5px 0 #127148;
+  box-shadow: 0 4px 0 #127148;
 }
 
 .num-key--submit:hover {
@@ -2139,61 +2205,19 @@ body.is-kid-focus #heatmap-card {
 
 body.is-kid-focus .app-main {
   max-inline-size: none;
-  padding: max(0.75rem, env(safe-area-inset-top, 0px))
-    max(1rem, env(safe-area-inset-right, 0px))
-    max(0.9rem, env(safe-area-inset-bottom, 0px))
-    max(1rem, env(safe-area-inset-left, 0px));
-  min-block-size: 100dvh;
-  display: flex;
-  flex-direction: column;
+  padding: max(0.45rem, env(safe-area-inset-top, 0px))
+    max(0.75rem, env(safe-area-inset-right, 0px))
+    max(0.55rem, env(safe-area-inset-bottom, 0px))
+    max(0.75rem, env(safe-area-inset-left, 0px));
 }
 
-body.is-kid-focus #panel-practice,
-body.is-kid-focus .practice-layout {
-  flex: 1 1 auto;
-  display: flex;
-  flex-direction: column;
-}
-
-body.is-kid-focus .quiz-card {
-  flex: 1 1 auto;
-  display: flex;
-  flex-direction: column;
-  padding: 1rem 1.25rem 1.25rem;
-}
-
-body.is-kid-focus .quiz-stage {
-  flex: 1 1 auto;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-}
-
-body.is-kid-focus .quiz-prompt {
-  font-size: clamp(3.6rem, 8.5cqi, 6.2rem);
-}
-
-body.is-kid-focus .quiz-answer-slot {
-  min-inline-size: clamp(104px, 16cqi, 146px);
-  block-size: clamp(86px, 13cqi, 118px);
+body.is-kid-focus .practice-layout--clean {
+  max-inline-size: none;
 }
 
 body.is-kid-focus .numpad {
-  max-inline-size: 440px;
-  gap: 0.85rem;
-}
-
-body.is-kid-focus .num-key {
-  min-block-size: clamp(72px, 11.5dvh, 96px);
-  font-size: clamp(2rem, 3.8vw, 2.6rem);
-}
-
-body.is-kid-focus .num-key--clear {
-  font-size: clamp(1.05rem, 1.9vw, 1.25rem);
-}
-
-body.is-kid-focus .num-key--submit {
-  font-size: clamp(1.15rem, 2.1vw, 1.38rem);
+  max-inline-size: min(100%, 480px);
+  max-block-size: min(100%, 460px);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -3010,7 +3034,7 @@ dialog::backdrop {
   margin: 0;
 }
 
-/* ==================== 响应式与平板横/竖屏专项比例适配 ==================== */
+/* ==================== 响应式与 16:9 / 4:3 横竖屏专项适配 ==================== */
 
 /* 平板通用（<= 1180px）：收紧顶栏避免换行占掉高度 */
 @media (max-width: 1180px) {
@@ -3019,23 +3043,35 @@ dialog::backdrop {
   }
 
   .header-inner {
-    padding: 0.55rem 0.9rem;
-    gap: 0.55rem 0.8rem;
+    padding: 0.45rem 0.8rem;
+    gap: 0.45rem 0.7rem;
+  }
+
+  .brand-icon {
+    inline-size: 34px;
+    block-size: 34px;
+    font-size: 1.15rem;
+  }
+
+  .brand-copy h1 {
+    font-size: 1.02rem;
   }
 
   .tab-btn {
-    padding: 0.42rem 0.72rem;
-    font-size: 0.86rem;
+    padding: 0.36rem 0.65rem;
+    font-size: 0.84rem;
+    min-block-size: 36px;
   }
 
   .tab-btn--hero {
-    padding: 0.48rem 1.08rem;
-    font-size: 0.96rem;
+    padding: 0.4rem 0.98rem;
+    font-size: 0.94rem;
   }
 
   .pill-stat {
-    padding: 0.32rem 0.62rem;
-    font-size: 0.78rem;
+    padding: 0.26rem 0.56rem;
+    font-size: 0.76rem;
+    min-block-size: 34px;
   }
 
   .print-workspace {
@@ -3044,133 +3080,184 @@ dialog::backdrop {
   }
 }
 
-/* 平板横屏（如 iPad 1024×768 / 1180×820 / 安卓平板 1280×800）：保证一屏完整、底部按键不被截断 */
-@media (orientation: landscape) and (max-height: 860px) and (min-width: 760px) {
-  .app-main {
-    padding: 0.65rem 1rem 0.75rem;
+/* 16:9 平板横屏 & 矮屏横屏（高度 <= 680px，如 1280×720 / 1024×576 / 960×540 / 手机横屏）：极致压缩顶栏，把高度全部让给闯关区 */
+@media (orientation: landscape) and (max-height: 680px) {
+  .header-inner {
+    padding: 0.32rem 0.7rem;
+    flex-wrap: nowrap;
   }
 
-  .quiz-card {
-    padding: 0.8rem 1.1rem 0.95rem;
+  .brand-copy h1 {
+    font-size: 0.94rem;
+  }
+
+  #sound-label {
+    display: none;
   }
 
   .quiz-topbar {
-    margin-block-end: 0.55rem;
-    gap: 0.45rem 0.75rem;
+    flex-wrap: nowrap;
+    margin-block-end: 0.3rem;
+  }
+
+  .quiz-stage-select-lg {
+    max-inline-size: 220px;
+    font-size: 0.82rem;
+    padding: 0.28rem 0.5rem;
+    min-block-size: 34px;
+  }
+
+  .quiz-topbar .btn-sm {
+    padding: 0.26rem 0.56rem;
+    font-size: 0.78rem;
+    min-block-size: 34px;
+  }
+
+  .theme-pill {
+    padding: 0.2rem 0.48rem;
+    font-size: 0.74rem;
+    min-block-size: 28px;
   }
 
   .rocket-track-wrap {
-    margin-block-end: 0.6rem;
+    margin-block-end: 0.3rem;
+  }
+
+  .quiz-status-row {
+    font-size: 0.78rem;
+    margin-block-end: 0.2rem;
   }
 
   .quiz-stage {
-    padding: clamp(0.85rem, 2dvh, 1.35rem) clamp(1rem, 2vw, 1.65rem);
+    padding: 0.45rem 0.85rem;
+    border-radius: 16px;
   }
 
-  .quiz-prompt {
-    font-size: clamp(2.8rem, 6.2cqi, 4.6rem);
-  }
-
-  .quiz-answer-slot {
-    min-inline-size: clamp(82px, 12cqi, 114px);
-    block-size: clamp(66px, 10dvh, 90px);
-  }
-
-  .numpad {
-    max-inline-size: 375px;
-    gap: 0.55rem;
-  }
-
-  .num-key {
-    min-block-size: clamp(54px, 9.6dvh, 76px);
-    font-size: clamp(1.55rem, 2.8vw, 2.05rem);
-  }
-
-  body.is-kid-focus .num-key {
-    min-block-size: clamp(66px, 12dvh, 88px);
-  }
-
-  .app-footer {
-    padding: 0.5rem 1rem 0.75rem;
+  .decor-item {
+    font-size: 1.5rem;
   }
 }
 
-/* 平板竖屏（如 iPad 768×1024 / 820×1180 / 安卓平板 800×1280）：上下舒展充满整屏，大字大键盘 */
-@media (orientation: portrait) and (min-width: 640px) {
-  .app-main {
-    padding: 0.85rem 1rem;
-    display: flex;
-    flex-direction: column;
+/* 16:9 手机极矮横屏（高度 <= 450px，如 844×390 / 667×375）：隐藏冗余装饰，确保零滚动 */
+@media (orientation: landscape) and (max-height: 450px) {
+  .brand-copy,
+  .quiz-progress-bar,
+  .stage-bg-decor {
+    display: none;
   }
 
-  #panel-practice:not([hidden]) {
-    flex: 1 1 auto;
-    display: flex;
-    flex-direction: column;
+  .header-inner {
+    padding: 0.22rem 0.55rem;
   }
 
-  .practice-layout--clean {
-    inline-size: 100%;
-    flex: 1 1 auto;
-    display: flex;
-    flex-direction: column;
+  .tab-btn {
+    padding: 0.24rem 0.5rem;
+    font-size: 0.76rem;
+    min-block-size: 30px;
+  }
+
+  .tab-btn--hero {
+    padding: 0.26rem 0.75rem;
+    font-size: 0.82rem;
+  }
+
+  .pill-stat {
+    padding: 0.18rem 0.42rem;
+    font-size: 0.7rem;
+    min-block-size: 28px;
   }
 
   .quiz-card {
-    flex: 1 1 auto;
-    display: flex;
-    flex-direction: column;
-    padding: 1rem 1.2rem 1.2rem;
+    padding: 0.35rem 0.6rem;
   }
 
-  .quiz-stage {
-    flex: 1 1 auto;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    padding: 1.5rem 1.35rem;
+  .quiz-topbar {
+    margin-block-end: 0.2rem;
   }
 
-  .quiz-arena {
-    gap: 1.75rem;
+  .rocket-track-wrap {
+    margin-block-end: 0.18rem;
   }
 
-  .quiz-prompt {
-    font-size: clamp(3.6rem, 10vw, 5.2rem);
+  .quiz-hint-box {
+    max-block-size: 32cqh;
   }
 
-  .quiz-answer-slot {
-    min-inline-size: clamp(102px, 16vw, 134px);
-    block-size: clamp(84px, 12vw, 108px);
-  }
-
-  .numpad {
-    max-inline-size: 500px;
-    gap: 0.85rem;
-  }
-
-  .num-key {
-    min-block-size: clamp(72px, 8.2dvh, 92px);
-    font-size: clamp(1.9rem, 4vw, 2.4rem);
+  .quiz-hint-visual {
+    display: none;
   }
 }
 
-/* 中等宽度与平板竖屏：顶栏两行整洁排布、其余多列视图自动单列 */
-@media (max-width: 960px) {
+/* 竖屏（平板竖屏 768×1024 / 820×1180 / 720×1280 与 手机竖屏 390×844）：
+   原生 App 体验——顶部超精简标题栏 + 底部固定 App Tab 导航栏 + 中间 100% 占满无滚动 */
+@media (orientation: portrait) {
   .header-inner {
     justify-content: space-between;
-  }
-
-  .main-tabs {
-    order: 3;
-    inline-size: 100%;
-    display: grid;
-    grid-template-columns: 1.35fr 1fr 1fr 1fr 1fr;
-    gap: 0.3rem;
+    padding: max(0.45rem, env(safe-area-inset-top, 0px)) 0.8rem 0.45rem;
   }
 
   .header-badges {
     margin-inline-start: 0;
+  }
+
+  /* 底部固定原生 App 标签栏 */
+  .main-tabs {
+    position: fixed;
+    inset-inline: 0;
+    inset-block-end: 0;
+    z-index: 40;
+    border-radius: 0;
+    border: 0;
+    border-block-start: 1px solid var(--border);
+    background-color: #ffffff;
+    box-shadow: 0 -4px 18px rgb(34 38 46 / 0.08);
+    padding: 0.36rem 0.5rem max(0.42rem, env(safe-area-inset-bottom, 0px));
+    display: grid;
+    grid-template-columns: 1.35fr 1fr 1fr 1fr 1fr;
+    gap: 0.32rem;
+  }
+
+  .main-tabs .tab-btn {
+    flex-direction: column;
+    gap: 0.1rem;
+    padding: 0.32rem 0.2rem;
+    font-size: 0.76rem;
+    border-radius: 12px;
+    background-color: #ffffff;
+  }
+
+  .main-tabs .tab-btn span[aria-hidden="true"] {
+    font-size: 1.15rem;
+    line-height: 1;
+  }
+
+  .main-tabs .tab-btn--hero {
+    font-size: 0.82rem;
+    background-color: #fff0e9;
+  }
+
+  .main-tabs .tab-btn--hero.is-active {
+    background: linear-gradient(135deg, #ff7a45, #e85d2a);
+    color: #ffffff;
+  }
+
+  /* 为底部固定 Tab 栏预留底部空间，防止遮挡任何内容或按钮 */
+  body:not(.is-kid-focus) .app-main {
+    padding-block-end: calc(68px + env(safe-area-inset-bottom, 0px));
+  }
+
+  body.view-practice:not(.is-kid-focus) .app-main {
+    padding-block-end: calc(68px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .quiz-arena {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1.05fr);
+  }
+
+  .numpad {
+    max-inline-size: min(100%, 500px);
+    max-block-size: min(100%, 400px);
   }
 
   .print-workspace,
@@ -3188,87 +3275,45 @@ dialog::backdrop {
 }
 
 /* 手机竖屏（<= 639px）：全宽紧凑适配、不溢出 */
-@media (max-width: 639px) {
-  .app-main {
-    padding: 0.65rem 0.65rem 1rem;
-  }
-
+@media (max-width: 639px) and (orientation: portrait) {
   .header-inner {
-    padding: 0.5rem 0.65rem;
-    gap: 0.45rem;
-  }
-
-  .brand-icon {
-    inline-size: 34px;
-    block-size: 34px;
-    font-size: 1.15rem;
-  }
-
-  .brand-copy h1 {
-    font-size: 1rem;
+    padding: max(0.38rem, env(safe-area-inset-top, 0px)) 0.6rem 0.38rem;
+    gap: 0.35rem;
   }
 
   #sound-label {
     display: none;
   }
 
-  .tab-btn {
-    padding: 0.42rem 0.25rem;
-    font-size: 0.8rem;
-    gap: 0.2rem;
-  }
-
-  .tab-btn--hero {
-    padding: 0.44rem 0.35rem;
-    font-size: 0.88rem;
-  }
-
   .quiz-card {
-    padding: 0.8rem 0.75rem 0.9rem;
+    padding: 0.5rem 0.55rem 0.6rem;
     border-radius: 16px;
   }
 
   .quiz-stage-select-lg {
-    inline-size: 100%;
+    flex: 1 1 0;
+    min-inline-size: 0;
     max-inline-size: none;
+    font-size: 0.82rem;
+    padding: 0.28rem 0.45rem;
   }
 
   .quiz-title-group,
   .quiz-controls-inline {
     inline-size: 100%;
+    flex-wrap: nowrap;
     justify-content: space-between;
   }
 
   .quiz-stage {
-    padding: 1rem 0.75rem;
-    border-radius: 16px;
-  }
-
-  .quiz-prompt {
-    font-size: clamp(2.35rem, 11vw, 3.25rem);
-  }
-
-  .quiz-answer-slot {
-    min-inline-size: 74px;
-    block-size: 62px;
+    padding: 0.55rem;
     border-radius: 14px;
-    border-width: 3px;
   }
 
   .numpad {
     max-inline-size: 100%;
-    gap: 0.52rem;
-  }
-
-  .num-key {
-    min-block-size: clamp(54px, 7.6dvh, 66px);
-    border-radius: 14px;
-    font-size: 1.55rem;
-  }
-
-  .num-key--clear,
-  .num-key--submit {
-    font-size: 0.92rem;
+    max-block-size: 100%;
+    gap: 0.45rem;
   }
 
   .heatmap-grid {

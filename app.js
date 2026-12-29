@@ -91,6 +91,7 @@
   /* ==================== 顶部导航 & 全局状态刷新 ==================== */
 
   function switchTab(tabName) {
+    document.body.classList.toggle('view-practice', tabName === 'practice');
     if (tabName !== 'practice') {
       setKidFocusMode(false);
     } else {
