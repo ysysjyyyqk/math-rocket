@@ -3,6 +3,9 @@
    ========================================================================== */
 
 :root {
+  color-scheme: only light;
+  forced-color-adjust: none;
+
   --bg: #faf7f0;
   --surface: #ffffff;
   --surface-soft: #fffbf2;
@@ -69,9 +72,11 @@ p, li {
 }
 
 html {
+  color-scheme: only light;
+  forced-color-adjust: none;
   scrollbar-gutter: stable;
-  background-color: var(--bg);
-  color: var(--text);
+  background-color: #faf7f0;
+  color: #22262e;
   font-family: var(--font-sans);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -80,6 +85,8 @@ html {
 body {
   margin: 0;
   min-block-size: 100dvh;
+  background-color: #faf7f0;
+  color: #22262e;
   display: flex;
   flex-direction: column;
 }
@@ -114,9 +121,10 @@ select {
   position: sticky;
   inset-block-start: 0;
   z-index: 20;
-  background: rgb(255 255 255 / 0.92);
-  backdrop-filter: blur(10px);
+  background-color: #ffffff;
+  color: #22262e;
   border-block-end: 1px solid var(--border);
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
 }
 
 .header-inner {
@@ -173,7 +181,7 @@ select {
 
 .tab-btn {
   border: 0;
-  background: transparent;
+  background-color: #faf7f0;
   padding: 0.48rem 0.92rem;
   border-radius: 10px;
   font-size: 0.9rem;
@@ -182,7 +190,9 @@ select {
   cursor: pointer;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.36rem;
+  white-space: nowrap;
   transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, transform 0.12s ease;
 }
 
@@ -312,7 +322,9 @@ button.pill-stat:hover {
 }
 
 .card {
-  background: var(--surface);
+  color-scheme: only light;
+  background-color: #ffffff;
+  color: #22262e;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   padding: 1.1rem 1.2rem;
@@ -416,12 +428,13 @@ button.pill-stat:hover {
 }
 
 .btn-ghost {
-  background: transparent;
+  background-color: #f4f0e6;
+  border-color: #e4dccb;
   color: var(--text-muted);
 }
 
 .btn-ghost:hover {
-  background: rgb(34 38 46 / 0.06);
+  background-color: #ebe4d6;
   color: var(--text);
 }
 
@@ -433,6 +446,7 @@ button.pill-stat:hover {
 }
 
 .field label,
+.field-label,
 .sub-option label {
   font-size: 0.82rem;
   font-weight: 600;
@@ -440,13 +454,16 @@ button.pill-stat:hover {
 }
 
 input[type="text"],
+input[type="password"],
 input[type="time"],
 select {
+  color-scheme: only light;
   inline-size: 100%;
   padding: 0.5rem 0.72rem;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
-  background: var(--surface);
+  background-color: #ffffff;
+  color: #22262e;
   font-size: 0.88rem;
 }
 
@@ -676,10 +693,11 @@ button:focus-visible {
 }
 
 .a4-sheet {
+  color-scheme: only light;
   inline-size: 100%;
   max-inline-size: 820px;
   min-block-size: 1040px;
-  background: #ffffff;
+  background-color: #ffffff;
   border: 1px solid #dfd7c7;
   border-radius: 6px;
   box-shadow: var(--shadow-paper);
@@ -1523,28 +1541,29 @@ button:focus-visible {
 .theme-switcher {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.28rem;
   padding: 0.22rem;
   border-radius: 999px;
-  background: rgb(34 38 46 / 0.06);
+  background-color: #f2ede2;
 }
 
 .theme-pill {
   border: 0;
-  background: transparent;
+  background-color: #f2ede2;
   padding: 0.32rem 0.75rem;
   border-radius: 999px;
   font-size: 0.82rem;
   font-weight: 700;
-  color: var(--text-muted);
+  color: #5f6672;
   cursor: pointer;
   min-block-size: 32px;
+  white-space: nowrap;
   transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .theme-pill.is-active {
-  background: #ffffff;
-  color: var(--text);
+  background-color: #ffffff;
+  color: #22262e;
   box-shadow: var(--shadow-sm);
 }
 
@@ -1583,7 +1602,8 @@ button:focus-visible {
   gap: 0.3rem;
   padding: 0.22rem 0.7rem;
   border-radius: 999px;
-  background: rgb(34 38 46 / 0.06);
+  background-color: #f3eee3;
+  color: #2c3340;
   font-weight: 600;
 }
 
@@ -1653,11 +1673,20 @@ button:focus-visible {
   transition: background 0.35s ease, border-color 0.35s ease;
 }
 
-/* 主题 1：☁️ 晴空暖阳（默认：明亮温暖、高对比护眼） */
+/* 主题 1：☁️ 晴空暖阳（默认：强制固定浅色，不被系统/浏览器深色模式反转） */
+.quiz-card[data-theme="sky"] {
+  color-scheme: only light;
+  background-color: #ffffff;
+  color: #22262e;
+  border-color: #e4ddd0;
+}
+
 .quiz-card[data-theme="sky"] .quiz-stage {
-  background:
-    radial-gradient(circle at 12% 16%, rgb(255 247 209 / 0.9) 0%, transparent 34%),
-    radial-gradient(circle at 88% 82%, rgb(212 243 227 / 0.85) 0%, transparent 40%),
+  color-scheme: only light;
+  background-color: #edf6ff;
+  background-image:
+    radial-gradient(circle at 12% 16%, #fff7d1 0%, rgb(255 247 209 / 0) 34%),
+    radial-gradient(circle at 88% 82%, #d4f3e3 0%, rgb(212 243 227 / 0) 40%),
     linear-gradient(160deg, #e7f5ff 0%, #f5fbff 48%, #fff8eb 100%);
   border-color: #c7e2f8;
   --stage-text: #1c2c47;
@@ -1665,7 +1694,7 @@ button:focus-visible {
   --slot-bg: #ffffff;
   --slot-border: #2c88e0;
   --slot-text: #1e6fc0;
-  --hint-bg: rgb(255 251 235 / 0.95);
+  --hint-bg: #fffbeb;
   --hint-border: #eab354;
   --hint-text: #7c4900;
   --key-bg: #ffffff;
@@ -1674,11 +1703,20 @@ button:focus-visible {
   --key-text: #1d2d44;
 }
 
-/* 主题 2：🌿 森林草地（护眼柔绿、柔和减蓝光） */
+/* 主题 2：🌿 森林草地（护眼柔绿、强制固定浅色） */
+.quiz-card[data-theme="meadow"] {
+  color-scheme: only light;
+  background-color: #ffffff;
+  color: #1d3a2a;
+  border-color: #d6e8da;
+}
+
 .quiz-card[data-theme="meadow"] .quiz-stage {
-  background:
-    radial-gradient(circle at 85% 15%, rgb(255 248 205 / 0.85) 0%, transparent 36%),
-    radial-gradient(circle at 14% 86%, rgb(195 236 206 / 0.7) 0%, transparent 42%),
+  color-scheme: only light;
+  background-color: #eef9f0;
+  background-image:
+    radial-gradient(circle at 85% 15%, #fff8cd 0%, rgb(255 248 205 / 0) 36%),
+    radial-gradient(circle at 14% 86%, #c3ecce 0%, rgb(195 236 206 / 0) 42%),
     linear-gradient(160deg, #ecf9ef 0%, #f4fcf2 52%, #fef9e8 100%);
   border-color: #bfe4c8;
   --stage-text: #1d3a2a;
@@ -1686,7 +1724,7 @@ button:focus-visible {
   --slot-bg: #ffffff;
   --slot-border: #1d9a66;
   --slot-text: #14794f;
-  --hint-bg: rgb(255 252 240 / 0.95);
+  --hint-bg: #fffcf0;
   --hint-border: #d9a94e;
   --hint-text: #6e4500;
   --key-bg: #ffffff;
@@ -1695,36 +1733,39 @@ button:focus-visible {
   --key-text: #1d3a2a;
 }
 
-/* 主题 3：✨ 星空飞船（晚间柔和暗蓝、太空童趣） */
+/* 主题 3：✨ 星空飞船（固定柔和太空暗蓝，不受浅色/深色系统替换） */
 .quiz-card[data-theme="space"] {
-  background: #1a2340;
+  color-scheme: only dark;
+  background-color: #1a2340;
   border-color: #303f6c;
   color: #f2f5ff;
 }
 
 .quiz-card[data-theme="space"] .theme-switcher,
 .quiz-card[data-theme="space"] .status-chip {
-  background: rgb(255 255 255 / 0.1);
+  background-color: #25335c;
   color: #e2e8ff;
 }
 
 .quiz-card[data-theme="space"] .theme-pill {
+  background-color: #25335c;
   color: #bac6ea;
 }
 
 .quiz-card[data-theme="space"] .theme-pill.is-active {
-  background: #35477d;
+  background-color: #3a4f8a;
   color: #ffffff;
 }
 
 .quiz-card[data-theme="space"] select {
-  background: #25335c;
+  color-scheme: only dark;
+  background-color: #25335c;
   border-color: #41558d;
   color: #f4f7ff;
 }
 
 .quiz-card[data-theme="space"] .quiz-progress-bar {
-  background: rgb(255 255 255 / 0.14);
+  background-color: #2a3966;
 }
 
 .quiz-card[data-theme="space"] .star-slot:not(.is-earned) {
@@ -1732,7 +1773,9 @@ button:focus-visible {
 }
 
 .quiz-card[data-theme="space"] .quiz-stage {
-  background:
+  color-scheme: only dark;
+  background-color: #1e2a4f;
+  background-image:
     radial-gradient(circle at 18% 18%, rgb(90 130 255 / 0.24) 0%, transparent 38%),
     radial-gradient(circle at 86% 80%, rgb(134 94 247 / 0.22) 0%, transparent 40%),
     linear-gradient(155deg, #1b2546 0%, #24335e 52%, #1d294d 100%);
@@ -1742,7 +1785,7 @@ button:focus-visible {
   --slot-bg: #151e38;
   --slot-border: #55c4ff;
   --slot-text: #ffd65a;
-  --hint-bg: rgb(32 45 84 / 0.94);
+  --hint-bg: #202d54;
   --hint-border: #f0b84f;
   --hint-text: #ffe5a3;
   --key-bg: #2a3b6b;
@@ -1797,7 +1840,7 @@ button:focus-visible {
   }
 }
 
-/* 舞台内部容器查询：竖屏上下，平板横屏左题右键盘一屏零滚动 */
+/* 舞台内部布局：默认单列（手机与平板竖屏舒展上下排版），横屏宽屏切左右黄金双栏 */
 .quiz-arena {
   position: relative;
   z-index: 2;
@@ -1807,9 +1850,17 @@ button:focus-visible {
   align-items: center;
 }
 
-@container quiz-arena (inline-size >= 640px) {
+@media (orientation: landscape) and (min-width: 760px) {
   .quiz-arena {
-    grid-template-columns: minmax(0, 1.15fr) minmax(290px, 0.85fr);
+    grid-template-columns: minmax(0, 1.12fr) minmax(290px, 0.88fr);
+    gap: 1.5rem;
+  }
+}
+
+/* 宽屏桌面非竖屏 */
+@media (min-width: 1024px) and (min-aspect-ratio: 11/10) {
+  .quiz-arena {
+    grid-template-columns: minmax(0, 1.15fr) minmax(300px, 0.85fr);
     gap: 1.65rem;
   }
 }
@@ -1979,7 +2030,9 @@ button:focus-visible {
 }
 
 .quiz-hint-visual {
-  background: #ffffff;
+  color-scheme: only light;
+  background-color: #ffffff;
+  color: #1a1d24;
   padding: 0.55rem 0.85rem;
   border-radius: 12px;
   border: 1px solid rgb(0 0 0 / 0.08);
@@ -2863,6 +2916,9 @@ body.is-kid-focus .num-key--submit {
 /* ==================== 原生 Modal Dialog ==================== */
 
 dialog:modal {
+  color-scheme: only light;
+  background-color: #ffffff;
+  color: #22262e;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   padding: 0;
@@ -2929,13 +2985,170 @@ dialog::backdrop {
   margin: 0;
 }
 
-/* ==================== 响应式断点 ==================== */
+/* ==================== 响应式与平板横/竖屏专项比例适配 ==================== */
 
-@media (max-width: 1080px) {
-  .print-workspace {
-    grid-template-columns: 1fr;
+/* 平板通用（<= 1180px）：收紧顶栏避免换行占掉高度 */
+@media (max-width: 1180px) {
+  .brand-sub {
+    display: none;
   }
 
+  .header-inner {
+    padding: 0.55rem 0.9rem;
+    gap: 0.55rem 0.8rem;
+  }
+
+  .tab-btn {
+    padding: 0.42rem 0.72rem;
+    font-size: 0.86rem;
+  }
+
+  .tab-btn--hero {
+    padding: 0.48rem 1.08rem;
+    font-size: 0.96rem;
+  }
+
+  .pill-stat {
+    padding: 0.32rem 0.62rem;
+    font-size: 0.78rem;
+  }
+
+  .print-workspace {
+    grid-template-columns: 315px minmax(0, 1fr);
+    gap: 1rem;
+  }
+}
+
+/* 平板横屏（如 iPad 1024×768 / 1180×820 / 安卓平板 1280×800）：保证一屏完整、底部按键不被截断 */
+@media (orientation: landscape) and (max-height: 860px) and (min-width: 760px) {
+  .app-main {
+    padding: 0.65rem 1rem 0.75rem;
+  }
+
+  .quiz-card {
+    padding: 0.8rem 1.1rem 0.95rem;
+  }
+
+  .quiz-topbar {
+    margin-block-end: 0.55rem;
+    gap: 0.45rem 0.75rem;
+  }
+
+  .rocket-track-wrap {
+    margin-block-end: 0.6rem;
+  }
+
+  .quiz-stage {
+    padding: clamp(0.85rem, 2dvh, 1.35rem) clamp(1rem, 2vw, 1.65rem);
+  }
+
+  .quiz-prompt {
+    font-size: clamp(2.8rem, 6.2cqi, 4.6rem);
+  }
+
+  .quiz-answer-slot {
+    min-inline-size: clamp(82px, 12cqi, 114px);
+    block-size: clamp(66px, 10dvh, 90px);
+  }
+
+  .numpad {
+    max-inline-size: 375px;
+    gap: 0.55rem;
+  }
+
+  .num-key {
+    min-block-size: clamp(54px, 9.6dvh, 76px);
+    font-size: clamp(1.55rem, 2.8vw, 2.05rem);
+  }
+
+  body.is-kid-focus .num-key {
+    min-block-size: clamp(66px, 12dvh, 88px);
+  }
+
+  .app-footer {
+    padding: 0.5rem 1rem 0.75rem;
+  }
+}
+
+/* 平板竖屏（如 iPad 768×1024 / 820×1180 / 安卓平板 800×1280）：上下舒展充满整屏，大字大键盘 */
+@media (orientation: portrait) and (min-width: 640px) {
+  .app-main {
+    padding: 0.85rem 1rem;
+    display: flex;
+    flex-direction: column;
+  }
+
+  #panel-practice:not([hidden]) {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .practice-layout--clean {
+    inline-size: 100%;
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .quiz-card {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    padding: 1rem 1.2rem 1.2rem;
+  }
+
+  .quiz-stage {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 1.5rem 1.35rem;
+  }
+
+  .quiz-arena {
+    gap: 1.75rem;
+  }
+
+  .quiz-prompt {
+    font-size: clamp(3.6rem, 10vw, 5.2rem);
+  }
+
+  .quiz-answer-slot {
+    min-inline-size: clamp(102px, 16vw, 134px);
+    block-size: clamp(84px, 12vw, 108px);
+  }
+
+  .numpad {
+    max-inline-size: 500px;
+    gap: 0.85rem;
+  }
+
+  .num-key {
+    min-block-size: clamp(72px, 8.2dvh, 92px);
+    font-size: clamp(1.9rem, 4vw, 2.4rem);
+  }
+}
+
+/* 中等宽度与平板竖屏：顶栏两行整洁排布、其余多列视图自动单列 */
+@media (max-width: 960px) {
+  .header-inner {
+    justify-content: space-between;
+  }
+
+  .main-tabs {
+    order: 3;
+    inline-size: 100%;
+    display: grid;
+    grid-template-columns: 1.35fr 1fr 1fr 1fr 1fr;
+    gap: 0.3rem;
+  }
+
+  .header-badges {
+    margin-inline-start: 0;
+  }
+
+  .print-workspace,
   .learn-grid,
   .practice-layout,
   .diag-main-grid,
@@ -2949,7 +3162,90 @@ dialog::backdrop {
   }
 }
 
-@media (max-width: 640px) {
+/* 手机竖屏（<= 639px）：全宽紧凑适配、不溢出 */
+@media (max-width: 639px) {
+  .app-main {
+    padding: 0.65rem 0.65rem 1rem;
+  }
+
+  .header-inner {
+    padding: 0.5rem 0.65rem;
+    gap: 0.45rem;
+  }
+
+  .brand-icon {
+    inline-size: 34px;
+    block-size: 34px;
+    font-size: 1.15rem;
+  }
+
+  .brand-copy h1 {
+    font-size: 1rem;
+  }
+
+  #sound-label {
+    display: none;
+  }
+
+  .tab-btn {
+    padding: 0.42rem 0.25rem;
+    font-size: 0.8rem;
+    gap: 0.2rem;
+  }
+
+  .tab-btn--hero {
+    padding: 0.44rem 0.35rem;
+    font-size: 0.88rem;
+  }
+
+  .quiz-card {
+    padding: 0.8rem 0.75rem 0.9rem;
+    border-radius: 16px;
+  }
+
+  .quiz-stage-select-lg {
+    inline-size: 100%;
+    max-inline-size: none;
+  }
+
+  .quiz-title-group,
+  .quiz-controls-inline {
+    inline-size: 100%;
+    justify-content: space-between;
+  }
+
+  .quiz-stage {
+    padding: 1rem 0.75rem;
+    border-radius: 16px;
+  }
+
+  .quiz-prompt {
+    font-size: clamp(2.35rem, 11vw, 3.25rem);
+  }
+
+  .quiz-answer-slot {
+    min-inline-size: 74px;
+    block-size: 62px;
+    border-radius: 14px;
+    border-width: 3px;
+  }
+
+  .numpad {
+    max-inline-size: 100%;
+    gap: 0.52rem;
+  }
+
+  .num-key {
+    min-block-size: clamp(54px, 7.6dvh, 66px);
+    border-radius: 14px;
+    font-size: 1.55rem;
+  }
+
+  .num-key--clear,
+  .num-key--submit {
+    font-size: 0.92rem;
+  }
+
   .heatmap-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
