@@ -14,7 +14,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="apple-touch-icon" href="icon.svg">
-  <link rel="stylesheet" href="styles.css?v=20261229h">
+  <link rel="stylesheet" href="styles.css?v=20261229i">
 </head>
 <body class="view-practice">
   <!-- 顶部主导航栏（打印时自动隐藏） -->
@@ -357,157 +357,42 @@
       </div>
     </section>
 
-    <!-- ==================== 视图 2：凑十速记秘籍 & 互动课堂 ==================== -->
+    <!-- ==================== 视图 2：口算提速秘籍 · 8 大必杀招 ==================== -->
     <section class="tab-panel" id="panel-learn" hidden aria-labelledby="learn-heading">
       <div class="learn-container">
-        <div class="section-intro">
+        <div class="section-intro learn-hero-bar">
           <div>
-            <h2 id="learn-heading">为什么 8+5、6+7 老算慢？3步快速记住秘籍！</h2>
-            <p>不要让孩子死记硬背或一根根掰手指。按下面<strong>「1记好朋友 → 2看点子搬家 → 3用双胞胎法」</strong>玩5分钟，就能打通任督二脉！</p>
+            <h2 id="learn-heading">🧠 口算提速秘籍 · 8 大必杀招</h2>
+            <p>学会这 8 招，告别掰手指！点选任意一招看动画，再用右边「当场试 3 题」点亮你的招式徽章！</p>
           </div>
-          <button type="button" class="btn btn-primary" id="btn-speak-chant">
-            <span aria-hidden="true">🗣️</span> 朗读凑十歌
-          </button>
+          <div class="learn-hero-actions">
+            <span class="learn-mastery-pill" id="learn-mastery-badge">🏅 已掌握 0 / 8 招</span>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-speak-chant">
+              <span aria-hidden="true">🗣️</span> 念本招口诀
+            </button>
+          </div>
         </div>
 
-        <!-- 凑十歌卡片 -->
-        <div class="chant-showcase card">
-          <div class="chant-verse">
-            <span class="verse-pill">一九一九好朋友</span>
-            <span class="verse-pill">二八二八手拉手</span>
-            <span class="verse-pill">三七三七真亲密</span>
-            <span class="verse-pill">四六四六一起走</span>
-            <span class="verse-pill">五五凑成一双手</span>
-          </div>
-          <p class="chant-note">💡 <strong>核心原理</strong>：只要看到 <code>8</code> 马上反应出 <code>2</code>，看到 <code>7</code> 马上反应出 <code>3</code>，看到 <code>6</code> 马上反应出 <code>4</code>，所有 20 以内进位加法都会在 1 秒内变成超简单的「10 加几」！</p>
-        </div>
+        <!-- 顶部：8 大秘籍招式图鉴卡（桌面 4×2 规整卡片网，手机紧凑切换） -->
+        <div class="secret-deck-grid" id="learn-secret-deck" role="group" aria-label="选择要学习的口算提速秘籍"></div>
 
-        <div class="learn-grid">
-          <!-- 左侧：点子搬家动画演示台 -->
-          <div class="card demo-card">
-            <div class="card-head">
-              <h3>可视化演示：「点子搬家」凑十法</h3>
-              <span class="tag tag-blue">动画演示</span>
-            </div>
-
-            <div class="demo-presets" aria-label="常见高频卡壳题快捷切换">
-              <span class="preset-label">点一道卡壳题：</span>
-              <button type="button" class="chip-btn is-active" data-demo="8,5,+">8 + 5</button>
-              <button type="button" class="chip-btn" data-demo="6,7,+">6 + 7</button>
-              <button type="button" class="chip-btn" data-demo="7,8,+">7 + 8</button>
-              <button type="button" class="chip-btn" data-demo="9,6,+">9 + 6</button>
-              <button type="button" class="chip-btn" data-demo="7,5,+">7 + 5</button>
-              <button type="button" class="chip-btn" data-demo="6,8,+">6 + 8</button>
-              <button type="button" class="chip-btn" data-demo="13,8,-">13 − 8</button>
-              <button type="button" class="chip-btn" data-demo="15,7,-">15 − 7</button>
-            </div>
-
-            <!-- 退位减法策略切换（选中减法例题时出现） -->
-            <div class="demo-sub-methods" id="demo-sub-methods" hidden role="group" aria-label="退位减法策略切换">
-              <span class="preset-label">切换减法思路：</span>
-              <button type="button" class="chip-btn is-active" data-sub-method="break10">破十法</button>
-              <button type="button" class="chip-btn" data-sub-method="flat10">平十法（连减）</button>
-              <button type="button" class="chip-btn" data-sub-method="add2sub">想加算减</button>
-            </div>
-
-            <div class="demo-stage">
-              <div class="demo-equation" id="demo-equation">8 + 5 = <span class="demo-ans-box" id="demo-ans-box">?</span></div>
-
-              <!-- 动画双十格阵 -->
-              <div class="anim-frames" id="anim-frames" aria-live="polite">
-                <div class="anim-frame-wrap">
-                  <div class="anim-frame-label" id="frame-left-label">大数 8（还差 2 个满 10）</div>
-                  <div class="anim-tenframe" id="anim-frame-left"></div>
-                </div>
-                <div class="anim-plus" id="anim-op-sign">+</div>
-                <div class="anim-frame-wrap">
-                  <div class="anim-frame-label" id="frame-right-label">小数 5（借出 2 个，剩 3 个）</div>
-                  <div class="anim-tenframe" id="anim-frame-right"></div>
-                </div>
-              </div>
-
-              <div class="demo-controls">
-                <button type="button" class="btn btn-primary" id="btn-demo-animate">
-                  <span aria-hidden="true">✨</span> 演示「搬家凑十」
-                </button>
-                <button type="button" class="btn btn-secondary" id="btn-demo-reset">
-                  重置演示
+        <!-- 核心工作台：黄金比例双栏（左：本招专属互动演示台；右：当场 3 题验招 / 闪电消消乐） -->
+        <div class="learn-workbench" id="learn-workbench">
+          <div class="card learn-demo-card">
+            <div class="learn-wb-head">
+              <div class="learn-wb-top">
+                <h3 id="learn-active-title">🤝 第01招 · 凑十好朋友</h3>
+                <button type="button" class="btn btn-sm btn-accent" id="btn-learn-jump-stage" data-stage="make10">
+                  🚀 去第2关实战
                 </button>
               </div>
-
-              <!-- 同步显示的枝形图与口诀解说 -->
-              <div class="demo-explain-box">
-                <div class="demo-branch-slot" id="demo-branch-slot"></div>
-                <div class="demo-steps" id="demo-steps"></div>
-              </div>
+              <p class="learn-chant-banner" id="learn-active-chant">口诀：一九一九好朋友，二八二八手拉手，三七三七真亲密，四六四六一起走，五五凑成一双手！</p>
             </div>
+
+            <div id="learn-demo-stage" class="learn-demo-stage"></div>
           </div>
 
-          <!-- 右侧：好朋友凑十闪电消消乐 + 双胞胎速记表 -->
-          <div class="learn-side-col">
-            <div class="card game-card">
-              <div class="card-head">
-                <h3>小游戏：「凑十好朋友」闪电配对</h3>
-                <span class="tag tag-orange">每天玩1分钟</span>
-              </div>
-              <p class="game-desc">连续点击两个加起来等于 <strong>10</strong> 的数字气泡，把它们配对消除！</p>
-
-              <div class="match-stats">
-                <span>已配对：<strong id="match-score">0</strong> / 6</span>
-                <span>用时：<strong id="match-timer">0.0</strong> 秒</span>
-                <button type="button" class="btn btn-sm btn-secondary" id="btn-match-restart">新一局</button>
-              </div>
-
-              <div class="bubble-grid" id="bubble-grid" role="group" aria-label="凑十好朋友配对气泡"></div>
-              <p class="match-feedback" id="match-feedback" aria-live="polite"></p>
-            </div>
-
-            <div class="card doubles-card">
-              <div class="card-head">
-                <h3>神技：双胞胎数 &amp; 邻居秒杀表</h3>
-                <span class="tag tag-green">6+7 专克</span>
-              </div>
-              <p class="game-desc">小朋友背双胞胎数超级快！记住左列，右列「只多1」瞬间秒答：</p>
-              <div class="doubles-list">
-                <div class="double-row">
-                  <span class="double-base">5 + 5 = <strong>10</strong></span>
-                  <span class="double-arrow" aria-hidden="true">→</span>
-                  <span class="double-near">5 + 6 = <strong>11</strong></span>
-                </div>
-                <div class="double-row">
-                  <span class="double-base">6 + 6 = <strong>12</strong></span>
-                  <span class="double-arrow" aria-hidden="true">→</span>
-                  <span class="double-near">6 + 7 = <strong>13</strong></span>
-                </div>
-                <div class="double-row">
-                  <span class="double-base">7 + 7 = <strong>14</strong></span>
-                  <span class="double-arrow" aria-hidden="true">→</span>
-                  <span class="double-near">7 + 8 = <strong>15</strong></span>
-                </div>
-                <div class="double-row">
-                  <span class="double-base">8 + 8 = <strong>16</strong></span>
-                  <span class="double-arrow" aria-hidden="true">→</span>
-                  <span class="double-near">8 + 9 = <strong>17</strong></span>
-                </div>
-                <div class="double-row">
-                  <span class="double-base">9 + 9 = <strong>18</strong></span>
-                  <span class="double-arrow" aria-hidden="true">→</span>
-                  <span class="double-near">9 + 8 = <strong>17</strong>（少1）</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- 新增：加减一家亲（Fact Family）互动卡片 -->
-            <div class="card family-learn-card">
-              <div class="card-head">
-                <h3>神技：加减一家亲（记 1 组会 4 题）</h3>
-                <span class="tag tag-blue">打通互逆</span>
-              </div>
-              <p class="game-desc">点任意一组 3 个好朋友数字，一眼看透它们变出的 2 道加法 + 2 道减法：</p>
-              <div class="family-pills" id="fact-family-pills" role="group" aria-label="选择数字一家亲组合"></div>
-              <div class="family-stage" id="fact-family-stage"></div>
-            </div>
-          </div>
+          <div class="card learn-trial-card" id="learn-trial-panel"></div>
         </div>
       </div>
     </section>
@@ -1106,10 +991,11 @@
     </div>
   </dialog>
 
-  <script defer src="math-engine.js?v=20261229h"></script>
-  <script defer src="svg-helpers.js?v=20261229h"></script>
-  <script defer src="reminder.js?v=20261229h"></script>
-  <script defer src="api-client.js?v=20261229h"></script>
-  <script defer src="app.js?v=20261229h"></script>
+  <script defer src="math-engine.js?v=20261229i"></script>
+  <script defer src="svg-helpers.js?v=20261229i"></script>
+  <script defer src="reminder.js?v=20261229i"></script>
+  <script defer src="api-client.js?v=20261229i"></script>
+  <script defer src="learn-hub.js?v=20261229i"></script>
+  <script defer src="app.js?v=20261229i"></script>
 </body>
 </html>

@@ -118,6 +118,7 @@
       showQuizTimer: false,
       bestRoundSec: {},
       localErrorLogs: [], // 本地最近 60 条错答记录，离线也能看错因分析
+      learnedSecrets: [], // 已点亮的口算提速秘籍招式 ID
     };
   }
 
@@ -135,6 +136,7 @@
         checkins: parsed.checkins || {},
         bestRoundSec: parsed.bestRoundSec || {},
         localErrorLogs: Array.isArray(parsed.localErrorLogs) ? parsed.localErrorLogs.slice(-60) : [],
+        learnedSecrets: Array.isArray(parsed.learnedSecrets) ? parsed.learnedSecrets : [],
       };
     } catch {
       return getDefaultState();
