@@ -813,6 +813,72 @@
     </svg>`;
   }
 
+  /* ==================== 综合教具 7B：太空商店人民币凑钱 / 找零动效 ==================== */
+
+  function renderCoinAnimSVG(spec, stepIdx) {
+    const { mode, bills, ones, jiao5, total, pay, price, change } = spec;
+    if (mode === 'change') {
+      return `<svg class="cs-svg" viewBox="0 0 320 112" aria-hidden="true">
+        <g class="cs-pop">
+          <rect x="24" y="26" width="84" height="44" rx="10" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+          <text x="66" y="53" text-anchor="middle" fill="#1e40af" font-size="16" font-weight="900">付 ${pay}元</text>
+        </g>
+        <text x="128" y="54" text-anchor="middle" fill="#dc2626" font-size="22" font-weight="900">−</text>
+        <g class="${stepIdx >= 1 ? 'cs-merge-r' : 'cs-pop'}" style="--d:0.12s">
+          <rect x="148" y="26" width="84" height="44" rx="10" fill="#ffedd5" stroke="#ea580c" stroke-width="2"/>
+          <text x="190" y="53" text-anchor="middle" fill="#9a3412" font-size="15" font-weight="900">花 ${price}元</text>
+        </g>
+        <text x="249" y="54" text-anchor="middle" fill="#059669" font-size="20" font-weight="900">=</text>
+        <g class="${stepIdx >= 2 ? 'cs-hero-jump' : 'cs-pop'}" style="--d:0.22s">
+          <rect x="262" y="26" width="44" height="44" rx="12" fill="${stepIdx >= 2 ? '#d1fae5' : '#fef3c7'}" stroke="${stepIdx >= 2 ? '#10b981' : '#f59e0b'}" stroke-width="2.2"/>
+          <text x="284" y="54" text-anchor="middle" fill="${stepIdx >= 2 ? '#047857' : '#b45309'}" font-size="17" font-weight="900">${stepIdx >= 2 ? `${change}` : '?'}</text>
+        </g>
+        <text x="160" y="96" text-anchor="middle" fill="#475569" font-size="12.5" font-weight="800">${stepIdx >= 2 ? `应找回 ${pay} − ${price} = ${change} 元 ✨` : '付出的钱减去物品价钱 = 找回的钱！'}</text>
+      </svg>`;
+    }
+
+    // 凑钱总计（纸币 + 1元硬币 + 5角硬币）
+    const elems = [];
+    let x = 22;
+    (bills || []).forEach((val, idx) => {
+      const fill = val === 10 ? '#ccfbf1' : '#ede9fe';
+      const stroke = val === 10 ? '#0d9488' : '#7c3aed';
+      const col = val === 10 ? '#0f766e' : '#5b21b6';
+      elems.push(`<g class="${stepIdx === 0 ? 'cs-hero-jump' : 'cs-pop'}" style="--d:${(idx * 0.12).toFixed(2)}s">
+        <rect x="${x}" y="30" width="60" height="36" rx="7" fill="${fill}" stroke="${stroke}" stroke-width="2"/>
+        <text x="${x + 30}" y="53" text-anchor="middle" fill="${col}" font-size="14" font-weight="900">${val}元</text>
+      </g>`);
+      x += 68;
+    });
+    for (let i = 0; i < (ones || 0); i++) {
+      elems.push(`<g class="${stepIdx === 1 ? 'cs-hero-jump' : 'cs-pop'}" style="--d:${(i * 0.1).toFixed(2)}s">
+        <circle cx="${x + 15}" cy="48" r="15" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+        <text x="${x + 15}" y="52" text-anchor="middle" fill="#92400e" font-size="11.5" font-weight="900">1元</text>
+      </g>`);
+      x += 34;
+    }
+    if ((jiao5 || 0) >= 2) {
+      elems.push(`<g class="${stepIdx >= 1 ? 'cs-hero-jump' : 'cs-pop'}">
+        <rect x="${x - 2}" y="26" width="66" height="44" rx="12" fill="#fff7ed" stroke="#f97316" stroke-width="1.8" stroke-dasharray="4 2"/>
+        <circle cx="${x + 15}" cy="48" r="12" fill="#fde68a" stroke="#ca8a04" stroke-width="1.6"/>
+        <text x="${x + 15}" y="52" text-anchor="middle" fill="#854d0e" font-size="9.5" font-weight="900">5角</text>
+        <circle cx="${x + 45}" cy="48" r="12" fill="#fde68a" stroke="#ca8a04" stroke-width="1.6"/>
+        <text x="${x + 45}" y="52" text-anchor="middle" fill="#854d0e" font-size="9.5" font-weight="900">5角</text>
+        <text x="${x + 30}" y="84" text-anchor="middle" fill="#c2410c" font-size="11" font-weight="900">= 1元!</text>
+      </g>`);
+    }
+    const billSum = (bills || []).reduce((s, v) => s + v, 0);
+    const coinSum = (ones || 0) + Math.floor((jiao5 || 0) / 2);
+    const banner = stepIdx >= 2
+      ? `一共 ${billSum} + ${coinSum} = ${total} 元 ✨`
+      : (stepIdx === 1 ? `大面额 ${billSum} 元 + 硬币 ${coinSum} 元 = ?` : `先数大纸币：一共 ${billSum} 元！`);
+    return `<svg class="cs-svg" viewBox="0 0 320 108" aria-hidden="true">
+      <rect x="44" y="2" width="232" height="22" rx="11" fill="${stepIdx >= 2 ? '#ecfdf5' : '#fff7ed'}" stroke="${stepIdx >= 2 ? '#10b981' : '#fb923c'}" stroke-width="1.6"/>
+      <text x="160" y="17" text-anchor="middle" fill="${stepIdx >= 2 ? '#047857' : '#c2410c'}" font-size="12" font-weight="900">${banner}</text>
+      ${elems.join('')}
+    </svg>`;
+  }
+
   /* ==================== 综合题错因精准诊断（踩坑瞬间直击要害！） ==================== */
 
   function buildMistakeHint(q, wrongLabel) {
@@ -1196,6 +1262,45 @@
           { tier: 1, badge: '💡 看两段', caption: `原来的分成：送走 <em>${gave}</em> + 还剩 <em>${left}</em>`, speak: `送走的 ${gave} 张和剩下的 ${left} 张原本在一起。`, stageHtml: renderReverseMergeSVG(spec, 0) },
           { tier: 2, badge: '🤝 合起来', caption: `求「原来」用加法：<em>${gave} + ${left} = ?</em>`, speak: `把两部分合起来，${gave} 加 ${left} 是多少？`, stageHtml: renderReverseMergeSVG(spec, 1) },
           { tier: 3, isReveal: true, badge: '✨ 答案揭晓', caption: `原来有 <em>${gave} + ${left} = ${orig}</em> 张 ✨`, speak: `原来有 ${orig} 张！`, stageHtml: renderReverseMergeSVG(spec, 2) },
+        ];
+      }
+
+      case 'coin': {
+        const { mode, bills, ones, jiao5, total, pay, price, change } = spec;
+        if (mode === 'change') {
+          return [
+            { tier: 1, badge: '💡 找零用减法', caption: `付 <em>${pay}</em> 元花掉 <em>${price}</em> 元，用减法！`, speak: `找零钱就是付的钱减去花掉的钱。`, stageHtml: renderCoinAnimSVG(spec, 0) },
+            {
+              tier: 2,
+              badge: '🤝 列算式',
+              caption: `算一算：<em>${pay} − ${price} = ?</em>`,
+              speak: `${pay} 减 ${price} 等于多少？`,
+              stageHtml: renderCoinAnimSVG(spec, 1),
+              choice: {
+                prompt: '买东西算找回多少钱，用加法还是减法？',
+                options: [
+                  { label: '➖ 减法（付−花）', ok: true },
+                  { label: '➕ 加法（付+花）', ok: false },
+                ],
+                okMsg: `对啦！算 ${pay} − ${price} 就知道找回几元 ✨`,
+                wrongMsg: `钱花出去会变少，算找回要用减法哦～`,
+              },
+            },
+            { tier: 3, isReveal: true, badge: '✨ 答案揭晓', caption: `应找回 <em>${pay} − ${price} = ${change}</em> 元 ✨`, speak: `应找回 ${change} 元！`, stageHtml: renderCoinAnimSVG(spec, 2) },
+          ];
+        }
+        const billSum = (bills || []).reduce((s, v) => s + v, 0);
+        const hasJiao = (jiao5 || 0) >= 2;
+        return [
+          { tier: 1, badge: '💡 先数大纸币', caption: `先算大面额纸币：一共 <em>${billSum}</em> 元！`, speak: `先数大的纸币，一共 ${billSum} 元。`, stageHtml: renderCoinAnimSVG(spec, 0) },
+          {
+            tier: 2,
+            badge: hasJiao ? '🤝 5角变1元' : '🤝 加上硬币',
+            caption: hasJiao ? '记住：<em>2 枚 5 角 = 1 元</em>，合起来算！' : `大纸币 ${billSum} 元 + ${ones} 枚 1 元 = ?`,
+            speak: hasJiao ? '两枚 5 角刚好凑成 1 元，再和纸币加起来！' : `把纸币和 1 元硬币加在一起！`,
+            stageHtml: renderCoinAnimSVG(spec, 1),
+          },
+          { tier: 3, isReveal: true, badge: '✨ 答案揭晓', caption: `合起来一共 <em>${total}</em> 元 ✨`, speak: `一共 ${total} 元！`, stageHtml: renderCoinAnimSVG(spec, 2) },
         ];
       }
 

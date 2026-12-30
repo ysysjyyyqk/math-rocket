@@ -9055,6 +9055,497 @@ body.view-home #panel-home:not([hidden]) {
   color: var(--text-muted);
 }
 
+/* ==================== 🚀 零选择「今日星际航程」启动舱（手机/平板横竖屏一屏零滚动！） ==================== */
+.voyage-hero-card {
+  flex: 1 1 0;
+  min-block-size: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: clamp(0.5rem, 1.6dvh, 1rem);
+  padding: clamp(0.75rem, 2.2dvh, 1.45rem) clamp(0.85rem, 2.8vw, 1.65rem);
+  border-radius: clamp(18px, 2.6dvh, 26px);
+  border: 2px solid #fed7aa;
+  background: linear-gradient(155deg, #fffdf9 0%, #fff4e6 48%, #edf5ff 100%);
+  box-shadow: 0 12px 30px rgb(232 93 4 / 0.1);
+  overflow: hidden;
+}
+
+.voyage-hero-card.is-landed {
+  border-color: #6ee7b7;
+  background: linear-gradient(155deg, #ffffff 0%, #ecfdf5 52%, #fefce8 100%);
+  box-shadow: 0 12px 30px rgb(16 185 129 / 0.14);
+}
+
+.voyage-hero-left,
+.voyage-hero-right {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.45rem, 1.3dvh, 0.85rem);
+  min-block-size: 0;
+}
+
+.voyage-route-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+}
+
+.voyage-route-labels {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  font-size: clamp(0.72rem, 1.9vw, 0.84rem);
+  font-weight: 800;
+  color: #334155;
+}
+
+.voyage-route-hint {
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  color: #b45309;
+  padding: 0.08rem 0.5rem;
+  border-radius: 999px;
+  font-size: clamp(0.68rem, 1.8vw, 0.78rem);
+  white-space: nowrap;
+}
+
+.voyage-route-bar {
+  position: relative;
+  block-size: 10px;
+  border-radius: 999px;
+  background: rgb(148 163 184 / 0.22);
+  overflow: visible;
+}
+
+.voyage-route-fill {
+  position: relative;
+  block-size: 100%;
+  inline-size: var(--pct, 12%);
+  min-inline-size: 22px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #fb923c, #f59e0b, #10b981);
+  transition: inline-size 0.5s ease;
+}
+
+.voyage-route-ship {
+  position: absolute;
+  inset-inline-end: -9px;
+  inset-block-start: 50%;
+  transform: translateY(-54%);
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.voyage-identity {
+  display: flex;
+  align-items: center;
+  gap: clamp(0.6rem, 2.4vw, 1.1rem);
+  padding-block: clamp(0.15rem, 0.6dvh, 0.4rem);
+}
+
+.voyage-ship-badge {
+  flex-shrink: 0;
+  inline-size: clamp(54px, min(14vw, 10dvh), 78px);
+  block-size: clamp(54px, min(14vw, 10dvh), 78px);
+  border-radius: 20px;
+  background: linear-gradient(145deg, #fff7ed, #ffedd5);
+  border: 2px solid #fdba74;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: clamp(2rem, min(8vw, 5.4dvh), 3rem);
+  box-shadow: 0 6px 16px rgb(234 88 12 / 0.14);
+  animation: voyageShipBob 2.4s ease-in-out infinite alternate;
+}
+
+.voyage-hero-card.is-landed .voyage-ship-badge {
+  background: linear-gradient(145deg, #ecfdf5, #fef3c7);
+  border-color: #34d399;
+}
+
+@keyframes voyageShipBob {
+  from { transform: translateY(2px) rotate(-3deg); }
+  to { transform: translateY(-4px) rotate(3deg); }
+}
+
+.voyage-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+  min-inline-size: 0;
+}
+
+.voyage-day-tag {
+  display: inline-flex;
+  align-self: flex-start;
+  background: #eff6ff;
+  border: 1px solid #93c5fd;
+  color: #1d4ed8;
+  border-radius: 999px;
+  padding: 0.1rem 0.56rem;
+  font-size: clamp(0.7rem, 1.8vw, 0.8rem);
+  font-weight: 800;
+}
+
+.voyage-hero-card.is-landed .voyage-day-tag {
+  background: #d1fae5;
+  border-color: #34d399;
+  color: #047857;
+}
+
+.voyage-copy h2 {
+  margin: 0;
+  font-size: clamp(1.06rem, min(4.6vw, 3dvh), 1.52rem);
+  line-height: 1.25;
+  color: #162032;
+}
+
+.voyage-theme-line {
+  margin: 0;
+  font-size: clamp(0.78rem, min(3.2vw, 2dvh), 0.96rem);
+  font-weight: 700;
+  color: #475569;
+}
+
+.voyage-legs-track {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(0.28rem, 1.2vw, 0.55rem);
+}
+
+.voyage-leg-pill {
+  background: rgb(255 255 255 / 0.88);
+  border: 2px solid #e2e8f0;
+  border-radius: 14px;
+  padding: clamp(0.42rem, 1.2dvh, 0.72rem) clamp(0.5rem, 1.6vw, 0.8rem);
+  display: flex;
+  flex-direction: column;
+  gap: 0.14rem;
+  min-inline-size: 0;
+}
+
+.voyage-leg-pill.is-current {
+  border-color: #fb923c;
+  background: #ffffff;
+  box-shadow: 0 4px 12px rgb(234 88 12 / 0.12);
+}
+
+.voyage-leg-pill.is-done {
+  border-color: #34d399;
+  background: #ecfdf5;
+}
+
+.vlp-badge {
+  font-size: clamp(0.66rem, 1.7vw, 0.74rem);
+  font-weight: 900;
+  color: #ea580c;
+}
+
+.voyage-leg-pill.is-done .vlp-badge {
+  color: #059669;
+}
+
+.voyage-leg-pill strong {
+  font-size: clamp(0.8rem, min(3.3vw, 2.1dvh), 0.98rem);
+  color: #162032;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.voyage-leg-pill small {
+  font-size: clamp(0.68rem, 1.8vw, 0.78rem);
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.voyage-leg-arrow {
+  font-size: 0.95rem;
+  font-weight: 900;
+  color: #f97316;
+}
+
+.voyage-tomorrow-line {
+  margin: 0;
+  text-align: center;
+  font-size: clamp(0.74rem, min(3vw, 1.9dvh), 0.88rem);
+  font-weight: 700;
+  color: #92400e;
+  background: rgb(255 251 235 / 0.85);
+  border: 1px dashed #fbbf24;
+  border-radius: 10px;
+  padding: clamp(0.28rem, 0.8dvh, 0.44rem) 0.65rem;
+  line-height: 1.3;
+}
+
+.voyage-hero-card.is-landed .voyage-tomorrow-line {
+  background: #fffbeb;
+  border-color: #f59e0b;
+  color: #b45309;
+}
+
+.voyage-launch-btn {
+  inline-size: 100%;
+  min-block-size: clamp(46px, 7.6dvh, 58px);
+  font-size: clamp(0.98rem, min(4.2vw, 2.5dvh), 1.2rem);
+  font-weight: 900;
+  border-radius: 16px;
+  box-shadow: 0 8px 22px rgb(232 93 4 / 0.28);
+  animation: voyagePulseCta 2.2s ease-in-out infinite;
+}
+
+.voyage-hero-card.is-landed .voyage-launch-btn {
+  background: linear-gradient(135deg, #10b981, #059669);
+  border-color: #059669;
+  box-shadow: 0 8px 20px rgb(16 185 129 / 0.24);
+  animation: none;
+}
+
+@keyframes voyagePulseCta {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.015); }
+}
+
+/* 底部极简 4 小键（绝不抢主视觉，保留太空舱、秘籍与自由选关） */
+.voyage-dock {
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(0.32rem, 1.2vw, 0.65rem);
+}
+
+.vdock-btn {
+  border: 1.5px solid var(--border);
+  background: #ffffff;
+  border-radius: 13px;
+  padding: clamp(0.34rem, 1dvh, 0.55rem) 0.25rem;
+  min-block-size: clamp(40px, 6.2dvh, 50px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1rem;
+  font-size: clamp(0.7rem, 2.4vw, 0.82rem);
+  font-weight: 800;
+  color: #334155;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  white-space: nowrap;
+}
+
+.vdock-btn span:first-child {
+  font-size: clamp(0.95rem, 2.6vw, 1.15rem);
+  line-height: 1;
+}
+
+/* 竖屏中大屏（如 390×844、720×1280）：居中小飞船星环主视觉，告别中间空洞感！ */
+@media (max-aspect-ratio: 6/5) and (min-height: 600px) {
+  .voyage-hero-card {
+    justify-content: space-evenly;
+    gap: clamp(0.75rem, 2.2dvh, 1.35rem);
+  }
+
+  .voyage-hero-left {
+    gap: clamp(0.9rem, 2.8dvh, 1.6rem);
+  }
+
+  .voyage-identity {
+    flex-direction: column;
+    text-align: center;
+    gap: 0.65rem;
+    padding-block: clamp(0.5rem, 2dvh, 1.15rem);
+  }
+
+  .voyage-ship-badge {
+    inline-size: clamp(84px, 22vw, 108px);
+    block-size: clamp(84px, 22vw, 108px);
+    border-radius: 50%;
+    font-size: clamp(3rem, 11vw, 4rem);
+    box-shadow: 0 0 0 10px rgb(253 186 116 / 0.18), 0 0 0 20px rgb(147 197 253 / 0.12), 0 12px 26px rgb(234 88 12 / 0.18);
+  }
+
+  .voyage-copy {
+    align-items: center;
+    gap: 0.3rem;
+  }
+
+  .voyage-day-tag {
+    align-self: center;
+  }
+
+  .voyage-hero-right {
+    gap: clamp(0.65rem, 1.8dvh, 1rem);
+  }
+}
+
+/* 横屏 / 平板横屏：启动舱变为左右双栏驾驶舱，一屏零滚动超舒展！ */
+@media (min-aspect-ratio: 6/5) {
+  .voyage-hero-card {
+    display: grid;
+    grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.12fr);
+    align-items: center;
+    gap: clamp(0.75rem, 2.5vw, 1.6rem);
+  }
+
+  .vdock-btn {
+    flex-direction: row;
+    gap: 0.35rem;
+    min-block-size: 38px;
+  }
+}
+
+@media (max-height: 560px) {
+  .voyage-hero-card {
+    padding: 0.58rem 0.72rem;
+    gap: 0.38rem;
+  }
+
+  .voyage-hero-left,
+  .voyage-hero-right {
+    gap: 0.32rem;
+  }
+
+  .voyage-ship-badge {
+    inline-size: 46px;
+    block-size: 46px;
+    font-size: 1.75rem;
+    border-radius: 14px;
+  }
+
+  .voyage-leg-pill small {
+    display: none;
+  }
+
+  .voyage-launch-btn {
+    min-block-size: 42px;
+  }
+}
+
+@media (max-height: 430px) {
+  .voyage-tomorrow-line {
+    display: none;
+  }
+
+  .voyage-dock {
+    gap: 0.35rem;
+  }
+
+  .vdock-btn {
+    min-block-size: 34px;
+    padding: 0.24rem 0.35rem;
+  }
+}
+
+/* 两站衔接过场与降落弹窗内的航线进度条 */
+.voyage-handoff-track {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  background: #f8fafc;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 0.48rem 0.65rem;
+  margin-block-end: 0.55rem;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.vh-node {
+  padding: 0.16rem 0.56rem;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.vh-node.is-done {
+  background: #d1fae5;
+  color: #047857;
+}
+
+.vh-node.is-next {
+  background: #ffedd5;
+  color: #c2410c;
+}
+
+.vh-arrow {
+  color: #f97316;
+  font-weight: 900;
+}
+
+/* 💰 太空小商店：人民币纸币与硬币题面样式 */
+.comp-money-stage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.7rem;
+  background: linear-gradient(180deg, #fffdf7, #fefce8);
+  border: 1.5px solid #fde68a;
+  border-radius: 14px;
+}
+
+.comp-money-bill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 64px;
+  block-size: 38px;
+  padding: 0 0.6rem;
+  border-radius: 8px;
+  font-size: 0.96rem;
+  font-weight: 900;
+  border: 2px solid;
+  box-shadow: 0 2px 6px rgb(15 23 42 / 0.08);
+}
+
+.comp-money-bill.is-bill5 { background: #f3e8ff; border-color: #9333ea; color: #6b21a8; }
+.comp-money-bill.is-bill10 { background: #ccfbf1; border-color: #0d9488; color: #115e59; }
+.comp-money-bill.is-bill20 { background: #ffedd5; border-color: #ea580c; color: #9a3412; }
+
+.comp-money-coin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 38px;
+  block-size: 38px;
+  border-radius: 50%;
+  font-size: 0.78rem;
+  font-weight: 900;
+  border: 2px solid;
+}
+
+.comp-money-coin.is-yuan { background: #f1f5f9; border-color: #64748b; color: #1e293b; }
+.comp-money-coin.is-jiao { background: #fef08a; border-color: #ca8a04; color: #854d0e; }
+
+.comp-money-tag {
+  background: #fee2e2;
+  border: 1.5px solid #f87171;
+  color: #b91c1c;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.92rem;
+  font-weight: 900;
+}
+
+.phome-voyage-select {
+  min-block-size: 38px;
+  padding: 0.28rem 0.65rem;
+  border-radius: 10px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #1e293b;
+}
+
 /* 第 1 页：4 大瓷砖（竖屏 2×2，横屏 4 列，永远一屏铺满无滚动） */
 .home-tile-grid {
   flex: 1 1 0;

@@ -250,6 +250,65 @@
       };
     },
 
+    coinCount(diff) {
+      // 太空小商店：认识人民币元角凑钱与找零（一年级生活数学核心高频题！）
+      const renderMoneyRow = (bills, ones, jiao5) => {
+        const parts = [];
+        bills.forEach((v) => {
+          const cls = v === 10 ? 'is-bill10' : 'is-bill5';
+          parts.push(`<span class="comp-money-bill ${cls}">¥${v}元</span>`);
+        });
+        for (let i = 0; i < ones; i++) parts.push('<span class="comp-money-coin is-yuan">1元</span>');
+        for (let i = 0; i < jiao5; i++) parts.push('<span class="comp-money-coin is-jiao">5角</span>');
+        return `<div class="comp-money-stage">${parts.join('')}</div>`;
+      };
+
+      if (diff === 'advanced' && pick([true, false])) {
+        const pay = 20;
+        const price = randInt(11, 17);
+        const change = pay - price;
+        const item = pick(['火箭贴纸', '恐龙模型', '星空绘本', '积木盲盒']);
+        const prompt = `太空商店里 1 个「${item}」卖 ${price} 元，付了 1 张 ${pay} 元纸币，应找回多少元？`;
+        return {
+          module: 'num',
+          kindKey: 'coinCount',
+          type: 'choice',
+          badge: '💰 太空商店找零',
+          prompt,
+          speakText: prompt,
+          visualHtml: `<div class="comp-money-stage"><span class="comp-money-bill is-bill20">付 ¥${pay}元</span><span class="comp-money-tag">🏷️ 标价 ${price}元</span></div>`,
+          options: makeDistinctNumOptions(change, 1, 12, '元'),
+          coachSpec: { tpl: 'coin', mode: 'change', pay, price, change },
+          coachTitle: '买东西算找零：付的钱 − 标价 = 找回的钱！',
+          coachText: `付了 ${pay} 元，花掉 ${price} 元，应找回 ${pay} − ${price} = ${change} 元！`,
+        };
+      }
+
+      const useJiao = diff !== 'basic' && pick([true, false]);
+      const bills = diff === 'basic'
+        ? [5]
+        : pick([[10, 5], [10], [5, 5]]);
+      const ones = randInt(1, 3);
+      const jiao5 = useJiao ? 2 : 0;
+      const total = bills.reduce((s, v) => s + v, 0) + ones + Math.floor(jiao5 / 2);
+      const prompt = useJiao
+        ? '数一数太空钱包里的钱（注意：2 枚 5 角 = 1 元），一共有多少元？'
+        : '数一数太空钱包里的纸币和硬币，一共有多少元？';
+      return {
+        module: 'num',
+        kindKey: 'coinCount',
+        type: 'choice',
+        badge: '💰 认识元角凑钱',
+        prompt,
+        speakText: prompt,
+        visualHtml: renderMoneyRow(bills, ones, jiao5),
+        options: makeDistinctNumOptions(total, Math.max(4, total - 3), total + 3, '元'),
+        coachSpec: { tpl: 'coin', mode: 'sum', bills, ones, jiao5, total },
+        coachTitle: useJiao ? '2 枚 5 角刚好凑成 1 元，先算大纸币！' : '数钱小诀窍：先算大面额纸币，再加硬币！',
+        coachText: `纸币加起来 ${bills.reduce((s, v) => s + v, 0)} 元，硬币合起来 ${ones + Math.floor(jiao5 / 2)} 元，一共 ${total} 元！`,
+      };
+    },
+
     // -------------------- 模块 2：图形与空间 (space) --------------------
     cubeCount(diff) {
       const svg = global.ExamSvg;
@@ -810,10 +869,10 @@
 
     storyReverseOrMove(diff) {
       const [n1, n2] = shuffle(['乐乐', '朵朵', '小红', '小明', '天天']).slice(0, 2);
-      if (diff === 'advanced' && pick([true, false])) {
-        // 移多补少
-        const give = randInt(2, 4);
-        const small = randInt(4, 7);
+      if (diff !== 'basic' && pick([true, false])) {
+        // 移多补少（同步与拔高都能体验超直观的糖果飞移分一半动画！）
+        const give = diff === 'advanced' ? randInt(2, 4) : randInt(1, 3);
+        const small = randInt(3, 6);
         const big = small + give * 2;
         const prompt = `${n1}有 ${big} 颗糖，${n2}有 ${small} 颗糖。${n1}给${n2}几颗糖，两人的糖就【同样多】？`;
         return {
@@ -852,11 +911,45 @@
   };
 
   const MODULE_POOLS = {
-    num: ['clockRead', 'abacusOrSticks', 'compareRows', 'maxFillBlank'],
+    num: ['clockRead', 'abacusOrSticks', 'compareRows', 'maxFillBlank', 'coinCount'],
     space: ['cubeCount', 'cubeMissing', 'grid3x3Tap', 'solidFeature', 'flatCountPic'],
     logic: ['solidSeq', 'equalReverse', 'scaleWeight', 'dotPattern'],
     apply: ['bracePict', 'onePicThreeEq', 'queueStory', 'cubeWordSub', 'storyReverseOrMove'],
   };
+
+  /**
+   * 为「🚀 今日星际航程 · 第 2 站（保底 5 题）」均匀出题：
+   * 严格覆盖全部 4 大模块（数感/空间/规律/应用 各 1 题）+ 第 5 题智能补弱/每日主题加练，且 5 题 kindKey 绝不重复！
+   */
+  function buildDailyVoyageQuestions(diff = 'standard', bonusMod = 'space', count = 5) {
+    const finalCount = Math.max(5, Number(count) || 5);
+    const usedKinds = new Set();
+    const out = [];
+    const baseMods = shuffle(['num', 'space', 'logic', 'apply']);
+    for (const mk of baseMods) {
+      const pool = shuffle(MODULE_POOLS[mk] || []);
+      const pickedKind = pool.find((k) => !usedKinds.has(k)) || pool[0];
+      if (pickedKind && QUESTION_BUILDERS[pickedKind]) {
+        usedKinds.add(pickedKind);
+        out.push(QUESTION_BUILDERS[pickedKind](diff));
+      }
+    }
+    const extraMods = [bonusMod, ...shuffle(['num', 'space', 'logic', 'apply'])];
+    let guard = 0;
+    while (out.length < finalCount && guard < 20) {
+      const mk = extraMods[guard % extraMods.length];
+      guard += 1;
+      const pool = shuffle(MODULE_POOLS[mk] || []);
+      const pickedKind = pool.find((k) => !usedKinds.has(k));
+      if (pickedKind && QUESTION_BUILDERS[pickedKind]) {
+        usedKinds.add(pickedKind);
+        const q = QUESTION_BUILDERS[pickedKind](diff);
+        q.isVoyageBonus = true;
+        out.push(q);
+      }
+    }
+    return out;
+  }
 
   function buildRoundQuestions(moduleKey, diff, count = 8) {
     const out = [];
@@ -918,6 +1011,7 @@
       coachStepIdx: 0,
       helpTier: 0, // 0=未求助, 1=第1级点拨(不剧透), 2=第2级还是不会(降维+排除2错项), 3=第3级温柔揭晓
       usedReveal: false,
+      isVoyageLeg2: false,
       eliminatedOpts: new Set(),
       aiStorySteps: null,
       aiStoryTitle: '',
@@ -1506,6 +1600,7 @@
         renderQuestion();
         return;
       }
+      ctx.isVoyageLeg2 = false;
 
       ctx.questions = buildRoundQuestions(ctx.moduleKey, ctx.difficulty, 8);
       ctx.idx = 0;
@@ -1803,7 +1898,15 @@
         }
       }
       if (callbacks.onRoundFinish) {
-        callbacks.onRoundFinish({ total, gold, silver, modName, moduleKey: ctx.moduleKey, weakestModule });
+        callbacks.onRoundFinish({
+          total,
+          gold,
+          silver,
+          modName: ctx.isVoyageLeg2 ? '第 2 站 · 星球思维探宝' : modName,
+          moduleKey: ctx.moduleKey,
+          weakestModule,
+          isVoyageLeg2: ctx.isVoyageLeg2,
+        });
       } else {
         startSession();
       }
@@ -1993,7 +2096,22 @@
         });
         startSession();
       },
+      startDailyVoyage(diff = 'standard', bonusMod = 'space') {
+        ctx.moduleKey = 'all';
+        ctx.difficulty = diff || 'standard';
+        ctx.isVoyageLeg2 = true;
+        ctx.questions = buildDailyVoyageQuestions(ctx.difficulty, bonusMod, 5);
+        ctx.idx = 0;
+        ctx.results = [];
+        ctx.hadWrong = false;
+        ctx.usedCoach = false;
+        ctx.answered = false;
+        ctx.cubeExploded = false;
+        ctx.gridPlacedCell = '';
+        renderQuestion();
+      },
       practiceKind(modKey, kindKey) {
+        ctx.isVoyageLeg2 = false;
         ctx.moduleKey = modKey || 'all';
         $$('[data-comp-mod]').forEach((b) => {
           const active = b.dataset.compMod === ctx.moduleKey;

@@ -202,19 +202,117 @@
 
   function renderHomeView(resetPage = true) {
     if (resetPage) switchHomePage('main');
-    const todayProg = MathEngine.getTodayGoalProgress(state);
-    const stars = state.totalGoldStars || 0;
+    const voyage = MathEngine.getDailyVoyageState(state);
+    const prog = MathEngine.getPlanetProgress(state.totalGoldStars || 0);
+    const streak = MathEngine.getStreakDays(state);
+    const ship = state.activeShip || prog.current.ship;
     const learnedCnt = Array.isArray(state.learnedSecrets) ? state.learnedSecrets.length : 0;
+
+    const card = $('#voyage-hero-card');
+    if (card) card.classList.toggle('is-landed', voyage.bothDone);
+
+    const routeFrom = $('#voyage-route-from');
+    const routeTo = $('#voyage-route-to');
+    const routeFill = $('#voyage-route-fill');
+    const routeShip = $('#voyage-route-ship');
+    const nextShipEl = $('#voyage-next-ship');
+    if (routeFrom) routeFrom.textContent = `${prog.current.icon} ${prog.current.name}`;
+    if (routeTo) routeTo.textContent = prog.next ? `${prog.next.icon} ${prog.next.name}` : '🌌 银河司令部';
+    if (routeFill) routeFill.style.setProperty('--pct', `${Math.max(10, prog.segmentPct)}%`);
+    if (routeShip) routeShip.textContent = ship;
+    if (nextShipEl) {
+      nextShipEl.textContent = prog.next
+        ? `还差 ${prog.starsToNext}⭐ 解锁 ${prog.next.ship}`
+        : `⭐ ${prog.stars} 颗金星 · 银河总司令`;
+    }
+
+    const shipIco = $('#voyage-ship-ico');
+    const dayTag = $('#voyage-day-tag');
+    const heading = $('#home-heading');
+    const themeLine = $('#voyage-theme-line');
+    if (shipIco) shipIco.textContent = voyage.bothDone ? '🏆' : ship;
+    if (dayTag) {
+      dayTag.textContent = voyage.bothDone
+        ? `🎉 今日星际印章已盖 · 连续航行 ${streak} 天`
+        : `${voyage.theme.icon} 今日航程 · ${voyage.theme.tag}`;
+    }
+    if (heading) {
+      if (voyage.bothDone) heading.textContent = '小船长，今日降落成功！';
+      else if (voyage.leg1Done) heading.textContent = '能源已加满，飞往第 2 站！';
+      else heading.textContent = '小船长，今天的航线准备好了！';
+    }
+    if (themeLine) {
+      themeLine.textContent = `${voyage.theme.icon} ${voyage.theme.leg1Name} ➔ 🧩 ${voyage.theme.leg2Name}`;
+    }
+
+    const leg1Pill = $('#voyage-leg1-pill');
+    const leg2Pill = $('#voyage-leg2-pill');
+    if (leg1Pill) {
+      leg1Pill.classList.toggle('is-done', voyage.leg1Done);
+      leg1Pill.classList.toggle('is-current', !voyage.leg1Done);
+    }
+    if (leg2Pill) {
+      leg2Pill.classList.toggle('is-done', voyage.leg2Done);
+      leg2Pill.classList.toggle('is-current', voyage.leg1Done && !voyage.leg2Done);
+    }
+    const l1St = $('#voyage-leg1-status');
+    const l1Sub = $('#voyage-leg1-sub');
+    const l2St = $('#voyage-leg2-status');
+    const l2Sub = $('#voyage-leg2-sub');
+    if (l1St) l1St.textContent = voyage.leg1Done ? '✓ 第 1 站已充能' : '第 1 站 · 待启航';
+    if (l1Sub) l1Sub.textContent = `${voyage.stageShortName} + 变式均衡`;
+    if (l2St) l2St.textContent = voyage.leg2Done ? '✓ 第 2 站已通关' : (voyage.leg1Done ? '第 2 站 · 马上开玩' : '第 2 站 · 待降落');
+    if (l2Sub) l2Sub.textContent = `${voyage.theme.leg2Name} · 四大板块全覆盖`;
+
+    const tomEl = $('#voyage-tomorrow-line');
+    if (tomEl) {
+      if (voyage.bothDone) {
+        const nextGoal = prog.next ? `，再集 ${prog.starsToNext}⭐ 解锁「${prog.next.ship} ${prog.next.shipName}」` : '';
+        tomEl.textContent = `🔮 明日预告：飞往「${voyage.tomorrowTheme.icon} ${voyage.tomorrowTheme.leg2Name}」${nextGoal}！`;
+      } else if (voyage.leg1Done) {
+        tomEl.textContent = `✨ 太棒啦！再闯 5 关「${voyage.theme.leg2Name}」，立刻盖上今天的星际印章！`;
+      } else {
+        tomEl.textContent = `✨ 只需 2 小站自动串联，玩完立刻为飞船点亮今日星际印章！`;
+      }
+    }
+
+    const launchBtn = $('#btn-voyage-launch');
+    if (launchBtn) {
+      if (voyage.bothDone) {
+        launchBtn.textContent = '✨ 今日已降落！再加飞一趟';
+      } else if (voyage.leg1Done) {
+        launchBtn.textContent = `🚀 继续飞第 2 站！（5 关 · ${voyage.theme.leg2Name}）`;
+      } else {
+        launchBtn.textContent = `🚀 点火出发！（第 1 站 · 10 题充能）`;
+      }
+    }
+
     const lineEl = $('#home-progress-line');
     if (lineEl) {
-      lineEl.textContent = todayProg.done
-        ? `🎉 今日任务完成（${todayProg.online} 题）· 累计 ${stars} ⭐ 纯金星`
-        : `今日已练 ${todayProg.online} / ${todayProg.goal} 题 · 点进去立刻专注做题 ✨`;
+      lineEl.textContent = voyage.bothDone
+        ? `今日星际航程已降落 · 累计 ${prog.stars} ⭐`
+        : `第 1 站 10 题 + 第 2 站 5 关`;
     }
     const secMeta = $('#home-secrets-meta');
-    if (secMeta) secMeta.textContent = `已掌握 ${learnedCnt} / 8 招 · 告别掰手指`;
+    if (secMeta) secMeta.textContent = `秘籍 ${learnedCnt}/8`;
     const cabMeta = $('#home-cabin-meta');
-    if (cabMeta) cabMeta.textContent = `累计 ${stars} ⭐ · 换飞船 & 贴纸`;
+    if (cabMeta) cabMeta.textContent = `太空舱 ${prog.stars}⭐`;
+  }
+
+  function launchDailyVoyage(forceBonus = false) {
+    const voyage = MathEngine.getDailyVoyageState(state);
+    ReminderKit.playSound('tap', state.soundEnabled);
+    // 若第 1 站已完成且第 2 站未完成（非强制加飞），直接跳进第 2 站 5 关思维探宝！
+    if (!forceBonus && voyage.leg1Done && !voyage.leg2Done && compHubApi) {
+      switchTab('comprehensive');
+      compHubApi.startDailyVoyage('standard', voyage.bonusModule);
+      return;
+    }
+    // 否则启动第 1 站：10 题均衡算术能源充能（完成后自动串联第 2 站！）
+    const sel = $('#quiz-stage-select');
+    if (sel) sel.value = 'daily';
+    switchTab('practice');
+    startQuizSession(null, { isVoyageLeg1: true });
   }
 
   function switchTab(tabName) {
@@ -1091,6 +1189,10 @@
         ? `已发现 ${weakList.length} 道慢题/错题（如 ${weakList.slice(0, 2).map((w) => w.id).join('、')}），一键生成举一反三巩固卷`
         : '自动精选一年级高频进退位易错算式，生成针对性巩固题单';
     }
+    const voyageSel = $('#select-parent-voyage-stage');
+    if (voyageSel) {
+      voyageSel.value = state.voyageStageOverride || 'auto';
+    }
   }
 
   function runParentQuickAction(actionKey) {
@@ -1859,18 +1961,19 @@
     if (starTotalEl) starTotalEl.textContent = `⭐ 累计 ${prog.stars} 颗纯金星`;
 
     if (moodEl) {
-      if (todayProg.done) {
-        moodEl.textContent = `🚀 满能起飞啦！今天任务已全部达成（连续 ${streak} 天），好好保护眼睛，明天再来玩哦！`;
-      } else if (todayProg.online > 0) {
-        moodEl.textContent = `⚡ 飞船充能中！再算 ${todayProg.remain} 题就能点亮今天的小贴纸起飞啦！`;
+      const voyage = MathEngine.getDailyVoyageState(state);
+      if (voyage.bothDone || todayProg.done) {
+        moodEl.textContent = `🚀 满能起飞啦！今日星际航程已降落（连续航行 ${streak} 天），好好休息眼睛，明天继续探险哦！`;
+      } else if (voyage.leg1Done) {
+        moodEl.textContent = `⚡ 第 1 站能源已加满！再飞 5 关「${voyage.theme.leg2Name}」就能盖上今日星际印章！`;
       } else {
-        moodEl.textContent = `🔋 飞船快没电啦！每天只要 10 题（约 5 分钟），就能点亮今天的星际贴纸哦！`;
+        moodEl.textContent = `🔋 飞船准备起飞啦！完成今天的 2 小站星际航程，立刻点亮今日星球贴纸哦！`;
       }
     }
 
     if (dailyLabel) {
       dailyLabel.textContent = todayProg.done
-        ? `✅ 今日充能已满（今日已算 ${todayProg.online} 题${todayProg.printed ? ` + ${todayProg.printed} 份卷` : ''}）`
+        ? `✅ 今日航程已满能（已收集 ${todayProg.online} 题能量${todayProg.printed ? ` + ${todayProg.printed} 份卷` : ''}）`
         : `🔋 今日充能：${todayProg.online} / ${todayProg.goal} 题（还差 ${todayProg.remain} 题就满能起飞啦！）`;
     }
     if (dailyFill) dailyFill.style.inlineSize = `${todayProg.pct}%`;
@@ -1883,7 +1986,10 @@
     if (planetFill) planetFill.style.inlineSize = `${prog.segmentPct}%`;
 
     if (goBtn) {
-      goBtn.textContent = todayProg.done ? '⚡ 今日已达标 · 再玩一组' : '🚀 开始今日 5 分钟任务';
+      const voyage = MathEngine.getDailyVoyageState(state);
+      goBtn.textContent = voyage.bothDone
+        ? '✨ 今日已降落 · 再加飞一趟'
+        : (voyage.leg1Done ? '🚀 继续飞第 2 站探宝' : '🚀 启动今日星际航程');
     }
 
     // 每周 1 次连胜保护盾横幅
@@ -2263,6 +2369,7 @@
     const stage = $('#quiz-stage-select').value;
     quiz.stage = stage;
     quiz.isRevenge = Boolean(options.isRevenge);
+    quiz.isVoyageLeg1 = Boolean(options.isVoyageLeg1 || stage === 'daily');
 
     // 记住主线关卡（切到 daily/adaptive 时保留上一次主线关卡）
     if (MathEngine.STAGE_ORDER && MathEngine.STAGE_ORDER.includes(stage)) {
@@ -2281,7 +2388,8 @@
         reasonLabel: options.isRevenge ? '🛡️ 错题复仇战 · 这次赢回来！' : (p.reasonLabel || ''),
       }));
     } else if (stage === 'daily') {
-      quiz.problems = MathEngine.generateDailyMission(state, state.lastStage || 'carry20', 10);
+      const voyage = MathEngine.getDailyVoyageState(state);
+      quiz.problems = MathEngine.generateDailyMission(state, voyage.primaryStage, 10);
     } else if (stage === 'adaptive') {
       const activeStudent = ApiClient && ApiClient.getActiveStudent();
       if (activeStudent && ApiClient.isBackendAvailable()) {
@@ -3003,6 +3111,41 @@
         syncPrefsToCloud({ bestRoundSec: state.bestRoundSec });
         isNewPB = Boolean(prevBest);
       }
+    }
+
+    // 若本轮是「🚀 今日星际航程 · 第 1 站（10 题能源充能）」，记绿第 1 站并无缝串联第 2 站（5 关思维探宝）！
+    if (quiz.isVoyageLeg1 && !quiz.isRevenge) {
+      MathEngine.markVoyageLegDone(state, 'leg1', goldCount);
+      const voyage = MathEngine.getDailyVoyageState(state);
+      const leg1Html = `
+        ${planetBannerHtml}
+        <div class="voyage-handoff-track">
+          <span class="vh-node is-done">✓ 第 1 站 · 能源加满</span>
+          <span class="vh-arrow">━━🚀━━▶</span>
+          <span class="vh-node is-next">🧩 第 2 站 · ${escHtml(voyage.theme.leg2Name)} (5关)</span>
+        </div>
+        <div class="battle-stats-grid">
+          <div class="battle-stat is-gold"><strong>⭐ ${goldCount} / ${total}</strong><span>纯金星</span></div>
+          <div class="battle-stat is-combo"><strong>🔥 ${quiz.maxCombo}</strong><span>最高连击</span></div>
+          <div class="battle-stat is-time"><strong>⏱️ ${roundSec}秒</strong><span>充能用时</span></div>
+        </div>
+        <p>小船长太帅啦！飞船能源已加满，现在准备降落 <strong>「${escHtml(voyage.theme.leg2Name)}」</strong>，闯过 5 关小游戏就能盖上今日星际印章！</p>
+      `;
+      const choice = await openModal({
+        title: '⚡ 第 1 站能源加满！准备降落第 2 站！',
+        html: leg1Html,
+        buttons: [
+          { label: '🏠 先回基地', value: 'home', cls: 'btn btn-secondary' },
+          { label: `🚀 继续飞第 2 站（5 关探宝）➔`, value: 'leg2', cls: 'btn btn-primary', autofocus: true },
+        ],
+      });
+      if (choice === 'leg2' && compHubApi) {
+        switchTab('comprehensive');
+        compHubApi.startDailyVoyage('standard', voyage.bonusModule);
+      } else {
+        switchTab('home');
+      }
+      return;
     }
 
     const justFinishedToday = !quiz.todayWasDoneBeforeRound && MathEngine.getTodayGoalProgress(state).done;
@@ -3804,12 +3947,20 @@
     $('#btn-parent-flashcard')?.addEventListener('click', () => openFlashcardDialog($('#quiz-stage-select').value));
     $('#header-streak')?.addEventListener('click', () => switchTab('cabin'));
 
-    // 太空舱内部交互（飞船换装、一键开始今日任务、连胜保护盾、关闭添桌提示）
+    // 零选择「🚀 今日星际航程」主点火按钮 + 太空舱直达按钮 + 家长航道覆盖
+    $('#btn-voyage-launch')?.addEventListener('click', () => {
+      const v = MathEngine.getDailyVoyageState(state);
+      launchDailyVoyage(v.bothDone);
+    });
     $('#btn-cabin-go-daily')?.addEventListener('click', () => {
-      const sel = $('#quiz-stage-select');
-      if (sel) sel.value = MathEngine.getTodayGoalProgress(state).done ? (state.lastStage || 'carry20') : 'daily';
-      switchTab('practice');
-      startQuizSession();
+      const v = MathEngine.getDailyVoyageState(state);
+      launchDailyVoyage(v.bothDone);
+    });
+    $('#select-parent-voyage-stage')?.addEventListener('change', (e) => {
+      const val = e.target.value;
+      state.voyageStageOverride = val === 'auto' ? '' : val;
+      MathEngine.saveState(state);
+      renderHomeView(false);
     });
     $('#cabin-ship-wardrobe')?.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-ship-icon]');
@@ -4731,7 +4882,40 @@
           renderCheckinWall();
           renderCompDiagnosisRadar();
         },
-        onRoundFinish: async ({ total, gold, silver, modName, moduleKey, weakestModule }) => {
+        onRoundFinish: async ({ total, gold, silver, modName, moduleKey, weakestModule, isVoyageLeg2 }) => {
+          // 🚀 今日星际航程 · 第 2 站圆满降落！点亮星际印章 + 明日悬念预告！
+          if (isVoyageLeg2) {
+            MathEngine.markVoyageLegDone(state, 'leg2', gold);
+            const voyage = MathEngine.getDailyVoyageState(state);
+            const prog = MathEngine.getPlanetProgress(state.totalGoldStars || 0);
+            const streak = MathEngine.getStreakDays(state);
+            const nextShipNote = prog.next
+              ? `再集 <strong>${prog.starsToNext} ⭐</strong> 就能抵达 <strong>${prog.next.icon} ${prog.next.name}</strong>，解锁新飞船 <strong>${prog.next.ship} ${prog.next.shipName}</strong>！`
+              : '你已经是最高阶的 <strong>🌌 银河总司令</strong> 啦！';
+            const grandHtml = `
+              <div class="today-done-banner">
+                🎉 <strong>今日星际航程两站全通关！</strong>已为小飞船盖上今日专属星球印章（连续航行 <strong>${streak}</strong> 天）！
+              </div>
+              <div class="voyage-handoff-track">
+                <span class="vh-node is-done">✓ 第 1 站 · 10 题充能</span>
+                <span class="vh-arrow">━━★━━</span>
+                <span class="vh-node is-done">✓ 第 2 站 · 5 关探宝</span>
+              </div>
+              <p>本轮探宝收获 <strong>${gold} ⭐</strong> 纯金星${silver ? ` + <strong>${silver} 🌟</strong> 努力星` : ''}！${nextShipNote}</p>
+              <p class="comp-round-nudge">🔮 <strong>明日航线预告</strong>：明天飞往「${escHtml(voyage.tomorrowTheme.icon)} ${escHtml(voyage.tomorrowTheme.leg2Name)}」，小船长记得保护好眼睛，明天见！</p>
+            `;
+            const choice = await openModal({
+              title: '🏆 小船长，今日星际降落成功！',
+              html: grandHtml,
+              buttons: [
+                { label: '🪐 去太空舱换飞船', value: 'cabin', cls: 'btn btn-secondary' },
+                { label: '🏠 回到首页看印章', value: 'home', cls: 'btn btn-primary', autofocus: true },
+              ],
+            });
+            switchTab(choice === 'cabin' ? 'cabin' : 'home');
+            return;
+          }
+
           const safeModName = escHtml(modName);
           const goldRatio = total > 0 ? gold / total : 0;
           let title = '';

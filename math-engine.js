@@ -1387,9 +1387,11 @@
   }
 
   /**
-   * 生成「今日 5 分钟专属任务」（首题含每日一次「🎁 点火热身题」+ 最多 3 道复习 + 主攻关新题）
+   * 生成「🚀 第 1 站 · 飞船能源充能」（保底 10 道均匀分配算术题）：
+   * 1 题点火热身(+2⭐) + 最多 2 题错慢复习 + 5 题主攻关核心 + 2 题相邻变式轻挑战（去重、不扎堆！）
    */
   function generateDailyMission(state, primaryStage = 'carry20', count = 10) {
+    const finalCount = Math.max(10, Number(count) || 10);
     const safePrimary = STAGE_ORDER.includes(primaryStage) ? primaryStage : 'carry20';
     const weakList = state ? getWeakAndSlowFacts(state) : [];
     const today = getTodayStr();
@@ -1399,7 +1401,7 @@
     const usedIds = new Set();
     let warmupProblem = null;
 
-    // 每日首题「🎁 点火热身题」：优先抽一道孩子已掌握的自信题，否则给一道友好凑十/9加几，答对送 +2⭐
+    // 1. 每日首题「🎁 点火热身题」：优先抽一道孩子已掌握的自信题，答对立送 +2⭐
     if (needWarmup) {
       const masteredIds = Object.entries((state && state.stats) || {})
         .filter(([, st]) => getFactStatus(st) === 'mastered')
@@ -1412,7 +1414,7 @@
           ...picked,
           kind: 'normal',
           isWarmup: true,
-          reasonLabel: '🎁 今日点火热身 · 答对立送 +2⭐！',
+          reasonLabel: '🎁 点火热身 · 答对立送 +2⭐！',
         };
       } else {
         const friendlyPool = [
@@ -1425,15 +1427,17 @@
         const picked = shuffle(friendlyPool)[0];
         warmupProblem = {
           ...picked,
+          kind: 'normal',
           isWarmup: true,
-          reasonLabel: '🎁 今日点火热身 · 答对立送 +2⭐！',
+          reasonLabel: '🎁 点火热身 · 答对立送 +2⭐！',
         };
       }
       warmupProblem.analysis = analyzeProblem(warmupProblem);
       usedIds.add(warmupProblem.id);
     }
 
-    for (const wf of shuffle(weakList).slice(0, 3)) {
+    // 2. 最多 2 道错慢复习巩固（若暂无薄弱题，则补 1 道凑十/基础保持手感）
+    for (const wf of shuffle(weakList).slice(0, 2)) {
       if (usedIds.has(wf.id)) continue;
       usedIds.add(wf.id);
       const p = {
@@ -1443,44 +1447,179 @@
         op: wf.op,
         ans: wf.ans,
         kind: 'normal',
-        reasonLabel: wf.status === 'weak' ? '🔄 今日任务 · 攻克薄弱复习' : '🔄 今日任务 · 提速复习',
+        reasonLabel: wf.status === 'weak' ? '🛡️ 能量修补 · 稳稳拿下' : '⚡ 速度升级 · 越来越快',
       };
       p.analysis = analyzeProblem(p);
       reviewPicked.push(p);
     }
+    if (reviewPicked.length === 0) {
+      const keepStage = safePrimary === 'within10' ? 'within10' : (safePrimary === 'make10' ? 'within10' : 'make10');
+      const keepCands = generateProblems(keepStage, 4, { boostWeak: false }, state);
+      for (const kp of keepCands) {
+        if (usedIds.has(kp.id)) continue;
+        usedIds.add(kp.id);
+        reviewPicked.push({ ...kp, reasonLabel: '🌟 引擎预热 · 基础稳稳的' });
+        break;
+      }
+    }
 
-    const reserved = (warmupProblem ? 1 : 0) + reviewPicked.length;
-    const needMain = Math.max(1, count - reserved);
-    const mainCandidates = generateProblems(safePrimary, needMain + 8, { boostWeak: false }, state);
+    // 3. 2 道相邻变式轻探险题（确保每天 10 道题型丰富均匀，告别机械重复！）
+    const daySeed = Number(today.replace(/-/g, '')) || 1;
+    const varietyMap = {
+      within10: ['make10', 'within10'],
+      make10: ['within10', 'carry20'],
+      carry20: ['unknown20', daySeed % 2 === 0 ? 'compare20' : 'chain20'],
+      borrow20: ['unknown20', daySeed % 2 === 0 ? 'chain20' : 'compare20'],
+      mix20: ['unknown20', daySeed % 2 === 0 ? 'compare20' : 'chain20'],
+      unknown20: ['mix20', 'compare20'],
+      chain20: ['mix20', 'unknown20'],
+      compare20: ['mix20', 'chain20'],
+      within100_1d: ['mix20', 'within100_basic'],
+      within100_basic: ['within100_1d', 'carry100'],
+      carry100: ['within100_1d', 'borrow100'],
+      borrow100: ['within100_1d', 'carry100'],
+    };
+    const varietyStages = varietyMap[safePrimary] || ['unknown20', 'compare20'];
+    const varietyPicked = [];
+    for (const vStage of varietyStages) {
+      if (varietyPicked.length >= 2) break;
+      const vCands = generateProblems(vStage, 5, { boostWeak: false }, state);
+      const vShort = (STAGE_META[vStage] && STAGE_META[vStage].shortName) || '变式探险';
+      for (const vp of vCands) {
+        if (usedIds.has(vp.id)) continue;
+        usedIds.add(vp.id);
+        varietyPicked.push({ ...vp, reasonLabel: `🛸 星际变式 · ${vShort}` });
+        break;
+      }
+    }
+
+    // 4. 其余全部由主攻关卡核心题补足（至少 5 题，加减混合均匀）
+    const reserved = (warmupProblem ? 1 : 0) + reviewPicked.length + varietyPicked.length;
+    const needMain = Math.max(2, finalCount - reserved);
+    const mainCandidates = generateProblems(safePrimary, needMain + 10, { boostWeak: false }, state);
     const mainPicked = [];
-    const stageShort = (STAGE_META[safePrimary] && STAGE_META[safePrimary].shortName) || '主线关';
+    const stageShort = (STAGE_META[safePrimary] && STAGE_META[safePrimary].shortName) || '主航道';
     for (const mp of mainCandidates) {
       if (mainPicked.length >= needMain) break;
       if (usedIds.has(mp.id)) continue;
       usedIds.add(mp.id);
       mainPicked.push({
         ...mp,
-        reasonLabel: `🚀 今日主线 · ${stageShort}`,
+        reasonLabel: `⚡ 主航道充能 · ${stageShort}`,
       });
     }
 
+    // 科学排序：第 1 题热身 → 中段穿插主线与复习 → 尾段 2 题新鲜变式压轴！
+    const middle = shuffle([...reviewPicked, ...mainPicked]);
     const combined = [];
     if (warmupProblem) combined.push(warmupProblem);
-    else if (mainPicked.length > 0) combined.push(mainPicked.shift());
-    combined.push(...shuffle([...reviewPicked, ...mainPicked]));
-    return combined.slice(0, count).map((item, idx) => ({ ...item, index: idx + 1 }));
+    else if (middle.length > 0) combined.push(middle.shift());
+    combined.push(...middle, ...varietyPicked);
+    return combined.slice(0, finalCount).map((item, idx) => ({ ...item, index: idx + 1 }));
+  }
+
+  /* ==================== 🚀 今日星际航程（每天两小站自动串联 + 7 天太空主题轮换） ==================== */
+
+  const VOYAGE_THEMES = [
+    { id: 'meteor', icon: '☄️', leg1Name: '陨石能量站', leg2Name: '神秘积木星', bonusMod: 'space', tag: '空间探宝日' },
+    { id: 'lightspeed', icon: '⚡', leg1Name: '光速充能站', leg2Name: '时光钟表城', bonusMod: 'num', tag: '数感探秘日' },
+    { id: 'nebula', icon: '🌌', leg1Name: '星云加油站', leg2Name: '规律密码岛', bonusMod: 'logic', tag: '密码破译日' },
+    { id: 'solar', icon: '☀️', leg1Name: '太阳风基地', leg2Name: '奇趣故事村', bonusMod: 'apply', tag: '故事冒险日' },
+    { id: 'quantum', icon: '🛸', leg1Name: '量子推进港', leg2Name: '空间积木湾', bonusMod: 'space', tag: '飞船拼装日' },
+    { id: 'galaxy', icon: '🌟', leg1Name: '银河灯塔站', leg2Name: '太空小商店', bonusMod: 'num', tag: '星际购物日' },
+    { id: 'comet', icon: '🌠', leg1Name: '彗星快艇港', leg2Name: '童话应用星', bonusMod: 'apply', tag: '思维冲刺日' },
+  ];
+
+  function dayIndexFromDateStr(dateStr) {
+    const parts = String(dateStr || '').split('-').map(Number);
+    if (parts.length !== 3 || parts.some(Number.isNaN)) return 0;
+    return Math.floor(Date.UTC(parts[0], parts[1] - 1, parts[2]) / 86400000);
+  }
+
+  function getDailyVoyageState(state) {
+    const today = getTodayStr();
+    const dayIdx = dayIndexFromDateStr(today);
+    const theme = VOYAGE_THEMES[((dayIdx % VOYAGE_THEMES.length) + VOYAGE_THEMES.length) % VOYAGE_THEMES.length];
+    const tomorrowTheme = VOYAGE_THEMES[(((dayIdx + 1) % VOYAGE_THEMES.length) + VOYAGE_THEMES.length) % VOYAGE_THEMES.length];
+
+    const log = (state && state.voyageLog && state.voyageLog[today]) || {};
+    const leg1Done = Boolean(log.leg1Done);
+    const leg2Done = Boolean(log.leg2Done);
+    const bothDone = leg1Done && leg2Done;
+
+    // 主攻算术关卡：优先用家长指定的今日航道，否则自动跟随孩子当前阶段（默认第3关20以内进位加）
+    const override = state && state.voyageStageOverride;
+    const lastSt = state && state.lastStage;
+    const primaryStage = STAGE_ORDER.includes(override)
+      ? override
+      : (STAGE_ORDER.includes(lastSt) ? lastSt : 'carry20');
+    const stageMeta = STAGE_META[primaryStage] || STAGE_META.carry20;
+
+    // 智能加练模块：如果孩子某综合模块「需要扶助」最多，第 5 题优先补它；否则按今日主题轮换
+    let bonusModule = theme.bonusMod;
+    const cs = (state && state.compStats) || {};
+    let worstScore = 0;
+    for (const mk of ['num', 'space', 'logic', 'apply']) {
+      const m = cs[mk];
+      if (!m || !m.attempts) continue;
+      const needHelp = (m.stuck2 || 0) * 2 + (m.revealed3 || 0) * 3 + Math.max(0, m.attempts - (m.correct || 0));
+      if (needHelp > worstScore) {
+        worstScore = needHelp;
+        bonusModule = mk;
+      }
+    }
+
+    return {
+      today,
+      theme,
+      tomorrowTheme,
+      primaryStage,
+      stageShortName: stageMeta.shortName,
+      bonusModule,
+      leg1Count: 10,
+      leg2Count: 5,
+      leg1Done,
+      leg2Done,
+      bothDone,
+      leg1Stars: Number(log.leg1Stars) || 0,
+      leg2Stars: Number(log.leg2Stars) || 0,
+      nextLeg: !leg1Done ? 1 : (!leg2Done ? 2 : 0),
+    };
+  }
+
+  function markVoyageLegDone(state, leg, starsEarned = 0) {
+    if (!state) return;
+    const today = getTodayStr();
+    if (!state.voyageLog || typeof state.voyageLog !== 'object') state.voyageLog = {};
+    if (!state.voyageLog[today]) state.voyageLog[today] = {};
+    const entry = state.voyageLog[today];
+    if (leg === 'leg1') {
+      entry.leg1Done = true;
+      entry.leg1Stars = Math.max(entry.leg1Stars || 0, Number(starsEarned) || 0);
+    } else if (leg === 'leg2') {
+      entry.leg2Done = true;
+      entry.leg2Stars = Math.max(entry.leg2Stars || 0, Number(starsEarned) || 0);
+    }
+    entry.updatedAt = Date.now();
+    // 清理 30 天前的旧航行日志，保持本地存储轻盈
+    const keys = Object.keys(state.voyageLog).sort();
+    if (keys.length > 35) {
+      keys.slice(0, keys.length - 35).forEach((k) => delete state.voyageLog[k]);
+    }
+    saveState(state);
   }
 
   /**
-   * 获取今日任务进度（每天 10 题或 1 份纸质卷即达标下班）
+   * 获取今日星际航程进度（每天 10 题算术 + 5 题综合 = 15 题，或两小站均通关，或完成 1 份纸质卷即达标）
    */
   function getTodayGoalProgress(state) {
     const today = getTodayStr();
     const log = (state && state.checkins && state.checkins[today]) || { onlineCount: 0, printedCount: 0 };
+    const vlog = (state && state.voyageLog && state.voyageLog[today]) || {};
     const online = Number(log.onlineCount) || 0;
     const printed = Number(log.printedCount) || 0;
-    const goal = 10;
-    const done = online >= goal || printed >= 1;
+    const goal = 15;
+    const done = Boolean((vlog.leg1Done && vlog.leg2Done) || online >= goal || printed >= 1);
     return {
       online,
       printed,
@@ -1863,6 +2002,8 @@
     getWeakAndSlowFacts,
     generateProblems,
     generateDailyMission,
+    getDailyVoyageState,
+    markVoyageLegDone,
     getTodayGoalProgress,
     getStreakShieldStatus,
     applyStreakShield,
