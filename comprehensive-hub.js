@@ -29,15 +29,22 @@
   }
 
   function makeDistinctNumOptions(correct, minVal, maxVal, unit = '') {
+    const safeMin = Math.min(minVal, correct);
+    const safeMax = Math.max(maxVal, correct, safeMin + 3);
     const set = new Set([correct]);
     const offsets = shuffle([-2, -1, 1, 2, 3, -3]);
     for (const d of offsets) {
       if (set.size >= 4) break;
       const cand = correct + d;
-      if (cand >= minVal && cand <= maxVal) set.add(cand);
+      if (cand >= safeMin && cand <= safeMax) set.add(cand);
     }
-    while (set.size < 4) {
-      set.add(randInt(minVal, maxVal));
+    let guard = 0;
+    while (set.size < 4 && guard < 40) {
+      guard += 1;
+      set.add(randInt(safeMin, safeMax));
+    }
+    for (let v = safeMin; set.size < 4; v += 1) {
+      set.add(v);
     }
     return Array.from(set)
       .sort((a, b) => a - b)
@@ -1211,7 +1218,11 @@
 
       $('#btn-comp-next').hidden = true;
       $('#btn-comp-similar').hidden = true;
-      $('#btn-comp-coach').hidden = false;
+      const coachBtn = $('#btn-comp-coach');
+      if (coachBtn) {
+        coachBtn.hidden = false;
+        coachBtn.textContent = '💡 不会，教教我';
+      }
 
       if (ctx.autoSpeak) {
         speak(q.speakText || q.prompt);
@@ -1282,6 +1293,12 @@
       nextBtn.textContent = isLast ? '🏆 查看本轮星级战绩' : '下一题 ➔';
       nextBtn.hidden = false;
       $('#btn-comp-similar').hidden = false;
+      const coachBtn = $('#btn-comp-coach');
+      if (coachBtn) {
+        const coachOpen = !$('#comp-coach-box')?.hidden;
+        coachBtn.hidden = coachOpen;
+        if (!coachOpen) coachBtn.textContent = '💡 看图解思路';
+      }
     }
 
     function handleOptionClick(optIdx, btnEl) {
@@ -1327,9 +1344,30 @@
       playSfx('celebrate');
       const total = ctx.results.length;
       const gold = ctx.results.filter((r) => r === 'gold').length;
+      const silver = Math.max(0, total - gold);
       const modName = ctx.moduleKey === 'all' ? '全模块综合模拟' : global.ExamEngine.MODULES_META[ctx.moduleKey].name;
+      // 温和定位本轮最需要加强的 1 个模块（仅在全模块模拟且存在错题/提示题时）
+      let weakestModule = null;
+      if (ctx.moduleKey === 'all' && silver > 0) {
+        const missCounts = {};
+        ctx.results.forEach((res, i) => {
+          if (res !== 'gold' && ctx.questions[i]?.module) {
+            const m = ctx.questions[i].module;
+            missCounts[m] = (missCounts[m] || 0) + 1;
+          }
+        });
+        const topEntry = Object.entries(missCounts).sort((a, b) => b[1] - a[1])[0];
+        if (topEntry && global.ExamEngine.MODULES_META[topEntry[0]]) {
+          weakestModule = {
+            key: topEntry[0],
+            name: global.ExamEngine.MODULES_META[topEntry[0]].name,
+            icon: global.ExamEngine.MODULES_META[topEntry[0]].icon,
+            count: topEntry[1],
+          };
+        }
+      }
       if (callbacks.onRoundFinish) {
-        callbacks.onRoundFinish({ total, gold, modName, moduleKey: ctx.moduleKey });
+        callbacks.onRoundFinish({ total, gold, silver, modName, moduleKey: ctx.moduleKey, weakestModule });
       } else {
         startSession();
       }

@@ -1641,7 +1641,9 @@
   function supportsVerticalQuiz(problem) {
     if (!problem || problem.kind !== 'normal') return false;
     if (problem.op !== '+' && problem.op !== '-') return false;
-    return (problem.a >= 10 || problem.b >= 10) && problem.ans >= 0 && problem.ans < 100 && problem.a < 100 && problem.b < 100;
+    // 仅对真正两位数运算（第 9~12 关：如 28+5、43-8、23+15、15+19、34-19）启用竖式板，
+    // 避免 10-5（第2关）或 13-8（第4关 20以内退位减）误弹两位数竖式格
+    return (problem.a >= 20 || problem.b >= 10) && problem.ans >= 0 && problem.ans < 100 && problem.a < 100 && problem.b < 100;
   }
 
   /**

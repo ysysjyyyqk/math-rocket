@@ -57,6 +57,16 @@
   box-sizing: border-box;
 }
 
+/* 确保原生 HTML hidden 属性始终优先于 .btn/.card 的 display 声明 */
+[hidden] {
+  display: none !important;
+}
+
+:where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
 h1, h2, h3 {
   text-wrap: balance;
 }
@@ -207,12 +217,12 @@ select {
 }
 
 .tab-btn {
-  border: 0;
-  background-color: #faf7f0;
+  border: 1.5px solid transparent;
+  background-color: transparent;
   padding: 0.48rem 0.92rem;
   border-radius: 10px;
   font-size: 0.9rem;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--text-muted);
   cursor: pointer;
   display: inline-flex;
@@ -220,51 +230,45 @@ select {
   justify-content: center;
   gap: 0.36rem;
   white-space: nowrap;
-  transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, transform 0.12s ease;
+  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, transform 0.12s ease;
+}
+
+/* 主打入口：⚡ 算术（未选中保持克制清爽，避免与当前激活页抢视觉焦点） */
+.tab-btn--hero {
+  padding: 0.52rem 1.24rem;
+  font-size: 0.98rem;
+  font-weight: 800;
+  border-radius: 12px;
+  color: var(--text);
 }
 
 .tab-btn--comp {
-  color: #165ca3;
-  background: #edf5ff;
-  border: 1px solid #c5dff9;
-}
-
-.tab-btn--comp:hover {
-  background: #dceeff;
-  color: #0e4a87;
-}
-
-.tab-btn--comp.is-active {
-  background: linear-gradient(135deg, #3b82f6, #1d63ab);
-  color: #ffffff;
-  border-color: transparent;
-  box-shadow: 0 4px 12px rgb(36 120 204 / 0.28);
-}
-
-/* 主打大按钮：⚡ 算术 */
-.tab-btn--hero {
-  padding: 0.56rem 1.38rem;
-  font-size: 1.04rem;
+  padding: 0.52rem 1.1rem;
+  font-size: 0.95rem;
   font-weight: 800;
   border-radius: 12px;
-  color: var(--primary);
-  background: var(--primary-soft);
-  border: 1.5px solid #f7bfa8;
-}
-
-.tab-btn--hero:hover {
-  background: #ffe4d6;
-  color: var(--primary-hover);
+  color: var(--text);
 }
 
 .tab-btn:hover {
   color: var(--text);
-  background: rgb(255 255 255 / 0.7);
+  background: rgb(255 255 255 / 0.85);
+}
+
+.tab-btn--hero:hover {
+  background: #fff2eb;
+  color: var(--primary);
+}
+
+.tab-btn--comp:hover {
+  background: #edf5ff;
+  color: #165ca3;
 }
 
 .tab-btn.is-active {
   background: var(--surface);
   color: var(--primary);
+  border-color: #f4c6b2;
   box-shadow: var(--shadow-sm);
 }
 
@@ -273,6 +277,13 @@ select {
   color: #ffffff;
   border-color: transparent;
   box-shadow: 0 4px 14px rgb(232 93 42 / 0.32);
+}
+
+.tab-btn--comp.is-active {
+  background: linear-gradient(135deg, #3b82f6, #1d63ab);
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 4px 12px rgb(36 120 204 / 0.28);
 }
 
 .header-badges {
@@ -2036,6 +2047,8 @@ body.view-practice #panel-practice:not([hidden]) {
   font-size: clamp(0.78rem, 2.4cqh, 0.96rem);
   font-weight: 800;
   min-block-size: clamp(32px, 6.8cqh, 44px);
+  white-space: nowrap;
+  flex-shrink: 0;
   box-shadow: 0 3px 0 var(--key-shadow);
   transition: transform 0.1s ease;
 }
@@ -3290,15 +3303,19 @@ dialog::backdrop {
     line-height: 1;
   }
 
-  .main-tabs .tab-btn--hero {
-    font-size: 0.78rem;
-    background-color: #fff5ef;
+  .main-tabs .tab-btn--hero,
+  .main-tabs .tab-btn--comp {
+    font-size: 0.72rem;
+    background-color: #ffffff;
     border-color: transparent;
+    color: var(--text-muted);
+    padding: 0.22rem 0.08rem;
   }
 
-  .main-tabs .tab-btn.is-active:not(.tab-btn--hero):not(.tab-btn--parent) {
+  .main-tabs .tab-btn.is-active:not(.tab-btn--hero):not(.tab-btn--comp):not(.tab-btn--parent) {
     background-color: #fff0e9;
     color: var(--primary);
+    border-color: #f4c6b2;
     font-weight: 800;
     box-shadow: none;
   }
@@ -3306,13 +3323,23 @@ dialog::backdrop {
   .main-tabs .tab-btn--parent.is-active {
     background-color: #e8f2ff;
     color: #165ca3;
+    border-color: #b7d6fb;
     font-weight: 800;
     box-shadow: none;
+  }
+
+  .main-tabs .tab-btn--comp.is-active {
+    background: linear-gradient(135deg, #3b82f6, #1d63ab);
+    color: #ffffff;
+    border-color: transparent;
+    font-weight: 800;
   }
 
   .main-tabs .tab-btn--hero.is-active {
     background: linear-gradient(135deg, #ff7a45, #e85d2a);
     color: #ffffff;
+    border-color: transparent;
+    font-weight: 800;
   }
 
   /* 为底部固定 Tab 栏预留空间 */
@@ -3421,10 +3448,13 @@ dialog::backdrop {
   }
 
   .brand-icon {
-    inline-size: 28px;
-    block-size: 28px;
-    border-radius: 8px;
-    font-size: 0.96rem;
+    inline-size: 32px;
+    block-size: 32px;
+    min-inline-size: 32px;
+    min-block-size: 32px;
+    flex-shrink: 0;
+    border-radius: 9px;
+    font-size: 1.02rem;
   }
 
   .brand-copy h1 {
@@ -7856,7 +7886,23 @@ dialog::backdrop {
   display: flex;
   justify-content: center;
   align-items: center;
-  padding: 0.35rem 0;
+  padding: 0.45rem 0;
+}
+
+.comp-q-visual svg {
+  max-inline-size: 100%;
+  block-size: auto;
+}
+
+.comp-round-nudge {
+  margin-block: 0.65rem 0;
+  padding: 0.55rem 0.8rem;
+  border-radius: 12px;
+  background: #fffbeb;
+  border: 1.5px solid #fcd34d;
+  color: #78350f;
+  font-size: 0.92rem;
+  line-height: 1.5;
 }
 
 .comp-q-visual[hidden] {
@@ -8658,6 +8704,80 @@ dialog::backdrop {
 }
 
 @media (max-width: 720px) {
+  .comp-container {
+    gap: 0.55rem;
+  }
+
+  .comp-header-bar {
+    gap: 0.4rem;
+  }
+
+  .comp-mod-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-block-end: 2px;
+    gap: 0.36rem;
+  }
+
+  .comp-mod-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .comp-mod-btn {
+    flex-shrink: 0;
+    padding: 0.36rem 0.72rem;
+    font-size: 0.82rem;
+    min-block-size: 36px;
+  }
+
+  .comp-sub-controls {
+    gap: 0.34rem;
+  }
+
+  .comp-sub-controls .chip-btn,
+  .comp-sub-controls .btn-sm {
+    padding: 0.3rem 0.58rem;
+    font-size: 0.78rem;
+    min-block-size: 34px;
+  }
+
+  .comp-arena-card {
+    padding: 0.78rem 0.75rem 0.9rem;
+  }
+
+  .comp-arena-card .quiz-status-row {
+    flex-wrap: wrap;
+    row-gap: 0.3rem;
+  }
+
+  #comp-q-badge {
+    font-size: 0.74rem;
+    white-space: nowrap;
+  }
+
+  .comp-question-stage {
+    gap: 0.7rem;
+    margin-block-start: 0.65rem;
+  }
+
+  .comp-prompt-bar {
+    align-items: center;
+    padding: 0.65rem 0.75rem;
+    gap: 0.5rem;
+  }
+
+  .comp-q-prompt {
+    font-size: 1.02rem;
+    line-height: 1.42;
+  }
+
+  .comp-opt-btn {
+    min-block-size: 54px;
+    padding: 0.65rem 0.55rem;
+  }
+
   .comp-opt-grid.cols-4,
   .comp-opt-grid.cols-3 {
     grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -9,6 +9,15 @@
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
+  function escHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   let state = MathEngine.loadState();
   let lastAdaptiveSet = null; // 缓存最近一次服务端生成的「举一反三」题组
   let selectedCreateAvatar = '🚀';
@@ -848,30 +857,35 @@
       const itemsHtml = (data.items || [])
         .map((it) => {
           const m = ExamEngine.MODULES_META[it.module] || ExamEngine.MODULES_META.space;
+          const safeMod = escHtml(it.module || 'space');
+          const safeKind = escHtml(it.kind_key || '');
+          const safeDiff = escHtml(data.recommended_difficulty || 'standard');
           return `
             <div class="ps-item-card">
               <div class="ps-item-head">
-                <strong>${it.q} · ${it.topic}</strong>
-                <span class="tag tag-blue">${m.icon} ${m.name}</span>
+                <strong>${escHtml(it.q)} · ${escHtml(it.topic)}</strong>
+                <span class="tag tag-blue">${m.icon} ${escHtml(m.name)}</span>
               </div>
-              <p class="ps-why"><strong>易错点：</strong>${it.why_wrong}</p>
-              <p class="ps-tip"><strong>家长辅导：</strong>${it.parent_tip}</p>
+              <p class="ps-why"><strong>易错点：</strong>${escHtml(it.why_wrong)}</p>
+              <p class="ps-tip"><strong>家长辅导：</strong>${escHtml(it.parent_tip)}</p>
               <div class="ps-item-actions">
-                <button type="button" class="btn btn-sm btn-primary" data-ps-practice-mod="${it.module}" data-ps-practice-kind="${it.kind_key}">🧩 平板连练 3 道同款</button>
-                <button type="button" class="btn btn-sm btn-secondary" data-ps-print-mod="${it.module}" data-ps-print-diff="${data.recommended_difficulty}">🖨️ 打印「${m.name}」专项卷</button>
+                <button type="button" class="btn btn-sm btn-primary" data-ps-practice-mod="${safeMod}" data-ps-practice-kind="${safeKind}">🧩 平板连练 3 道同款</button>
+                <button type="button" class="btn btn-sm btn-secondary" data-ps-print-mod="${safeMod}" data-ps-print-diff="${safeDiff}">🖨️ 打印「${escHtml(m.name)}」专项卷</button>
               </div>
             </div>
           `;
         })
         .join('');
 
+      const safeRecMod = escHtml(data.recommended_module || 'space');
+      const safeRecDiff = escHtml(data.recommended_difficulty || 'standard');
       resEl.innerHTML = `
         <div class="ps-summary-box">
           <strong>🧠 Gemini 阅卷总结：</strong>
-          <p>${data.summary}</p>
+          <p>${escHtml(data.summary)}</p>
           <div class="ps-summary-actions">
-            <button type="button" class="btn btn-sm btn-accent" data-ps-print-mod="${data.recommended_module}" data-ps-print-diff="${data.recommended_difficulty}">🖨️ 一键打印推荐专项卷（${recMeta.icon} ${recMeta.name} · ${diffMeta.label}）</button>
-            <button type="button" class="btn btn-sm btn-secondary" data-ps-print-mod="full" data-ps-print-diff="${data.recommended_difficulty}">📝 生成整套「${diffMeta.label}」综合卷</button>
+            <button type="button" class="btn btn-sm btn-accent" data-ps-print-mod="${safeRecMod}" data-ps-print-diff="${safeRecDiff}">🖨️ 一键打印推荐专项卷（${recMeta.icon} ${escHtml(recMeta.name)} · ${escHtml(diffMeta.label)}）</button>
+            <button type="button" class="btn btn-sm btn-secondary" data-ps-print-mod="full" data-ps-print-diff="${safeRecDiff}">📝 生成整套「${escHtml(diffMeta.label)}」综合卷</button>
           </div>
         </div>
         <div class="ps-items-list">${itemsHtml || '<p class="empty-hint">未检测到明显扣分题，可直接用上方按钮出整套综合拔高卷！</p>'}</div>
@@ -921,14 +935,14 @@
       const focusMeta = ExamEngine.MODULES_META[res.focus_module] || ExamEngine.MODULES_META.space;
       box.innerHTML = `
         <div class="ai-wk-head">
-          <strong>🦄 ${res.headline}</strong>
-          <button type="button" class="btn btn-sm btn-primary" data-wk-print="${res.focus_module}">🖨️ 打印「${focusMeta.name}」卷</button>
+          <strong>🦄 ${escHtml(res.headline)}</strong>
+          <button type="button" class="btn btn-sm btn-primary" data-wk-print="${escHtml(res.focus_module || 'space')}">🖨️ 打印「${escHtml(focusMeta.name)}」卷</button>
         </div>
-        <ol class="ai-wk-list">${(res.tips || []).map((t) => `<li>${t}</li>`).join('')}</ol>
+        <ol class="ai-wk-list">${(res.tips || []).map((t) => `<li>${escHtml(t)}</li>`).join('')}</ol>
       `;
     } catch (err) {
       if (!cancelled) {
-        box.innerHTML = `<p>暂时无法生成 AI 建议：${err.message || '请稍后再试'}</p>`;
+        box.innerHTML = `<p>暂时无法生成 AI 建议：${escHtml(err.message || '请稍后再试')}</p>`;
       }
     } finally {
       hideAiWaitOverlay();
@@ -957,8 +971,8 @@
             <div class="dc-bar"><div class="dc-bar-fill" style="inline-size:${barW}%;"></div></div>
             <small class="dc-desc">${meta.shortDesc}</small>
             <div class="dc-actions">
-              <button type="button" class="btn btn-sm btn-secondary" data-dc-practice="${k}">🧩 在线练</button>
-              <button type="button" class="btn btn-sm btn-primary" data-dc-print="${k}">🖨️ 打专项卷</button>
+              <button type="button" class="btn btn-sm btn-secondary" data-dc-practice="${k}" aria-label="在线练${escHtml(meta.name)}">🧩 在线练</button>
+              <button type="button" class="btn btn-sm btn-primary" data-dc-print="${k}" aria-label="打印${escHtml(meta.name)}专项卷">🖨️ 打专项卷</button>
             </div>
           </div>
         `;
@@ -1043,7 +1057,7 @@
       gridEl.innerHTML = `
         <div class="pr-empty-box">
           <p>还没有已保存的纸质打印卷哦！</p>
-          <p>在「🖨️ 打印」页点击一次<strong>「立即打印 / 存PDF」</strong>后，系统会自动记住每张卷的卷号和题目，批改完就能在这里一键勾选错题回录！</p>
+          <p>在「🖨️ 算术题单」页点击一次<strong>「立即打印 / 存PDF」</strong>后，系统会自动记住每张卷的卷号和题目，批改完就能在这里一键勾选错题回录！</p>
         </div>
       `;
       saveBtn.hidden = true;
@@ -1245,7 +1259,7 @@
     if (dailyLabel) {
       dailyLabel.textContent = todayProg.done
         ? `✅ 今日充能已满（今日已算 ${todayProg.online} 题${todayProg.printed ? ` + ${todayProg.printed} 份卷` : ''}）`
-        : `🔋 今日充能：${todayProg.online} / ${todayProg.goal} 题（还差 ${todayProg.remain} 题下班！）`;
+        : `🔋 今日充能：${todayProg.online} / ${todayProg.goal} 题（还差 ${todayProg.remain} 题就满能起飞啦！）`;
     }
     if (dailyFill) dailyFill.style.inlineSize = `${todayProg.pct}%`;
 
@@ -1866,8 +1880,10 @@
       }
     } else {
       const maskedTip = a.shortTip
-        .replace(new RegExp(`=${p.ans}(?!\\d)`, 'g'), '=?')
-        .replace(`得 ${p.ans}`, '得 ?')
+        .replace(new RegExp(`=\\s*${p.ans}(?!\\d)`, 'g'), '= ?')
+        .replace(new RegExp(`得\\s*${p.ans}(?!\\d)`, 'g'), '得 ?')
+        .replace(new RegExp(`好朋友是\\s*${p.ans}(?!\\d)`, 'g'), '好朋友是 ?')
+        .replace(new RegExp(`组成\\s*${p.ans}(?!\\d)`, 'g'), '组成 ?')
         .replace(`填 ${p.ansSymbol || ''}`, '填 ?');
       hintText.textContent = `💡 完整思路：${maskedTip}`;
       if (a.method === 'make10') {
@@ -2461,6 +2477,10 @@
     $('#kpi-carry').textContent = `进位 ${s.mastered_carry_count}/${s.total_carry_count} · 退位 ${bCount}/${bTotal}`;
     $('#kpi-acc').textContent = s.total_attempts ? `${s.accuracy_pct}%` : '--';
     $('#kpi-fast').textContent = (isCloud && s.total_attempts) ? `${s.fast_independent_pct}%` : '--';
+    const fastSubEl = $('#kpi-fast')?.nextElementSibling;
+    if (fastSubEl) {
+      fastSubEl.textContent = isCloud ? '≤3.6秒·无提示·无退格' : '开启云同步后自动统计';
+    }
     $('#kpi-first-sec').textContent = s.total_attempts ? `${s.avg_first_sec}s` : '--';
     $('#kpi-weak-cnt').textContent = `待攻克薄弱/慢题 ${s.weak_fact_count} 道`;
 
@@ -3537,8 +3557,7 @@
       }
       const practicePanel = $('#panel-practice');
       if (practicePanel.hidden) return;
-      if (dialogEl && dialogEl.open) return;
-      if (familyDialogEl && familyDialogEl.open) return;
+      if (document.querySelector('dialog[open]')) return;
       if (e.target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
 
       const currP = quiz.problems[quiz.idx];
@@ -3763,17 +3782,46 @@
           renderCheckinWall();
           renderCompDiagnosisRadar();
         },
-        onRoundFinish: async ({ total, gold, modName, moduleKey }) => {
+        onRoundFinish: async ({ total, gold, silver, modName, moduleKey, weakestModule }) => {
+          const safeModName = escHtml(modName);
+          const goldRatio = total > 0 ? gold / total : 0;
+          let title = '';
+          let msgHtml = '';
+          if (gold === total && total > 0) {
+            title = `🌟 ${modName}满星通关！`;
+            msgHtml = `<p><strong>${total} / ${total}</strong> 题全部一次独立答对，今天思路超清晰！收获 <strong>${gold} ⭐</strong> 纯金星，已存进「🪐 太空舱」啦！</p>`;
+          } else if (goldRatio >= 0.6) {
+            title = `🚀 ${modName}闯关完成！`;
+            const nudge = weakestModule
+              ? `<p class="comp-round-nudge">💡 小发现：<strong>${weakestModule.icon} ${escHtml(weakestModule.name)}</strong>有 ${weakestModule.count} 题卡壳，下次看图慢一点就稳啦！</p>`
+              : '';
+            msgHtml = `<p>本轮完成 <strong>${total}</strong> 题：一次独立拿下 <strong>${gold} ⭐</strong> 纯金星${silver ? `，看图弄懂获得 <strong>${silver} 🌟</strong> 努力星` : ''}！</p>${nudge}`;
+          } else {
+            title = `🌱 坚持完成全部 ${total} 题！`;
+            const nudge = weakestModule
+              ? `<p class="comp-round-nudge">💡 刚才 <strong>${weakestModule.icon} ${escHtml(weakestModule.name)}</strong> 遇到了小怪兽，再去练练这一块，马上就能变熟练！</p>`
+              : `<p class="comp-round-nudge">💡 这轮遇到了几只拦路小怪兽，把图解看懂就是最大的进步，再练一轮试试看！</p>`;
+            msgHtml = `<p>收获 <strong>${gold} ⭐</strong> 纯金星${silver ? ` + <strong>${silver} 🌟</strong> 努力星` : ''}，星星已存进「🪐 太空舱」！</p>${nudge}`;
+          }
+
+          const buttons = [
+            { label: '🔄 再闯一轮', value: 'again', cls: 'btn btn-primary', autofocus: true },
+          ];
+          if (weakestModule) {
+            buttons.push({ label: `${weakestModule.icon} 专练${weakestModule.name}`, value: 'focus-weak', cls: 'btn btn-accent' });
+          } else {
+            buttons.push({ label: '🖨️ 打印同款纸质卷', value: 'print', cls: 'btn btn-secondary' });
+          }
+
           const choice = await openModal({
-            title: `🎉 ${modName}闯关完成！`,
-            html: `<p>本轮完成 <strong>${total}</strong> 道综合思维题，一次独立答对收获 <strong>${gold} ⭐</strong> 纯金星！<br>星星已经存进你的「🪐 太空舱」啦！</p>`,
-            buttons: [
-              { label: '🔄 再闯一轮', value: 'again', cls: 'btn btn-primary', autofocus: true },
-              { label: '🖨️ 打印同款纸质卷', value: 'print', cls: 'btn btn-secondary' },
-            ],
+            title,
+            html: msgHtml,
+            buttons,
           });
           if (choice === 'print') {
             jumpToModulePrint(moduleKey === 'all' ? 'full' : moduleKey);
+          } else if (choice === 'focus-weak' && weakestModule && compHubApi) {
+            compHubApi.jumpToModule(weakestModule.key);
           } else if (compHubApi) {
             compHubApi.startSession();
           }
