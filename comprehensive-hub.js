@@ -916,6 +916,9 @@
       coachTab: 'visual', // 'visual' | 'ai' | 'voice'
       coachSteps: [],
       coachStepIdx: 0,
+      helpTier: 0, // 0=未求助, 1=第1级点拨(不剧透), 2=第2级还是不会(降维+排除2错项), 3=第3级温柔揭晓
+      usedReveal: false,
+      eliminatedOpts: new Set(),
       aiStorySteps: null,
       aiStoryTitle: '',
       aiStoryTip: '',
@@ -1063,42 +1066,129 @@
       }
     }
 
-    function renderCoachStep() {
-      clearTimeout(ctx.choiceAutoTimer);
+    function castStrikeTwoMagic(q) {
+      if (!q || q.type !== 'choice' || !Array.isArray(q.options) || q.options.length < 3) return 0;
+      const wrongCandidates = [];
+      q.options.forEach((o, i) => {
+        if (!o.correct && !ctx.eliminatedOpts.has(i)) {
+          const btn = $(`#comp-options [data-opt-idx="${i}"]`);
+          if (!btn || !btn.disabled) wrongCandidates.push(i);
+        }
+      });
+      const toRemove = shuffle(wrongCandidates).slice(0, Math.min(2, Math.max(0, wrongCandidates.length - (q.options.length <= 3 ? 1 : 0))));
+      toRemove.forEach((idx) => {
+        ctx.eliminatedOpts.add(idx);
+        const btn = $(`#comp-options [data-opt-idx="${idx}"]`);
+        if (btn) {
+          btn.disabled = true;
+          btn.classList.add('is-eliminated');
+        }
+      });
+      return ctx.eliminatedOpts.size;
+    }
+
+    function applyRevealGuideOnArena(q) {
+      if (!q) return;
+      if (q.type === 'grid-place') {
+        $('#comp-q-visual').innerHTML = renderInteractiveGrid(q);
+        return;
+      }
+      $$('#comp-options .comp-opt-btn').forEach((btn, i) => {
+        if (q.options && q.options[i]?.correct) {
+          btn.classList.add('is-guide-glow');
+        }
+      });
+    }
+
+    function escalateCoachTier() {
+      const q = ctx.questions[ctx.idx];
       const steps = getActiveCoachSteps();
       if (!steps.length) return;
-      ctx.coachStepIdx = Math.max(0, Math.min(ctx.coachStepIdx, steps.length - 1));
+      const maxTier = Math.min(3, steps.length);
+
+      if (ctx.helpTier < 2 && maxTier >= 2) {
+        ctx.helpTier = 2;
+        ctx.coachStepIdx = Math.min(1, steps.length - 1);
+        castStrikeTwoMagic(q);
+        playSfx('match');
+      } else if (ctx.helpTier < 3 && maxTier >= 3) {
+        ctx.helpTier = 3;
+        ctx.usedReveal = true;
+        ctx.coachStepIdx = steps.length - 1;
+        applyRevealGuideOnArena(q);
+        playSfx('tap');
+      } else {
+        // 已在第 3 级：切回第 1 级重看一遍
+        ctx.coachStepIdx = 0;
+        playSfx('tap-back');
+      }
+      renderCoachStep();
+    }
+
+    function renderCoachStep() {
+      clearTimeout(ctx.choiceAutoTimer);
+      const q = ctx.questions[ctx.idx];
+      const steps = getActiveCoachSteps();
+      if (!steps.length) return;
+      const unlockedMaxIdx = Math.min(steps.length - 1, Math.max(0, (ctx.helpTier || 1) - 1));
+      ctx.coachStepIdx = Math.max(0, Math.min(ctx.coachStepIdx, unlockedMaxIdx));
       const step = steps[ctx.coachStepIdx];
+
+      // 1. 错因精准点拨条（如果孩子刚选错了，直击踩坑原因）
+      const mistakeEl = $('#coach-mistake-tip');
+      if (mistakeEl) {
+        const mHint = (ctx.lastWrongLabel && global.CoachStage && global.CoachStage.buildMistakeHint)
+          ? global.CoachStage.buildMistakeHint(q, ctx.lastWrongLabel)
+          : '';
+        mistakeEl.hidden = !mHint;
+        if (mHint) mistakeEl.textContent = `🎯 ${mHint}`;
+      }
 
       const badgeEl = $('#coach-step-badge');
       const dotsEl = $('#coach-step-dots');
       const canvasEl = $('#coach-stage-canvas');
       const capEl = $('#coach-step-caption');
+      const magicEl = $('#coach-magic-banner');
       const tipEl = $('#coach-step-tip');
       const choiceWrap = $('#coach-step-choice');
-      const prevBtn = $('#btn-coach-prev');
-      const nextBtn = $('#btn-coach-next');
+      const escBtn = $('#btn-coach-escalate');
+      const okBtn = $('#btn-comp-help-ok');
 
-      if (badgeEl) badgeEl.textContent = `${step.badge || `第 ${ctx.coachStepIdx + 1} 步`}（${ctx.coachStepIdx + 1}/${steps.length}）`;
+      if (badgeEl) badgeEl.textContent = `${step.badge || `第 ${ctx.coachStepIdx + 1} 级`}（${ctx.coachStepIdx + 1}/${steps.length}）`;
       if (dotsEl) {
-        dotsEl.innerHTML = steps.map((_, i) =>
-          `<button type="button" class="coach-dot ${i === ctx.coachStepIdx ? 'is-active' : (i < ctx.coachStepIdx ? 'is-done' : '')}" data-step-jump="${i}" aria-label="跳到第 ${i + 1} 步"></button>`
-        ).join('');
+        dotsEl.innerHTML = steps.map((_, i) => {
+          const locked = i > unlockedMaxIdx;
+          const cls = i === ctx.coachStepIdx ? 'is-active' : (i < ctx.coachStepIdx ? 'is-done' : (locked ? 'is-locked' : ''));
+          return `<button type="button" class="coach-dot ${cls}" data-step-jump="${i}" ${locked ? 'disabled' : ''} aria-label="第 ${i + 1} 级帮助"></button>`;
+        }).join('');
       }
       if (canvasEl) {
-        // 先清空再写入，确保每一次切步/点重播都重新触发 CSS @keyframes 动效！
         canvasEl.innerHTML = '';
         void canvasEl.offsetWidth;
         canvasEl.innerHTML = step.stageHtml || '';
       }
       if (capEl) capEl.innerHTML = step.caption || '';
-      if (tipEl) {
-        const showTip = ctx.coachTab === 'ai' && ctx.aiStoryTip && ctx.coachStepIdx === steps.length - 1;
-        tipEl.hidden = !showTip;
-        if (showTip) tipEl.textContent = `✨ 口诀：${ctx.aiStoryTip}`;
+
+      // 2. 第 2 级排除魔法 / 第 3 级温柔鼓励提示条
+      if (magicEl) {
+        if (ctx.coachStepIdx === steps.length - 1 && step.isReveal) {
+          magicEl.hidden = false;
+          magicEl.className = 'coach-magic-banner is-reveal';
+          magicEl.textContent = '✨ 没关系，看懂就超棒！回去亲手选出来，马上趁热再试 1 道～';
+        } else if (ctx.helpTier >= 2 && ctx.coachStepIdx === 1) {
+          magicEl.hidden = false;
+          magicEl.className = 'coach-magic-banner is-magic';
+          magicEl.textContent = ctx.eliminatedOpts.size > 0
+            ? `🪄 魔法生效：已帮你划掉 ${ctx.eliminatedOpts.size} 个错选项，回去选超轻松！`
+            : '🧭 跟着图里的箭头一步步找，你马上就能点对！';
+        } else {
+          magicEl.hidden = true;
+        }
       }
 
-      // 关系/陷阱题专属微互动小考（轻点 1 下立刻触发奖励动效）
+      if (tipEl) tipEl.hidden = true;
+
+      // 3. 关系/陷阱题专属微互动小考（点对不剧透最终答案，夸一句让孩子自己回题选！）
       const theaterEl = $('#coach-theater');
       const hasChoice = Boolean(step.choice && Array.isArray(step.choice.options));
       if (theaterEl) theaterEl.classList.toggle('has-choice', hasChoice);
@@ -1121,16 +1211,9 @@
                 playSfx('match');
                 btn.classList.add('is-ok');
                 btnsWrap.querySelectorAll('button').forEach((b) => { b.disabled = true; });
-                fb.textContent = step.choice.okMsg || '答对啦 ✨';
+                fb.textContent = step.choice.okMsg || '答对啦！快回去选出答案吧 ✨';
                 fb.className = 'coach-choice-fb is-ok';
                 fitCoachDialogLayout();
-                if (ctx.coachStepIdx < steps.length - 1) {
-                  clearTimeout(ctx.choiceAutoTimer);
-                  ctx.choiceAutoTimer = setTimeout(() => {
-                    ctx.coachStepIdx += 1;
-                    renderCoachStep();
-                  }, 750);
-                }
               } else {
                 playSfx('wrong');
                 btn.classList.add('is-err');
@@ -1146,16 +1229,28 @@
         }
       }
 
-      const isFirst = ctx.coachStepIdx === 0;
-      const isLast = ctx.coachStepIdx === steps.length - 1;
-      if (prevBtn) prevBtn.disabled = isFirst;
-      if (nextBtn) {
-        nextBtn.textContent = isLast ? '↺ 从第1步重看' : '下一步 ▶';
-        nextBtn.classList.toggle('btn-primary', !isLast);
-        nextBtn.classList.toggle('btn-secondary', isLast);
+      // 4. 三级温柔扶梯按钮文案
+      if (escBtn) {
+        const isFinalReveal = ctx.helpTier >= 3 && ctx.coachStepIdx === steps.length - 1;
+        if (ctx.helpTier < 2 && steps.length >= 2) {
+          escBtn.textContent = '🤔 还是不会，再帮我一下';
+          escBtn.className = 'btn btn-sm coach-escalate-btn is-tier1';
+        } else if (ctx.helpTier < 3 && steps.length >= 3) {
+          escBtn.textContent = '👀 还是不会，告诉我答案吧';
+          escBtn.className = 'btn btn-sm coach-escalate-btn is-tier2';
+        } else if (isFinalReveal) {
+          escBtn.textContent = '↺ 回去看第 1 步思路';
+          escBtn.className = 'btn btn-sm btn-secondary coach-escalate-btn';
+        } else {
+          escBtn.textContent = '✨ 查看答案揭晓';
+          escBtn.className = 'btn btn-sm coach-escalate-btn is-tier2';
+        }
+      }
+      if (okBtn) {
+        okBtn.textContent = ctx.usedReveal ? '👌 我懂了，去选对它' : '👌 我会啦，去答题';
       }
 
-      // 每切换一步立刻同步按当前真机可视区重算画布与排版（零闪烁、零滚动）！
+      // 同步按当前真机可视区重算画布与排版（零闪烁、零滚动）！
       fitCoachDialogLayout();
       requestAnimationFrame(fitCoachDialogLayout);
     }
@@ -1374,13 +1469,17 @@
       }
     }
 
-    function recordModuleResult(modKey, firstTryClean) {
+    function recordModuleResult(modKey, firstTryClean, helpTier = 0) {
       const st = getState();
       if (!st) return;
       if (!st.compStats || typeof st.compStats !== 'object') st.compStats = {};
-      if (!st.compStats[modKey]) st.compStats[modKey] = { attempts: 0, correct: 0 };
-      st.compStats[modKey].attempts += 1;
-      if (firstTryClean) st.compStats[modKey].correct += 1;
+      if (!st.compStats[modKey]) st.compStats[modKey] = { attempts: 0, correct: 0, hint1: 0, stuck2: 0, revealed3: 0 };
+      const ms = st.compStats[modKey];
+      ms.attempts += 1;
+      if (firstTryClean) ms.correct += 1;
+      else if (helpTier === 1) ms.hint1 = (ms.hint1 || 0) + 1;
+      else if (helpTier === 2) ms.stuck2 = (ms.stuck2 || 0) + 1;
+      else if (helpTier >= 3) ms.revealed3 = (ms.revealed3 || 0) + 1;
 
       if (firstTryClean) {
         st.totalGoldStars = (st.totalGoldStars || 0) + 1;
@@ -1467,7 +1566,9 @@
       if (!q) return;
 
       const modMeta = global.ExamEngine.MODULES_META[q.module];
-      $('#comp-q-badge').textContent = `${modMeta.icon} ${modMeta.name} · ${q.badge}`;
+      $('#comp-q-badge').textContent = q.isHotFollowup
+        ? `🔥 趁热巩固 · ${q.badge}`
+        : `${modMeta.icon} ${modMeta.name} · ${q.badge}`;
       $('#comp-q-prompt').textContent = q.prompt;
 
       const visualEl = $('#comp-q-visual');
@@ -1525,6 +1626,9 @@
       if (aiReply) aiReply.hidden = true;
       ctx.lastWrongLabel = '';
       ctx.lastAiReplyText = '';
+      ctx.helpTier = 0;
+      ctx.usedReveal = false;
+      ctx.eliminatedOpts = new Set();
       stopRecordingCleanup();
       refreshAiStripVisibility();
 
@@ -1533,7 +1637,7 @@
       const coachBtn = $('#btn-comp-coach');
       if (coachBtn) {
         coachBtn.hidden = false;
-        coachBtn.textContent = '💡 不会，教教我';
+        coachBtn.textContent = '💡 帮帮我';
       }
     }
 
@@ -1541,6 +1645,7 @@
       const q = ctx.questions[ctx.idx];
       if (!q) return;
       ctx.usedCoach = true;
+      if (ctx.helpTier < 1) ctx.helpTier = 1;
       if (q.interactiveCubeVoxels && autoExplodeCube) {
         ctx.cubeExploded = true;
       }
@@ -1569,7 +1674,7 @@
       ctx.aiStoryTip = '';
       ctx.coachSteps = global.CoachStage ? global.CoachStage.buildSteps(q) : [];
       ctx.coachTab = 'visual';
-      ctx.coachStepIdx = 0;
+      ctx.coachStepIdx = Math.min(ctx.coachSteps.length - 1, Math.max(0, ctx.helpTier - 1));
 
       refreshAiStripVisibility();
       setCoachTab('visual');
@@ -1590,22 +1695,38 @@
       ctx.answered = true;
       const clean = !ctx.hadWrong && !ctx.usedCoach;
       ctx.results.push(clean ? 'gold' : 'silver');
-      recordModuleResult(q.module, clean);
+      recordModuleResult(q.module, clean, ctx.helpTier);
       playSfx(clean ? 'correct' : 'match');
+
+      // 如果这题是通过第 3 级「看答案」完成的，自动在下一题插入 1 道换数字同款题趁热巩固！
+      let insertedFollowup = false;
+      if (ctx.usedReveal && !q.isHotFollowup && q.kindKey && QUESTION_BUILDERS[q.kindKey]) {
+        const sibling = QUESTION_BUILDERS[q.kindKey](ctx.difficulty);
+        if (sibling) {
+          sibling.isHotFollowup = true;
+          ctx.questions.splice(ctx.idx + 1, 0, sibling);
+          insertedFollowup = true;
+        }
+      }
       renderProgress();
 
       const fbEl = $('#comp-feedback');
       fbEl.className = 'comp-feedback is-ok';
-      fbEl.textContent = extraMsg || (clean ? '🎉 太棒了！一次独立答对，获得 1 颗纯金星 ⭐！' : '🌟 答对啦！弄懂思路最厉害，收获 1 颗努力银星！');
+      fbEl.textContent = extraMsg || (
+        insertedFollowup
+          ? '🌟 选对啦！趁热打铁，马上自己独立拿下 1 道同款题！'
+          : (clean ? '🎉 太棒了！一次独立答对，获得 1 颗纯金星 ⭐！' : '🌟 答对啦！弄懂思路最厉害，收获 1 颗努力银星！')
+      );
 
       $$('#comp-options .comp-opt-btn').forEach((btn, i) => {
         btn.disabled = true;
+        btn.classList.remove('is-guide-glow');
         if (q.options && q.options[i]?.correct) btn.classList.add('is-correct');
       });
 
       const isLast = ctx.idx >= ctx.questions.length - 1;
       const nextBtn = $('#btn-comp-next');
-      nextBtn.textContent = isLast ? '🏆 查看本轮星级战绩' : '下一题 ➔';
+      nextBtn.textContent = insertedFollowup ? '🔥 趁热试 1 道同款 ➔' : (isLast ? '🏆 查看本轮星级战绩' : '下一题 ➔');
       nextBtn.hidden = false;
       $('#btn-comp-similar').hidden = false;
       const coachBtn = $('#btn-comp-coach');
@@ -1781,25 +1902,8 @@
       });
     });
 
-    $('#btn-coach-prev')?.addEventListener('click', () => {
-      playSfx('tap-back');
-      if (global.ReminderKit) global.ReminderKit.stopSpeaking();
-      if (ctx.coachStepIdx > 0) {
-        ctx.coachStepIdx -= 1;
-        renderCoachStep();
-      }
-    });
-
-    $('#btn-coach-next')?.addEventListener('click', () => {
-      playSfx('tap');
-      if (global.ReminderKit) global.ReminderKit.stopSpeaking();
-      const steps = getActiveCoachSteps();
-      if (ctx.coachStepIdx < steps.length - 1) {
-        ctx.coachStepIdx += 1;
-      } else {
-        ctx.coachStepIdx = 0;
-      }
-      renderCoachStep();
+    $('#btn-coach-escalate')?.addEventListener('click', () => {
+      escalateCoachTier();
     });
 
     $('#btn-coach-replay')?.addEventListener('click', () => {
@@ -1809,9 +1913,8 @@
 
     $('#coach-step-dots')?.addEventListener('click', (e) => {
       const dot = e.target.closest('[data-step-jump]');
-      if (!dot) return;
+      if (!dot || dot.disabled) return;
       playSfx('tap');
-      if (global.ReminderKit) global.ReminderKit.stopSpeaking();
       ctx.coachStepIdx = Number(dot.dataset.stepJump) || 0;
       renderCoachStep();
     });

@@ -298,9 +298,47 @@ def main() -> int:
             cdp.call("Runtime.evaluate", {"expression": "document.querySelector('[data-home-page=\"arith\"]')?.click(); document.querySelector('[data-home-practice=\"carry20\"]')?.click()"})
             time.sleep(0.2)
 
+            arith_help_errs = []
             if click_hint:
                 cdp.call("Runtime.evaluate", {"expression": "document.querySelector('#btn-quiz-hint').click()"})
-                time.sleep(0.2)
+                time.sleep(0.18)
+                ah_js = """
+                (() => {
+                  const dlg = document.querySelector('#arith-help-dialog');
+                  const content = dlg?.querySelector('.comp-help-dialog-content');
+                  const box = document.querySelector('#arith-coach-box');
+                  const rungs = [];
+                  for (let i = 0; i < 3; i++) {
+                    if (i > 0) document.querySelector('#btn-arith-escalate')?.click();
+                    const dr = dlg?.getBoundingClientRect();
+                    rungs.push({
+                      rung: i + 1,
+                      boxOver: box ? Math.ceil(box.scrollHeight - box.clientHeight) : 0,
+                      contentOver: content ? Math.ceil(content.scrollHeight - content.clientHeight) : 0,
+                      dlgBottom: dr ? Math.round(dr.bottom) : 0,
+                    });
+                  }
+                  const open = Boolean(dlg?.open);
+                  return {
+                    open,
+                    maxBoxOver: Math.max(...rungs.map(r => r.boxOver)),
+                    maxContentOver: Math.max(...rungs.map(r => r.contentOver)),
+                    maxDlgBottom: Math.max(...rungs.map(r => r.dlgBottom)),
+                  };
+                })()
+                """
+                ah = cdp.call("Runtime.evaluate", {"returnByValue": True, "expression": ah_js})["result"]["value"]
+                if name in ("mobile_390x580_hint_dark", "mobile_844x390_landscape_hint"):
+                    shot_ah = cdp.call("Page.captureScreenshot", {"format": "png"})
+                    (OUT_DIR / f"{name}_arith_help.png").write_bytes(base64.b64decode(shot_ah["data"]))
+                cdp.call("Runtime.evaluate", {"expression": "document.querySelector('#arith-help-dialog')?.close()"})
+                time.sleep(0.08)
+                if not ah["open"]:
+                    arith_help_errs.append("算术点击小提示未弹出浮层")
+                if ah["maxBoxOver"] > 1 or ah["maxContentOver"] > 1:
+                    arith_help_errs.append(f"算术帮助弹窗内部滚动(boxOver={ah['maxBoxOver']},contentOver={ah['maxContentOver']})")
+                if ah["maxDlgBottom"] > h + 1:
+                    arith_help_errs.append(f"算术帮助弹窗超视口({ah['maxDlgBottom']}>{h})")
 
             res = cdp.call("Runtime.evaluate", {"returnByValue": True, "expression": AUDIT_JS})
             m = res["result"]["value"]
@@ -308,7 +346,7 @@ def main() -> int:
             shot = cdp.call("Page.captureScreenshot", {"format": "png"})
             (OUT_DIR / f"{name}.png").write_bytes(base64.b64decode(shot["data"]))
 
-            errs: list[str] = []
+            errs: list[str] = list(arith_help_errs)
             if m["sw"] > m["vw"]:
                 errs.append(f"横向溢出({m['sw']}>{m['vw']})")
             if m["sh"] > m["vh"]:
@@ -363,51 +401,49 @@ def main() -> int:
             shot = cdp.call("Page.captureScreenshot", {"format": "png"})
             (OUT_DIR / f"{name}.png").write_bytes(base64.b64decode(shot["data"]))
 
-            # 同时验证点击「💡 不会，教教我」后帮助浮层弹出、每一步（含带微互动小考的 maxFillBlank）均零内部滚动、零裁切！
+            # 同时验证点击「💡 帮帮我」后三级温柔扶梯（第1级 → 点「还是不会」第2级+划掉2错项魔法 → 点「告诉我答案」第3级）全部零滚动！
             cdp.call("Runtime.evaluate", {"expression": "window.ComprehensiveHub?.practiceKind?.('num', 'maxFillBlank')"})
             time.sleep(0.15)
             cdp.call("Runtime.evaluate", {"expression": "document.querySelector('#btn-comp-coach')?.click()"})
-            time.sleep(0.2)
+            time.sleep(0.18)
             help_audit_js = """
             (() => {
               const dlg = document.querySelector('#comp-help-dialog');
               const content = dlg?.querySelector('.comp-help-dialog-content');
               const box = document.querySelector('#comp-coach-box');
-              const steps = [];
-              const dots = document.querySelectorAll('#coach-step-dots .coach-dot').length || 1;
-              for (let i = 0; i < dots; i++) {
-                if (i > 0) document.querySelector('#btn-coach-next')?.click();
+              const rungs = [];
+              for (let i = 0; i < 3; i++) {
+                if (i > 0) document.querySelector('#btn-coach-escalate')?.click();
                 const dr = dlg?.getBoundingClientRect();
-                steps.push({
-                  step: i + 1,
+                rungs.push({
+                  rung: i + 1,
                   boxOver: box ? Math.ceil(box.scrollHeight - box.clientHeight) : 0,
                   contentOver: content ? Math.ceil(content.scrollHeight - content.clientHeight) : 0,
                   dlgBottom: dr ? Math.round(dr.bottom) : 0,
-                  dlgRight: dr ? Math.round(dr.right) : 0,
                 });
               }
               return {
                 helpOpen: Boolean(dlg?.open),
                 modeBarHidden: Boolean(document.querySelector('#coach-mode-bar')?.hidden),
+                eliminatedCnt: document.querySelectorAll('#comp-options .comp-opt-btn.is-eliminated').length,
+                guideGlowCnt: document.querySelectorAll('#comp-options .comp-opt-btn.is-guide-glow').length,
                 sw: document.documentElement.scrollWidth,
                 sh: document.documentElement.scrollHeight,
-                maxBoxOver: Math.max(...steps.map(s => s.boxOver)),
-                maxContentOver: Math.max(...steps.map(s => s.contentOver)),
-                maxDlgBottom: Math.max(...steps.map(s => s.dlgBottom)),
-                steps,
+                maxBoxOver: Math.max(...rungs.map(s => s.boxOver)),
+                maxContentOver: Math.max(...rungs.map(s => s.contentOver)),
+                maxDlgBottom: Math.max(...rungs.map(s => s.dlgBottom)),
               };
             })()
             """
-            # 先测第 1 步，再点到第 2 步（带微互动小考！）截图，再校验所有步骤零溢出
-            cdp.call("Runtime.evaluate", {"expression": "document.querySelector('#btn-coach-next')?.click()"})
-            time.sleep(0.22)
+            # 依次演练全部 3 级并校验零滚动、第2级划掉2错项、第3级温柔引路光环
+            help_res = cdp.call("Runtime.evaluate", {"returnByValue": True, "expression": help_audit_js})
+            hm = help_res["result"]["value"]
+            # 切到第 2 级（带微互动+魔法划错项条）截图验收
+            cdp.call("Runtime.evaluate", {"expression": "document.querySelector('#coach-step-dots [data-step-jump=\"1\"]')?.click()"})
+            time.sleep(0.18)
             if name in ("comp_mobile_844x390_landscape", "comp_mobile_390x580_short", "comp_mobile_360x520_tiny"):
                 shot_h = cdp.call("Page.captureScreenshot", {"format": "png"})
                 (OUT_DIR / f"{name}_help.png").write_bytes(base64.b64decode(shot_h["data"]))
-            cdp.call("Runtime.evaluate", {"expression": "document.querySelector('#btn-coach-prev')?.click()"})
-            time.sleep(0.15)
-            help_res = cdp.call("Runtime.evaluate", {"returnByValue": True, "expression": help_audit_js})
-            hm = help_res["result"]["value"]
 
             errs: list[str] = []
             if m["sw"] > m["vw"]:
@@ -424,6 +460,10 @@ def main() -> int:
                 errs.append("点击帮助未弹出独立浮层")
             if not hm["modeBarHidden"]:
                 errs.append("AI/语音模式栏未隐藏")
+            if hm["eliminatedCnt"] < 2:
+                errs.append(f"第2级划掉错项魔法未生效(eliminated={hm['eliminatedCnt']})")
+            if hm["guideGlowCnt"] < 1:
+                errs.append("第3级正确答案引路光环未生效")
             if hm["maxBoxOver"] > 1 or hm["maxContentOver"] > 1:
                 errs.append(f"帮助弹窗内部需要滚动(boxOver={hm['maxBoxOver']}px,contentOver={hm['maxContentOver']}px)")
             if hm["maxDlgBottom"] > m["vh"] + 1:

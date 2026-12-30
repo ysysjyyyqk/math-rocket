@@ -14,7 +14,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
-  <link rel="stylesheet" href="styles.css?v=20261230m">
+  <link rel="stylesheet" href="styles.css?v=20261230n">
 </head>
 <body class="view-home">
   <!-- 极简顶栏（仅在首页菜单/秘籍/太空舱/家长模式显示；进入做题专注模式时自动完全隐藏！） -->
@@ -987,7 +987,7 @@
             <div class="comp-feedback" id="comp-feedback" aria-live="polite"></div>
 
             <div class="comp-action-bar">
-              <button type="button" class="btn btn-hint" id="btn-comp-coach">💡 不会，教教我</button>
+              <button type="button" class="btn btn-hint" id="btn-comp-coach">💡 帮帮我</button>
               <button type="button" class="btn btn-secondary" id="btn-comp-similar" hidden>🔁 再练同款</button>
               <button type="button" class="btn btn-primary" id="btn-comp-next" hidden>下一题 ➔</button>
             </div>
@@ -1033,11 +1033,14 @@
             </div>
           </div>
 
-          <!-- 通用分步动画剧场（本地 7 套动态教具 & AI 3步分镜共用！） -->
+          <!-- 针对刚才选错的精准一句话点拨（未选错时隐藏） -->
+          <div class="coach-mistake-tip" id="coach-mistake-tip" hidden></div>
+
+          <!-- 通用三级扶梯动画剧场（第1级思路点拨 → 第2级还是不会降维+划错项 → 第3级温柔揭晓） -->
           <div class="coach-theater" id="coach-theater">
             <div class="coach-theater-bar">
-              <span class="coach-step-badge" id="coach-step-badge">第 1 步</span>
-              <div class="coach-step-dots" id="coach-step-dots" role="group" aria-label="步骤进度"></div>
+              <span class="coach-step-badge" id="coach-step-badge">💡 第 1 级</span>
+              <div class="coach-step-dots" id="coach-step-dots" role="group" aria-label="帮助扶梯进度"></div>
               <button type="button" class="btn btn-sm btn-ghost coach-replay-btn" id="btn-coach-replay" title="重播本步动画">🔁 重播</button>
             </div>
 
@@ -1045,18 +1048,18 @@
               <div class="coach-stage-canvas" id="coach-stage-canvas"></div>
               <div class="coach-theater-caption-col">
                 <p class="coach-step-caption" id="coach-step-caption"></p>
+                <p class="coach-magic-banner" id="coach-magic-banner" hidden></p>
                 <p class="coach-step-tip" id="coach-step-tip" hidden></p>
 
-                <!-- 关系/陷阱题专属微互动小考（轻点 1 下立刻触发奖励动效！） -->
+                <!-- 关系/陷阱题专属微互动小考（轻点 1 下立刻触发奖励反馈！） -->
                 <div class="coach-step-choice" id="coach-step-choice" hidden>
                   <span class="coach-choice-prompt" id="coach-choice-prompt"></span>
                   <div class="coach-choice-btns" id="coach-choice-btns"></div>
                   <span class="coach-choice-fb" id="coach-choice-fb" aria-live="polite"></span>
                 </div>
 
-                <div class="coach-step-nav" id="coach-step-nav">
-                  <button type="button" class="btn btn-sm btn-secondary" id="btn-coach-prev">◀ 上一步</button>
-                  <button type="button" class="btn btn-sm btn-primary" id="btn-coach-next">下一步 ▶</button>
+                <div class="coach-step-nav coach-step-nav--single" id="coach-step-nav">
+                  <button type="button" class="btn btn-sm coach-escalate-btn" id="btn-coach-escalate">🤔 还是不会，再帮我</button>
                 </div>
               </div>
             </div>
@@ -1084,7 +1087,59 @@
         <div class="comp-help-footer">
           <button type="button" class="btn btn-secondary" id="btn-comp-help-similar">🔁 再练同款</button>
           <form method="dialog">
-            <button type="submit" value="ok" class="btn btn-primary" autofocus>👌 我懂了，去答题</button>
+            <button type="submit" value="ok" class="btn btn-primary" id="btn-comp-help-ok" autofocus>👌 我会啦，去答题</button>
+          </form>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- 算术闯关「🎬 三级温柔扶梯 · 动画小帮手」独立浮层弹窗（按真机可视区动态排版，零滚动、绝不挤压数字键盘！） -->
+    <dialog id="arith-help-dialog" closedby="any" aria-labelledby="arith-coach-title">
+      <div class="dialog-content comp-help-dialog-content">
+        <div class="dialog-head">
+          <h1 id="arith-coach-title">💡 凑十法小帮手</h1>
+          <div class="comp-help-head-acts">
+            <form method="dialog">
+              <button type="submit" value="close" class="icon-close-btn" aria-label="关闭小帮手">✕</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="comp-coach-box" id="arith-coach-box" aria-live="polite">
+          <div class="coach-mistake-tip" id="arith-mistake-tip" hidden></div>
+
+          <div class="coach-theater" id="arith-theater">
+            <div class="coach-theater-bar">
+              <span class="coach-step-badge" id="arith-step-badge">💡 第 1 级</span>
+              <div class="coach-step-dots" id="arith-step-dots" role="group" aria-label="算术帮助进度"></div>
+              <button type="button" class="btn btn-sm btn-ghost coach-replay-btn" id="btn-arith-replay" title="重播本步动画">🔁 重播</button>
+            </div>
+
+            <div class="coach-theater-body">
+              <div class="coach-stage-canvas" id="arith-stage-canvas"></div>
+              <div class="coach-theater-caption-col">
+                <p class="coach-step-caption" id="arith-step-caption"></p>
+                <p class="coach-magic-banner" id="arith-magic-banner" hidden></p>
+
+                <!-- 拆步 2 选 1 互动区 -->
+                <div class="coach-step-choice" id="arith-step-choice" hidden>
+                  <span class="coach-choice-prompt" id="arith-choice-prompt"></span>
+                  <div class="coach-choice-btns" id="arith-choice-btns"></div>
+                  <span class="coach-choice-fb" id="arith-choice-fb" aria-live="polite"></span>
+                </div>
+
+                <div class="coach-step-nav coach-step-nav--single">
+                  <button type="button" class="btn btn-sm coach-escalate-btn" id="btn-arith-escalate">🤔 还是不会，再帮我</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="comp-help-footer">
+          <button type="button" class="btn btn-secondary" id="btn-arith-secret" hidden>🪄 30秒秘籍</button>
+          <form method="dialog">
+            <button type="submit" value="ok" class="btn btn-primary" id="btn-arith-help-ok" autofocus>👌 我会啦，去按数字</button>
           </form>
         </div>
       </div>
@@ -1789,15 +1844,15 @@
     </div>
   </dialog>
 
-  <script defer src="math-engine.js?v=20261230m"></script>
-  <script defer src="svg-helpers.js?v=20261230m"></script>
-  <script defer src="exam-svg.js?v=20261230m"></script>
-  <script defer src="exam-engine.js?v=20261230m"></script>
-  <script defer src="coach-stage.js?v=20261230m"></script>
-  <script defer src="comprehensive-hub.js?v=20261230m"></script>
-  <script defer src="reminder.js?v=20261230m"></script>
-  <script defer src="api-client.js?v=20261230m"></script>
-  <script defer src="learn-hub.js?v=20261230m"></script>
-  <script defer src="app.js?v=20261230m"></script>
+  <script defer src="math-engine.js?v=20261230n"></script>
+  <script defer src="svg-helpers.js?v=20261230n"></script>
+  <script defer src="exam-svg.js?v=20261230n"></script>
+  <script defer src="exam-engine.js?v=20261230n"></script>
+  <script defer src="coach-stage.js?v=20261230n"></script>
+  <script defer src="comprehensive-hub.js?v=20261230n"></script>
+  <script defer src="reminder.js?v=20261230n"></script>
+  <script defer src="api-client.js?v=20261230n"></script>
+  <script defer src="learn-hub.js?v=20261230n"></script>
+  <script defer src="app.js?v=20261230n"></script>
 </body>
 </html>

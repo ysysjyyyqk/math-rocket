@@ -124,6 +124,8 @@
       if (window.ReminderKit) ReminderKit.stopSpeaking();
     });
   }
+  const arithHelpDialogEl = $('#arith-help-dialog');
+  attachLightDismissFallback(arithHelpDialogEl);
 
   // 手机端「秘籍 / 太空舱」分区切换（零长滚，一眼聚焦当前卡片）
   $$('#learn-mobile-tabs [data-learn-pane]').forEach((btn) => {
@@ -1568,6 +1570,10 @@
         const pct = st.attempts > 0 ? Math.round((st.correct / st.attempts) * 100) : null;
         const barW = pct === null ? 0 : pct;
         const tone = pct === null ? 'is-new' : (pct >= 80 ? 'is-good' : (pct >= 60 ? 'is-mid' : 'is-weak'));
+        const stuckTotal = (st.stuck2 || 0) + (st.revealed3 || 0);
+        const depthNote = st.attempts > 0 && ((st.hint1 || 0) > 0 || stuckTotal > 0)
+          ? ` · 独立${st.correct} / 点拨懂${st.hint1 || 0}${stuckTotal > 0 ? ` / 需扶助${stuckTotal}` : ''}`
+          : '';
         return `
           <div class="diag-comp-item ${tone}">
             <div class="dc-head">
@@ -1575,7 +1581,7 @@
               <span class="dc-pct">${pct === null ? '待测' : `${pct}% (${st.correct}/${st.attempts})`}</span>
             </div>
             <div class="dc-bar"><div class="dc-bar-fill" style="inline-size:${barW}%;"></div></div>
-            <small class="dc-desc">${meta.shortDesc}</small>
+            <small class="dc-desc">${meta.shortDesc}${depthNote}</small>
             <div class="dc-actions">
               <button type="button" class="btn btn-sm btn-secondary" data-dc-practice="${k}" aria-label="在线练${escHtml(meta.name)}">🧩 在线练</button>
               <button type="button" class="btn btn-sm btn-primary" data-dc-print="${k}" aria-label="打印${escHtml(meta.name)}专项卷">🖨️ 打专项卷</button>
@@ -2441,90 +2447,260 @@
     }
   }
 
+  /* ==================== 算术闯关「🎬 三级温柔扶梯」独立浮层控制器 ==================== */
+
+  let arithCoachData = null;
+  let arithCoachRungIdx = 0; // 当前显示的级别索引 0/1/2
+
+  function fitArithDialogLayout() {
+    const dlg = $('#arith-help-dialog');
+    if (!dlg || !dlg.open) return;
+    const content = dlg.querySelector('.comp-help-dialog-content');
+    const coachBox = $('#arith-coach-box');
+    const canvas = $('#arith-stage-canvas');
+    if (!content || !coachBox || !canvas) return;
+
+    const vv = window.visualViewport;
+    const vw = Math.round((vv && vv.width) || window.innerWidth || document.documentElement.clientWidth || 390);
+    const vh = Math.round((vv && vv.height) || window.innerHeight || document.documentElement.clientHeight || 660);
+    const isRow = vw >= 500 && (vh <= 520 || vw / Math.max(vh, 1) >= 1.24);
+    dlg.dataset.layout = isRow ? 'row' : 'col';
+    dlg.classList.toggle('is-tight', vh <= 580);
+
+    const maxDlgH = Math.max(280, Math.floor(vh * 0.92));
+    const maxDlgW = Math.min(Math.floor(vw * 0.94), isRow ? 620 : 520);
+    dlg.style.maxBlockSize = `${maxDlgH}px`;
+    dlg.style.inlineSize = `${maxDlgW}px`;
+    dlg.style.maxInlineSize = `${maxDlgW}px`;
+    content.style.maxBlockSize = `${maxDlgH}px`;
+
+    const initialH = isRow
+      ? Math.max(104, Math.min(184, maxDlgH - 132))
+      : Math.max(96, Math.min(188, Math.floor(maxDlgH * 0.34)));
+    canvas.style.blockSize = `${initialH}px`;
+
+    const checkOver = () => Math.max(
+      Math.ceil(coachBox.scrollHeight - coachBox.clientHeight),
+      Math.ceil(content.scrollHeight - content.clientHeight)
+    );
+    let over = checkOver();
+    if (over > 0) {
+      const curH = canvas.getBoundingClientRect().height || initialH;
+      const nextH = Math.max(76, Math.floor(curH - over - 4));
+      canvas.style.blockSize = `${nextH}px`;
+      if (nextH <= 112) dlg.classList.add('is-tight');
+      over = checkOver();
+      if (over > 0) {
+        const curH2 = canvas.getBoundingClientRect().height || nextH;
+        canvas.style.blockSize = `${Math.max(66, Math.floor(curH2 - over - 2))}px`;
+      }
+    } else if (!isRow) {
+      const spare = Math.floor(maxDlgH - content.scrollHeight);
+      if (spare > 28) {
+        const curH = canvas.getBoundingClientRect().height || initialH;
+        const growH = Math.min(206, Math.floor(curH + Math.min(spare - 16, 44)));
+        if (growH > curH + 4) canvas.style.blockSize = `${growH}px`;
+      }
+    }
+  }
+
+  function renderArithTapBoard(canvasEl, spec) {
+    const count = Math.max(0, Number(spec.count) || 0);
+    const groupA = Number(spec.groupA) || count;
+    const crossed = Number(spec.crossed) || 0;
+    let tappedCount = 0;
+    const starsHtml = Array.from({ length: count }, (_, i) => {
+      const isSecondGroup = i >= groupA;
+      return `<button type="button" class="arith-tap-star ${isSecondGroup ? 'is-grp2' : ''}" data-tap-idx="${i}" aria-label="点亮第${i + 1}颗星星">★</button>`;
+    }).join('');
+    const crossedHtml = Array.from({ length: crossed }, () => '<span class="arith-tap-star is-crossed" aria-hidden="true">✕</span>').join('');
+    canvasEl.innerHTML = `
+      <div class="arith-tap-wrap">
+        <div class="arith-tap-grid">${starsHtml}${crossedHtml}</div>
+        <div class="arith-tap-counter" id="arith-tap-counter">${count === 0 ? '一颗不剩，是 0 哦！' : `👆 点星星数数：已点 <strong>0</strong> 颗`}</div>
+      </div>
+    `;
+    canvasEl.querySelectorAll('.arith-tap-star[data-tap-idx]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (btn.classList.contains('is-lit')) return;
+        tappedCount += 1;
+        btn.classList.add('is-lit');
+        btn.textContent = String(tappedCount);
+        ReminderKit.playSound('correct', state.soundEnabled, tappedCount);
+        const counter = $('#arith-tap-counter');
+        if (counter) {
+          counter.innerHTML = tappedCount >= count
+            ? `🎉 数出来啦！一共 <strong>${tappedCount}</strong> 颗，快回去按数字吧！`
+            : `👆 点星星数数：已点 <strong>${tappedCount}</strong> 颗`;
+        }
+      });
+    });
+  }
+
+  function renderArithRung() {
+    if (!arithCoachData || !arithCoachData.rungs || !arithCoachData.rungs.length) return;
+    const rungs = arithCoachData.rungs;
+    const unlockedMax = Math.min(rungs.length - 1, Math.max(0, (quiz.hintLevel || 1) - 1));
+    arithCoachRungIdx = Math.max(0, Math.min(arithCoachRungIdx, unlockedMax));
+    const rung = rungs[arithCoachRungIdx];
+
+    $('#arith-coach-title').textContent = `💡 ${arithCoachData.title}`;
+    const mTip = $('#arith-mistake-tip');
+    if (mTip) {
+      mTip.hidden = !arithCoachData.mistakeHint;
+      if (arithCoachData.mistakeHint) mTip.textContent = `🎯 ${arithCoachData.mistakeHint}`;
+    }
+
+    const badgeEl = $('#arith-step-badge');
+    const dotsEl = $('#arith-step-dots');
+    const canvasEl = $('#arith-stage-canvas');
+    const capEl = $('#arith-step-caption');
+    const magicEl = $('#arith-magic-banner');
+    const choiceWrap = $('#arith-step-choice');
+    const escBtn = $('#btn-arith-escalate');
+    const okBtn = $('#btn-arith-help-ok');
+
+    if (badgeEl) badgeEl.textContent = `${rung.badge}（${arithCoachRungIdx + 1}/${rungs.length}）`;
+    if (dotsEl) {
+      dotsEl.innerHTML = rungs.map((_, i) => {
+        const locked = i > unlockedMax;
+        const cls = i === arithCoachRungIdx ? 'is-active' : (i < arithCoachRungIdx ? 'is-done' : (locked ? 'is-locked' : ''));
+        return `<button type="button" class="coach-dot ${cls}" data-arith-jump="${i}" ${locked ? 'disabled' : ''} aria-label="第 ${i + 1} 级帮助"></button>`;
+      }).join('');
+    }
+
+    if (canvasEl) {
+      canvasEl.innerHTML = '';
+      void canvasEl.offsetWidth;
+      if (rung.tapCount) {
+        renderArithTapBoard(canvasEl, rung.tapCount);
+      } else {
+        canvasEl.innerHTML = rung.stageHtml || '';
+      }
+    }
+    if (capEl) capEl.innerHTML = rung.caption || '';
+
+    if (magicEl) {
+      if (rung.isReveal) {
+        magicEl.hidden = false;
+        magicEl.className = 'coach-magic-banner is-reveal';
+        magicEl.textContent = `✨ 没关系，看懂就超棒！回去亲手按出 ${rung.revealVal}，马上再练 1 道超像的～`;
+      } else {
+        magicEl.hidden = true;
+      }
+    }
+
+    const theaterEl = $('#arith-theater');
+    const hasChoice = Boolean(rung.choice && Array.isArray(rung.choice.options));
+    if (theaterEl) theaterEl.classList.toggle('has-choice', hasChoice);
+    if (choiceWrap) {
+      if (hasChoice) {
+        choiceWrap.hidden = false;
+        $('#arith-choice-prompt').textContent = rung.choice.prompt || '';
+        const fb = $('#arith-choice-fb');
+        fb.textContent = '';
+        fb.className = 'coach-choice-fb';
+        const btnsWrap = $('#arith-choice-btns');
+        btnsWrap.innerHTML = rung.choice.options.map((opt, idx) =>
+          `<button type="button" class="btn btn-sm coach-choice-btn" data-aopt-idx="${idx}">${opt.label}</button>`
+        ).join('');
+        btnsWrap.querySelectorAll('.coach-choice-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const opt = rung.choice.options[Number(btn.dataset.aoptIdx)];
+            if (!opt) return;
+            if (opt.ok) {
+              ReminderKit.playSound('match', state.soundEnabled);
+              btn.classList.add('is-ok');
+              btnsWrap.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+              fb.textContent = rung.choice.okMsg || '答对啦 ✨';
+              fb.className = 'coach-choice-fb is-ok';
+              fitArithDialogLayout();
+            } else {
+              ReminderKit.playSound('wrong', state.soundEnabled);
+              btn.classList.add('is-err');
+              btn.disabled = true;
+              fb.textContent = rung.choice.wrongMsg || '再想一下下哦～';
+              fb.className = 'coach-choice-fb is-err';
+              fitArithDialogLayout();
+            }
+          });
+        });
+      } else {
+        choiceWrap.hidden = true;
+      }
+    }
+
+    if (escBtn) {
+      if (quiz.hintLevel < 2) {
+        escBtn.textContent = '🤔 还是不会，再帮我一下';
+        escBtn.className = 'btn btn-sm coach-escalate-btn is-tier1';
+      } else if (quiz.hintLevel < 3) {
+        escBtn.textContent = '👀 还是不会，告诉我答案吧';
+        escBtn.className = 'btn btn-sm coach-escalate-btn is-tier2';
+      } else if (arithCoachRungIdx === rungs.length - 1) {
+        escBtn.textContent = '↺ 回去看第 1 步动画';
+        escBtn.className = 'btn btn-sm btn-secondary coach-escalate-btn';
+      } else {
+        escBtn.textContent = '✨ 查看答案揭晓';
+        escBtn.className = 'btn btn-sm coach-escalate-btn is-tier2';
+      }
+    }
+    if (okBtn) {
+      okBtn.textContent = quiz.hintLevel >= 3 ? '👌 我懂了，去按出答案' : '👌 我会啦，去按数字';
+    }
+
+    fitArithDialogLayout();
+    requestAnimationFrame(fitArithDialogLayout);
+  }
+
+  function escalateArithRung() {
+    if (!arithCoachData) return;
+    if (quiz.hintLevel < 2) {
+      quiz.hintLevel = 2;
+      arithCoachRungIdx = 1;
+      ReminderKit.playSound('match', state.soundEnabled);
+    } else if (quiz.hintLevel < 3) {
+      quiz.hintLevel = 3;
+      arithCoachRungIdx = 2;
+      ReminderKit.playSound('tap', state.soundEnabled);
+    } else {
+      arithCoachRungIdx = arithCoachRungIdx === 2 ? 0 : 2;
+      ReminderKit.playSound('tap-back', state.soundEnabled);
+    }
+    renderArithRung();
+  }
+
   function revealQuizHint(forceLevel) {
     const p = quiz.problems[quiz.idx];
     if (!p) return;
     $('#btn-quiz-hint')?.classList.remove('is-nudge');
-    quiz.hintLevel = forceLevel || Math.min(quiz.hintLevel + 1, 2);
+    quiz.hintLevel = forceLevel ? Math.max(quiz.hintLevel, forceLevel) : Math.max(quiz.hintLevel, 1);
 
-    const a = p.analysis;
+    // 永远保持旧内联提示框隐藏，改用纯净「三级温柔扶梯」独立动画弹窗，绝不挤压算式与数字键盘！
     const hintBox = $('#quiz-hint-box');
-    const hintText = $('#quiz-hint-text');
-    const hintVis = $('#quiz-hint-visual');
-    hintBox.hidden = false;
+    if (hintBox) hintBox.hidden = true;
 
-    if (quiz.hintLevel === 1) {
-      if (a.method === 'make10') {
-        hintText.textContent = `💡 提示 1：看大数 ${a.big}，它的凑十好朋友是几？从 ${a.small} 里借出这么多凑成 10！`;
-        hintVis.innerHTML = SvgHelpers.renderTenFrameSVG(p, false);
-      } else if (a.method === 'break10') {
-        hintText.textContent = `💡 提示 1：破十法把 ${p.a} 分成 10 和 ${a.ones}，先算 10 − ${p.b}（或平十法先减 ${a.ones} 到 10）`;
-        hintVis.innerHTML = SvgHelpers.renderTenFrameSVG(p, false);
-      } else if (a.method === 'unknown20') {
-        hintText.textContent = `💡 提示 1：${a.steps[0]}。${a.steps[1]}`;
-        hintVis.innerHTML = '';
-      } else if (a.method === 'chain20') {
-        hintText.textContent = `💡 提示 1：先把前两个数算出来：${a.step1Expr} = ?`;
-        hintVis.innerHTML = SvgHelpers.renderChainStepSVG(p, 'blank');
-      } else if (a.method === 'compare20') {
-        hintText.textContent = a.altTip
-          ? `💡 巧观察：${a.altTip}`
-          : `💡 提示 1：先算左边「${p.leftExpr}」，再和右边「${p.rightExpr}」比大小！`;
-        hintVis.innerHTML = '';
-      } else if (
-        a.method === 'carry100' ||
-        a.method === 'borrow100' ||
-        a.method === 'carry100_1d' ||
-        a.method === 'borrow100_1d' ||
-        a.method === 'within100-basic'
-      ) {
-        hintText.textContent = `💡 提示 1：${a.steps[0]}`;
-        hintVis.innerHTML = SvgHelpers.renderVerticalColumnSVG(p, 'blank');
-      } else {
-        hintText.textContent = `💡 提示：${a.steps[0]}`;
-        hintVis.innerHTML = SvgHelpers.renderTenFrameSVG(p, false);
-      }
-    } else {
-      const maskedTip = a.shortTip
-        .replace(new RegExp(`=\\s*${p.ans}(?!\\d)`, 'g'), '= ?')
-        .replace(new RegExp(`得\\s*${p.ans}(?!\\d)`, 'g'), '得 ?')
-        .replace(new RegExp(`好朋友是\\s*${p.ans}(?!\\d)`, 'g'), '好朋友是 ?')
-        .replace(new RegExp(`组成\\s*${p.ans}(?!\\d)`, 'g'), '组成 ?')
-        .replace(`填 ${p.ansSymbol || ''}`, '填 ?');
-      hintText.textContent = `💡 完整思路：${maskedTip}`;
-      if (a.method === 'make10') {
-        hintVis.innerHTML = SvgHelpers.renderMake10BranchSVG(p, 'full');
-      } else if (a.method === 'break10') {
-        hintVis.innerHTML = SvgHelpers.renderBreak10BranchSVG(p, 'full');
-      } else if (a.method === 'chain20') {
-        hintVis.innerHTML = SvgHelpers.renderChainStepSVG(p, 'full');
-      } else if (a.method === 'unknown20' || a.method === 'compare20') {
-        hintVis.innerHTML = '';
-      } else if (
-        a.method === 'carry100' ||
-        a.method === 'borrow100' ||
-        a.method === 'carry100_1d' ||
-        a.method === 'borrow100_1d' ||
-        a.method === 'within100-basic'
-      ) {
-        hintVis.innerHTML = SvgHelpers.renderVerticalColumnSVG(p, 'blank');
-      } else {
-        hintVis.innerHTML = SvgHelpers.renderTenFrameSVG(p, false);
-      }
-    }
-    hintVis.hidden = !hintVis.innerHTML.trim();
+    if (window.CoachStage && typeof window.CoachStage.buildArithCoach === 'function') {
+      arithCoachData = window.CoachStage.buildArithCoach(p, quiz.firstWrongVal);
+      arithCoachRungIdx = Math.min(2, Math.max(0, quiz.hintLevel - 1));
 
-    // 错题/卡壳随身锦囊：一键直达该题最对口的那一招秘籍
-    const secBtn = $('#btn-hint-secret');
-    if (secBtn && MathEngine.recommendSecretForProblem) {
-      const rec = MathEngine.recommendSecretForProblem(p);
-      if (rec) {
-        secBtn.hidden = false;
-        secBtn.dataset.secretId = rec.id;
-        secBtn.textContent = `🪄 看 30 秒秘籍：${rec.title} →`;
-      } else {
-        secBtn.hidden = true;
+      const secBtn = $('#btn-arith-secret');
+      if (secBtn && MathEngine.recommendSecretForProblem) {
+        const rec = MathEngine.recommendSecretForProblem(p);
+        if (rec) {
+          secBtn.hidden = false;
+          secBtn.dataset.secretId = rec.id;
+          secBtn.textContent = `🪄 秘籍`;
+        } else {
+          secBtn.hidden = true;
+        }
       }
+
+      const dlg = $('#arith-help-dialog');
+      if (dlg && !dlg.open) {
+        dlg.showModal();
+      }
+      renderArithRung();
     }
   }
 
@@ -2619,10 +2795,35 @@
       updateHeaderStats();
       renderHeatmap();
 
+      // 若孩子刚通过第 3 级「看答案」完成本题，自动在下一题插入 1 道换数字同款题趁热打铁！
+      let hotFollowupInserted = false;
+      if (quiz.hintLevel >= 3 && !p.isHotFollowup && quiz.stage && quiz.stage !== 'adaptive') {
+        try {
+          const genStage = quiz.stage === 'daily' ? (p.stage || 'carry20') : quiz.stage;
+          const pool = MathEngine.generateProblems(
+            genStage,
+            6,
+            { seed: `HOT-${Date.now() % 10000}` },
+            state
+          );
+          const sibling = pool.find((x) => x.id !== p.id && x.op === p.op) || pool.find((x) => x.id !== p.id);
+          if (sibling) {
+            sibling.isHotFollowup = true;
+            sibling.reasonLabel = '🔥 趁热打铁 · 刚才那招马上独立试 1 题！';
+            quiz.problems.splice(quiz.idx + 1, 0, sibling);
+            quiz.results.splice(quiz.idx + 1, 0, null);
+            hotFollowupInserted = true;
+            renderQuizStars();
+          }
+        } catch { /* ignore */ }
+      }
+
       const sec = (elapsedMs / 1000).toFixed(1);
       const isComboMilestone = isGold && (quiz.combo === 3 || quiz.combo === 5 || quiz.combo === 8);
       let praise = '';
-      if (p.isWarmup) {
+      if (hotFollowupInserted) {
+        praise = '🌟 按对啦！趁热打铁，马上再来 1 道超像的自己拿金星！';
+      } else if (p.isWarmup) {
         praise = '🎁 点火成功！白送 +2 颗启动金星，出发啦！';
       } else if (isComboMilestone) {
         praise = `🔥 ${quiz.combo} 连击达成！小飞船全速冲刺！`;
@@ -2666,7 +2867,11 @@
       renderQuizPrompt(wrongDisplay, true, false);
       fb.className = 'quiz-feedback is-oops';
       fb.textContent = `刚才填了「${wrongDisplay}」· ${diag.message}`;
-      revealQuizHint(2);
+      $('#btn-quiz-hint')?.classList.add('is-nudge');
+      // 第 1 次按错只轻推「💡 小提示」不强制弹窗（防手滑）；连续错 2 次自动温柔弹出第 1 级动画帮手！
+      if (quiz.currentWrongInputs.length >= 2) {
+        setTimeout(() => revealQuizHint(1), 430);
+      }
       ReminderKit.playSound('wrong', state.soundEnabled);
 
       clearTimeout(quiz.shakeTimerId);
@@ -4211,6 +4416,27 @@
     $('#btn-quiz-start').addEventListener('click', () => startQuizSession());
     $('#quiz-stage-select').addEventListener('change', () => startQuizSession());
     $('#btn-quiz-hint').addEventListener('click', () => revealQuizHint());
+    $('#btn-arith-escalate')?.addEventListener('click', () => escalateArithRung());
+    $('#btn-arith-replay')?.addEventListener('click', () => {
+      ReminderKit.playSound('tap', state.soundEnabled);
+      renderArithRung();
+    });
+    $('#arith-step-dots')?.addEventListener('click', (e) => {
+      const dot = e.target.closest('[data-arith-jump]');
+      if (!dot || dot.disabled) return;
+      ReminderKit.playSound('tap', state.soundEnabled);
+      arithCoachRungIdx = Number(dot.dataset.arithJump) || 0;
+      renderArithRung();
+    });
+    $('#btn-arith-secret')?.addEventListener('click', (e) => {
+      const sid = e.currentTarget.dataset.secretId;
+      $('#arith-help-dialog')?.close();
+      switchTab('learn');
+      if (sid && window.LearnHub && typeof window.LearnHub.selectSecret === 'function') {
+        window.LearnHub.selectSecret(sid);
+      }
+    });
+    window.addEventListener('mathrocket:viewport', () => fitArithDialogLayout());
     $('#btn-timer-toggle')?.addEventListener('click', () => {
       state.showQuizTimer = !state.showQuizTimer;
       MathEngine.saveState(state);
