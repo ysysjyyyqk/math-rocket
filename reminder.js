@@ -78,41 +78,81 @@
     }
   }
 
-  let activeTtsAudio = null;
+  // 44 字节极小合法静音 WAV（用于在点击同步栈内解锁单一持久化 <audio>，
+  // 关键优势：iPhone 侧边静音键拨到静音时 Web Audio 会被静音，但已解锁的 <audio> 仍可清晰播放！）
+  const SILENT_WAV_URI = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=';
+  let sharedTtsAudio = null;
+  let sharedTtsUnlocked = false;
+  let activeTtsBlobUrl = '';
   let activeTtsSource = null;
   let activeTtsAbort = null;
   let activeSpeakTriggerBtn = null;
+  let activeSpeakOrigHtml = '';
+
+  function getSharedAudioEl() {
+    if (!sharedTtsAudio) {
+      sharedTtsAudio = new Audio();
+      sharedTtsAudio.setAttribute('playsinline', '');
+      sharedTtsAudio.setAttribute('webkit-playsinline', '');
+      sharedTtsAudio.preload = 'auto';
+    }
+    return sharedTtsAudio;
+  }
 
   function clearSpeakBtnState() {
     if (activeSpeakTriggerBtn) {
       activeSpeakTriggerBtn.classList.remove('is-speaking', 'is-loading-tts');
+      if (activeSpeakOrigHtml) {
+        activeSpeakTriggerBtn.innerHTML = activeSpeakOrigHtml;
+      }
       activeSpeakTriggerBtn = null;
+      activeSpeakOrigHtml = '';
     }
   }
 
   function unlockAudioForMobile() {
     const ctx = ensureAudioCtx();
-    if (!ctx) return null;
     try {
-      if (ctx.state === 'suspended') {
+      if (ctx && ctx.state === 'suspended') {
         ctx.resume().catch(() => {});
       }
-      // 在用户点击的同步调用栈内播放 1 帧静音缓冲，彻底解锁 iOS Safari / 移动端 Chrome 异步播放权限
-      const silentBuf = ctx.createBuffer(1, 1, 22050);
-      const src = ctx.createBufferSource();
-      src.buffer = silentBuf;
-      src.connect(ctx.destination);
-      src.start(0);
+      if (ctx) {
+        const silentBuf = ctx.createBuffer(1, 1, 22050);
+        const src = ctx.createBufferSource();
+        src.buffer = silentBuf;
+        src.connect(ctx.destination);
+        src.start(0);
+      }
+    } catch {
+      // ignore
+    }
+
+    // 同步解锁单一持久化 <audio>（iPhone 即使打开静音开关也能播出老师声音！）
+    try {
+      const a = getSharedAudioEl();
+      if (!sharedTtsUnlocked || a.paused) {
+        a.src = SILENT_WAV_URI;
+        a.muted = false;
+        a.volume = 1;
+        const p = a.play();
+        if (p && typeof p.then === 'function') {
+          p.then(() => {
+            sharedTtsUnlocked = true;
+          }).catch(() => {});
+        } else {
+          sharedTtsUnlocked = true;
+        }
+      }
     } catch {
       // ignore
     }
     return ctx;
   }
 
-  // 首次触摸/点击页面时静默解锁移动端 Web Audio，确保自动读题也能出声
+  // 首次触摸/点击页面时静默解锁移动端音频通道
   ['touchstart', 'pointerdown', 'click'].forEach((evt) => {
     window.addEventListener(evt, () => {
-      if (!audioCtx || audioCtx.state === 'suspended') {
+      if (!sharedTtsUnlocked) {
         unlockAudioForMobile();
       }
     }, { passive: true, once: true });
@@ -127,12 +167,16 @@
       try { activeTtsSource.stop(0); } catch { /* ignore */ }
       activeTtsSource = null;
     }
-    if (activeTtsAudio) {
+    if (sharedTtsAudio) {
       try {
-        activeTtsAudio.pause();
-        activeTtsAudio.currentTime = 0;
+        sharedTtsAudio.pause();
+        sharedTtsAudio.onended = null;
+        sharedTtsAudio.onerror = null;
       } catch { /* ignore */ }
-      activeTtsAudio = null;
+    }
+    if (activeTtsBlobUrl) {
+      try { URL.revokeObjectURL(activeTtsBlobUrl); } catch { /* ignore */ }
+      activeTtsBlobUrl = '';
     }
     if ('speechSynthesis' in window) {
       try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
@@ -141,7 +185,10 @@
   }
 
   function speakLocalZh(text) {
-    if (!('speechSynthesis' in window)) return false;
+    if (!('speechSynthesis' in window)) {
+      clearSpeakBtnState();
+      return false;
+    }
     try {
       window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(text);
@@ -180,7 +227,6 @@
           reject(err);
         }
       };
-      // 兼容 Safari 回调式与现代 Promise 式 decodeAudioData
       const maybePromise = ctx.decodeAudioData(arrBuf.slice(0), done, reject);
       if (maybePromise && typeof maybePromise.catch === 'function') {
         maybePromise.catch(reject);
@@ -189,7 +235,7 @@
   }
 
   /**
-   * 中文语音朗读（手机端防静音：同步解锁 Web Audio → 优先极速 Gemini 女老师原生 TTS 并本地缓存 → 异常无缝回退浏览器语音）
+   * 中文语音朗读（iPhone/安卓防静音版：同步解锁持久 <audio> + WebAudio → 极速 Gemini 女老师 TTS → 本地回退）
    */
   function speakZh(text, opts = {}) {
     const clean = String(text || '').trim();
@@ -197,12 +243,14 @@
     stopSpeaking();
 
     const triggerBtn = opts.triggerEl || (document.activeElement && document.activeElement.tagName === 'BUTTON' ? document.activeElement : null);
-    if (triggerBtn) {
+    if (triggerBtn && !opts.silentBtn) {
       activeSpeakTriggerBtn = triggerBtn;
+      activeSpeakOrigHtml = triggerBtn.innerHTML;
       triggerBtn.classList.add('is-loading-tts');
+      triggerBtn.textContent = '⏳ 语音中…';
     }
 
-    // 必须在点击同步栈内立刻解锁 Web Audio，避免等待网络返回后被 iOS/Android 浏览器拦截静音！
+    // 同步解锁持久 <audio> 与 AudioContext，确保 iPhone 静音键下及异步 fetch 后仍清晰出声
     const ctx = unlockAudioForMobile();
 
     const style = opts.style || 'read';
@@ -212,47 +260,65 @@
       activeTtsAbort = controller;
       const timeoutId = setTimeout(() => {
         if (!controller.signal.aborted) controller.abort();
-      }, 9500);
+      }, 10000);
 
       api.fetchAiTtsArrayBuffer(clean, style, controller.signal)
         .then(async (arrBuf) => {
           clearTimeout(timeoutId);
           if (controller.signal.aborted || !arrBuf) return;
-          if (triggerBtn) {
+          if (activeSpeakTriggerBtn === triggerBtn && triggerBtn) {
             triggerBtn.classList.remove('is-loading-tts');
             triggerBtn.classList.add('is-speaking');
+            triggerBtn.textContent = '🔊 朗读中…';
           }
+
+          // 优先使用已解锁的单一持久 <audio> 播放（iPhone 静音开关打开时也能正常出声！）
+          try {
+            const a = getSharedAudioEl();
+            const blobUrl = URL.createObjectURL(new Blob([arrBuf], { type: 'audio/wav' }));
+            activeTtsBlobUrl = blobUrl;
+            a.src = blobUrl;
+            a.currentTime = 0;
+            a.onended = () => {
+              if (activeTtsBlobUrl === blobUrl) {
+                URL.revokeObjectURL(blobUrl);
+                activeTtsBlobUrl = '';
+              }
+              clearSpeakBtnState();
+            };
+            a.onerror = () => {
+              clearSpeakBtnState();
+            };
+            await a.play();
+            return;
+          } catch {
+            // 若持久 <audio> 被拦截，降级到已解锁的 Web Audio
+          }
+
           if (ctx) {
             try {
               await playArrayBufferViaWebAudio(ctx, arrBuf, clearSpeakBtnState);
               return;
             } catch {
-              // WebAudio 解码失败则降级 HTMLAudio
+              // 继续回退本地语音
             }
           }
-          const blobUrl = URL.createObjectURL(new Blob([arrBuf], { type: 'audio/wav' }));
-          const audio = new Audio(blobUrl);
-          activeTtsAudio = audio;
-          audio.onended = () => {
-            URL.revokeObjectURL(blobUrl);
-            clearSpeakBtnState();
-          };
-          audio.play().catch(() => {
-            URL.revokeObjectURL(blobUrl);
-            if (!controller.signal.aborted) speakLocalZh(clean);
-          });
+          if (!controller.signal.aborted) speakLocalZh(clean);
         })
         .catch(() => {
           clearTimeout(timeoutId);
-          if (triggerBtn) triggerBtn.classList.remove('is-loading-tts');
+          if (activeSpeakTriggerBtn === triggerBtn && triggerBtn) {
+            triggerBtn.classList.remove('is-loading-tts');
+          }
           if (!controller.signal.aborted) speakLocalZh(clean);
         });
       return true;
     }
 
-    if (triggerBtn) {
+    if (activeSpeakTriggerBtn === triggerBtn && triggerBtn) {
       triggerBtn.classList.remove('is-loading-tts');
       triggerBtn.classList.add('is-speaking');
+      triggerBtn.textContent = '🔊 朗读中…';
     }
     return speakLocalZh(clean);
   }
@@ -390,6 +456,8 @@
   global.ReminderKit = {
     playSound,
     speakZh,
+    stopSpeaking,
+    unlockAudio: unlockAudioForMobile,
     getNotificationStatus,
     requestNotificationPermission,
     showBrowserNotification,

@@ -140,20 +140,30 @@
   const PARENT_TABS = new Set(['parent-home', 'parent-ai', 'print', 'exam', 'diagnosis', 'reminder']);
   let lastParentTab = 'parent-home';
 
-  function renderHomeView() {
+  function switchHomePage(pageKey = 'main') {
+    const pages = ['main', 'arith', 'comp'];
+    const safe = pages.includes(pageKey) ? pageKey : 'main';
+    pages.forEach((k) => {
+      const el = $(`#home-page-${k}`);
+      if (el) el.hidden = k !== safe;
+    });
+  }
+
+  function renderHomeView(resetPage = true) {
+    if (resetPage) switchHomePage('main');
     const todayProg = MathEngine.getTodayGoalProgress(state);
     const stars = state.totalGoldStars || 0;
     const learnedCnt = Array.isArray(state.learnedSecrets) ? state.learnedSecrets.length : 0;
     const lineEl = $('#home-progress-line');
     if (lineEl) {
       lineEl.textContent = todayProg.done
-        ? `🎉 今日任务已完成（${todayProg.online} 题）· 累计 ${stars} ⭐ 纯金星！随时再挑战一项吧`
-        : `今日已练 ${todayProg.online} / ${todayProg.goal} 题 · 进入练习自动开启纯净专注模式 ✨`;
+        ? `🎉 今日任务完成（${todayProg.online} 题）· 累计 ${stars} ⭐ 纯金星`
+        : `今日已练 ${todayProg.online} / ${todayProg.goal} 题 · 点进去立刻专注做题 ✨`;
     }
     const secMeta = $('#home-secrets-meta');
-    if (secMeta) secMeta.textContent = `已掌握 ${learnedCnt} / 8 招 · 动画看懂告别掰手指`;
+    if (secMeta) secMeta.textContent = `已掌握 ${learnedCnt} / 8 招 · 告别掰手指`;
     const cabMeta = $('#home-cabin-meta');
-    if (cabMeta) cabMeta.textContent = `累计 ${stars} ⭐ 纯金星 · 飞船换装与贴纸簿`;
+    if (cabMeta) cabMeta.textContent = `累计 ${stars} ⭐ · 换飞船 & 贴纸`;
   }
 
   function switchTab(tabName) {
@@ -3496,6 +3506,12 @@
     $('#btn-brand-home')?.addEventListener('click', () => {
       ReminderKit.playSound('tap', state.soundEnabled);
       switchTab('home');
+    });
+    $$('[data-home-page]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ReminderKit.playSound('tap', state.soundEnabled);
+        switchHomePage(btn.dataset.homePage || 'main');
+      });
     });
     $$('[data-home-practice]').forEach((btn) => {
       btn.addEventListener('click', () => {

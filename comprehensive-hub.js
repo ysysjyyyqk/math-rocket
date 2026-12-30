@@ -911,17 +911,29 @@
       const q = ctx.questions[ctx.idx];
       if (!api || !api.isAiAvailable() || !q || ctx.aiBusy) return;
       ctx.aiBusy = true;
-      let cancelled = false;
       const box = $('#comp-ai-reply');
       const titleEl = $('#comp-ai-reply-title');
       const textEl = $('#comp-ai-reply-text');
       const tipEl = $('#comp-ai-reply-tip');
-      if (global.AiWaitOverlay) {
-        global.AiWaitOverlay.show(mode === 'socratic' ? 'socratic' : 'story', () => {
-          cancelled = true;
-          ctx.aiBusy = false;
-        });
+      const storyBtn = $('#btn-comp-ai-story');
+      const socBtn = $('#btn-comp-ai-socratic');
+      const replayBtn = $('#btn-comp-ai-replay');
+
+      // 同步解锁移动端音频通道（后续 AI 回复将自动朗读）
+      if (global.ReminderKit && typeof global.ReminderKit.unlockAudio === 'function') {
+        global.ReminderKit.unlockAudio();
       }
+
+      // 在弹窗内部直接展示即时加载卡片并滚入视野，绝不藏在 top-layer 弹窗后面！
+      if (storyBtn) storyBtn.disabled = true;
+      if (socBtn) socBtn.disabled = true;
+      if (replayBtn) replayBtn.hidden = true;
+      box.hidden = false;
+      box.classList.add('is-loading');
+      titleEl.textContent = mode === 'socratic' ? '🪜 魔法小老师正在想引导问题…' : '🦄 魔法小老师正在编好玩的故事…';
+      textEl.textContent = '小飞船加速生成中，2~3 秒就好啦 ✨';
+      tipEl.textContent = '';
+      box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 
       try {
         const res = await api.askAiTutor({
@@ -934,22 +946,23 @@
           coach_text: q.coachText || '',
           wrong_answer: ctx.lastWrongLabel || '',
         });
-        if (cancelled) return;
-        box.hidden = false;
+        box.classList.remove('is-loading');
+        if (replayBtn) replayBtn.hidden = false;
         titleEl.textContent = res.title || '🦄 魔法小老师';
         textEl.textContent = res.reply || q.coachText;
         tipEl.textContent = res.tip ? `✨ ${res.tip}` : '';
         ctx.lastAiReplyText = `${res.reply || ''} ${res.tip || ''}`.trim();
-        speak(ctx.lastAiReplyText, 'coach');
+        box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        speak(ctx.lastAiReplyText, 'coach', replayBtn);
       } catch {
-        if (!cancelled) {
-          box.hidden = false;
-          titleEl.textContent = '💡 魔法老师小纸条';
-          textEl.textContent = q.coachText;
-          tipEl.textContent = '网络有点忙，先看上面的动画图解一样超清楚哦！';
-        }
+        box.classList.remove('is-loading');
+        if (replayBtn) replayBtn.hidden = true;
+        titleEl.textContent = '💡 魔法老师小纸条';
+        textEl.textContent = q.coachText;
+        tipEl.textContent = '网络有点忙，先看上面的动画图解一样超清楚哦！';
       } finally {
-        if (global.AiWaitOverlay) global.AiWaitOverlay.hide();
+        if (storyBtn) storyBtn.disabled = false;
+        if (socBtn) socBtn.disabled = false;
         ctx.aiBusy = false;
       }
     }
@@ -994,10 +1007,17 @@
           if (blob.size < 400) return;
 
           const box = $('#comp-ai-reply');
-          let cancelled = false;
-          if (global.AiWaitOverlay) {
-            global.AiWaitOverlay.show('voice', () => { cancelled = true; });
+          const replayBtn = $('#btn-comp-ai-replay');
+          if (global.ReminderKit && typeof global.ReminderKit.unlockAudio === 'function') {
+            global.ReminderKit.unlockAudio();
           }
+          box.hidden = false;
+          box.classList.add('is-loading');
+          if (replayBtn) replayBtn.hidden = true;
+          $('#comp-ai-reply-title').textContent = '🎤 魔法小老师正在认真听你的问题…';
+          $('#comp-ai-reply-text').textContent = '马上就回答你 ✨';
+          $('#comp-ai-reply-tip').textContent = '';
+          box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 
           try {
             const b64 = await new Promise((resolve, reject) => {
@@ -1013,21 +1033,18 @@
               correct_answer: getCorrectAnswerSummary(q),
               coach_text: q.coachText || '',
             });
-            if (cancelled) return;
-            box.hidden = false;
+            box.classList.remove('is-loading');
+            if (replayBtn) replayBtn.hidden = false;
             $('#comp-ai-reply-title').textContent = res.transcript ? `🗣️ 你问：「${res.transcript}」` : '🦄 魔法老师的回答';
             $('#comp-ai-reply-text').textContent = res.reply || q.coachText;
             $('#comp-ai-reply-tip').textContent = '点右边小喇叭可以再听一遍哦！';
             ctx.lastAiReplyText = res.reply || q.coachText;
-            speak(ctx.lastAiReplyText, 'coach');
+            box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            speak(ctx.lastAiReplyText, 'coach', replayBtn);
           } catch {
-            if (!cancelled) {
-              box.hidden = false;
-              $('#comp-ai-reply-title').textContent = '💡 老师没听清，给你文字小提示';
-              $('#comp-ai-reply-text').textContent = q.coachText;
-            }
-          } finally {
-            if (global.AiWaitOverlay) global.AiWaitOverlay.hide();
+            box.classList.remove('is-loading');
+            $('#comp-ai-reply-title').textContent = '💡 老师没听清，给你文字小提示';
+            $('#comp-ai-reply-text').textContent = q.coachText;
           }
         };
 
@@ -1058,9 +1075,9 @@
       }
     }
 
-    function speak(text, style = 'read') {
+    function speak(text, style = 'read', triggerEl = null) {
       if (global.ReminderKit && text) {
-        global.ReminderKit.speakZh(text, { style });
+        global.ReminderKit.speakZh(text, { style, triggerEl });
       }
     }
 
@@ -1284,6 +1301,10 @@
         if (helpDlg && !helpDlg.open) {
           helpDlg.showModal();
         }
+        // 弹窗打开时顺手预热「听老师讲」语音，点一下秒出声
+        if (global.ApiClient && typeof global.ApiClient.prefetchAiTts === 'function') {
+          global.ApiClient.prefetchAiTts(`${q.coachTitle}。${q.coachText}`, 'coach');
+        }
       }
     }
 
@@ -1450,9 +1471,9 @@
       }
     });
 
-    $('#btn-comp-speak')?.addEventListener('click', () => {
+    $('#btn-comp-speak')?.addEventListener('click', (e) => {
       const q = ctx.questions[ctx.idx];
-      if (q) speak(q.speakText || q.prompt);
+      if (q) speak(q.speakText || q.prompt, 'read', e.currentTarget);
     });
 
     $('#btn-comp-autospeak')?.addEventListener('click', (e) => {
@@ -1471,9 +1492,9 @@
       openCoach(true);
     });
 
-    $('#btn-comp-coach-speak')?.addEventListener('click', () => {
+    $('#btn-comp-coach-speak')?.addEventListener('click', (e) => {
       const q = ctx.questions[ctx.idx];
-      if (q) speak(`${q.coachTitle}。${q.coachText}`, 'coach');
+      if (q) speak(`${q.coachTitle}。${q.coachText}`, 'coach', e.currentTarget);
     });
 
     $$('[data-ai-theme]').forEach((btn) => {
@@ -1495,8 +1516,8 @@
       playSfx('tap');
       toggleVoiceQuestion();
     });
-    $('#btn-comp-ai-replay')?.addEventListener('click', () => {
-      if (ctx.lastAiReplyText) speak(ctx.lastAiReplyText, 'coach');
+    $('#btn-comp-ai-replay')?.addEventListener('click', (e) => {
+      if (ctx.lastAiReplyText) speak(ctx.lastAiReplyText, 'coach', e.currentTarget);
     });
 
     $('#btn-comp-similar')?.addEventListener('click', () => {

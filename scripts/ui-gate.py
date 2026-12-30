@@ -295,7 +295,7 @@ def main() -> int:
             )
             cdp.call("Page.navigate", {"url": base_url})
             time.sleep(0.65)
-            cdp.call("Runtime.evaluate", {"expression": "document.querySelector('[data-home-practice=\"carry20\"]')?.click()"})
+            cdp.call("Runtime.evaluate", {"expression": "document.querySelector('[data-home-page=\"arith\"]')?.click(); document.querySelector('[data-home-practice=\"carry20\"]')?.click()"})
             time.sleep(0.2)
 
             if click_hint:
@@ -354,7 +354,7 @@ def main() -> int:
             )
             cdp.call("Page.navigate", {"url": base_url})
             time.sleep(0.6)
-            cdp.call("Runtime.evaluate", {"expression": "document.querySelector('[data-home-comp=\"all\"]')?.click()"})
+            cdp.call("Runtime.evaluate", {"expression": "document.querySelector('[data-home-page=\"comp\"]')?.click(); document.querySelector('[data-home-comp=\"all\"]')?.click()"})
             time.sleep(0.25)
 
             res = cdp.call("Runtime.evaluate", {"returnByValue": True, "expression": COMP_AUDIT_JS})
@@ -395,6 +395,44 @@ def main() -> int:
                 f"  [{status}] {name:30s} {w}x{h} | sw={m['sw']}/{m['vw']} sh={m['sh']}/{m['vh']}"
                 + (f" | 原因: {', '.join(errs)}" if errs else "")
             )
+            if errs:
+                failures.append(f"{name}: {', '.join(errs)}")
+
+        print(f"[UI-GATE] 开始「🏠 手机/平板首页翻页菜单」一屏零滚动验收...")
+        HOME_SCENARIOS = [
+            ("home_mobile_390x844_portrait", 390, 844, True),
+            ("home_mobile_360x520_tiny", 360, 520, True),
+            ("home_mobile_844x390_landscape", 844, 390, True),
+            ("home_tablet_1280x720_landscape", 1280, 720, True),
+            ("home_tablet_720x1280_portrait", 720, 1280, True),
+        ]
+        for name, w, h, mobile in HOME_SCENARIOS:
+            cdp.console_errors.clear()
+            cdp.call("Emulation.setDeviceMetricsOverride", {"width": w, "height": h, "deviceScaleFactor": 2, "mobile": mobile})
+            cdp.call("Emulation.setTouchEmulationEnabled", {"enabled": mobile})
+            cdp.call("Page.navigate", {"url": base_url})
+            time.sleep(0.55)
+            errs: list[str] = []
+            for pkey in ("main", "arith", "comp"):
+                if pkey != "main":
+                    cdp.call("Runtime.evaluate", {"expression": f"document.querySelector('[data-home-page=\"{pkey}\"]')?.click()"})
+                    time.sleep(0.12)
+                hm = cdp.call("Runtime.evaluate", {"returnByValue": True, "expression": "(() => ({ vw: window.innerWidth, vh: window.innerHeight, sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight }))()"})["result"]["value"]
+                if hm["sw"] > hm["vw"] or hm["sh"] > hm["vh"]:
+                    errs.append(f"{pkey}溢出({hm['sw']}x{hm['sh']}>{hm['vw']}x{hm['vh']})")
+                if pkey == "main" and name in ("home_mobile_390x844_portrait", "home_mobile_844x390_landscape"):
+                    shot_home = cdp.call("Page.captureScreenshot", {"format": "png"})
+                    (OUT_DIR / f"{name}.png").write_bytes(base64.b64decode(shot_home["data"]))
+                if pkey == "arith" and name == "home_mobile_390x844_portrait":
+                    shot_a = cdp.call("Page.captureScreenshot", {"format": "png"})
+                    (OUT_DIR / f"{name}_arith.png").write_bytes(base64.b64decode(shot_a["data"]))
+                if pkey != "main":
+                    cdp.call("Runtime.evaluate", {"expression": "document.querySelector('#home-page-' + '" + pkey + "' + ' [data-home-page=\"main\"]')?.click()"})
+                    time.sleep(0.08)
+            if cdp.console_errors:
+                errs.append(f"JS异常({'; '.join(cdp.console_errors)})")
+            status = "PASS" if not errs else "FAIL"
+            print(f"  [{status}] {name:30s} {w}x{h} (main + arith + comp 3页)" + (f" | 原因: {', '.join(errs)}" if errs else ""))
             if errs:
                 failures.append(f"{name}: {', '.join(errs)}")
 

@@ -14,7 +14,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
-  <link rel="stylesheet" href="styles.css?v=20261230g">
+  <link rel="stylesheet" href="styles.css?v=20261230h">
 </head>
 <body class="view-home">
   <!-- 极简顶栏（仅在首页菜单/秘籍/太空舱/家长模式显示；进入做题专注模式时自动完全隐藏！） -->
@@ -79,93 +79,110 @@
   </div>
 
   <main class="app-main">
-    <!-- ==================== 视图 H：极简首页启动菜单（点哪项直接进入专注模式） ==================== -->
+    <!-- ==================== 视图 H：极简一屏翻页启动菜单（零上下滑动，专为手机和平板打造） ==================== -->
     <section class="tab-panel is-active" id="panel-home" aria-labelledby="home-heading">
       <div class="home-launcher">
-        <div class="home-welcome">
-          <h2 id="home-heading">今天想练哪一项？点一下马上开始！</h2>
-          <p id="home-progress-line">进入练习会自动开启全屏专注模式，只有题目零打扰 ✨</p>
-        </div>
-
-        <div class="home-main-grid">
-          <!-- 1. 算术闯关 -->
-          <div class="card home-entry-card home-entry-card--arith">
-            <div class="he-top">
-              <div class="he-title-wrap">
-                <span class="he-icon" aria-hidden="true">⚡</span>
-                <div>
-                  <h3>算术闯关</h3>
-                  <small>口算提速 · 1~12 关循序渐进</small>
-                </div>
-              </div>
-              <button type="button" class="btn btn-primary" data-home-practice="daily">🚀 开始今日 5 分钟</button>
-            </div>
-
-            <div class="he-chips" role="group" aria-label="选择算术关卡直接进入">
-              <button type="button" class="he-chip" data-home-practice="within10">第1关 10以内</button>
-              <button type="button" class="he-chip" data-home-practice="make10">第2关 凑十</button>
-              <button type="button" class="he-chip is-hot" data-home-practice="carry20">第3关 20进位 ⭐</button>
-              <button type="button" class="he-chip" data-home-practice="borrow20">第4关 20退位</button>
-              <button type="button" class="he-chip" data-home-practice="mix20">第5关 20混合</button>
-              <button type="button" class="he-chip" data-home-practice="unknown20">第6关 括号填空</button>
-              <button type="button" class="he-chip" data-home-practice="carry100">第11关 两位数进位</button>
-              <button type="button" class="he-chip" data-home-practice="borrow100">第12关 两位数退位</button>
-              <button type="button" class="he-chip" data-home-practice="adaptive">🎯 薄弱特训</button>
-            </div>
+        <!-- 第 1 页：4 大清爽入口瓷砖（竖屏 2×2 / 横屏 4 列，一屏显示全！） -->
+        <div class="home-page" id="home-page-main">
+          <div class="home-welcome">
+            <h2 id="home-heading">今天想玩哪一项？</h2>
+            <p id="home-progress-line">点进去立刻进入纯净专注模式 ✨</p>
           </div>
 
-          <!-- 2. 综合思维 -->
-          <div class="card home-entry-card home-entry-card--comp">
-            <div class="he-top">
-              <div class="he-title-wrap">
-                <span class="he-icon" aria-hidden="true">🧩</span>
-                <div>
-                  <h3>综合思维闯关</h3>
-                  <small>一年级四大模块 · 互动图解 + 读题</small>
-                </div>
-              </div>
-              <button type="button" class="btn btn-accent" data-home-comp="all">🧩 开始综合模拟</button>
-            </div>
+          <div class="home-tile-grid">
+            <button type="button" class="home-tile home-tile--arith" data-home-page="arith">
+              <span class="ht-icon" aria-hidden="true">⚡</span>
+              <strong class="ht-title">算术闯关</strong>
+              <span class="ht-sub">今日 5 分钟 · 1~12 关</span>
+            </button>
 
+            <button type="button" class="home-tile home-tile--comp" data-home-page="comp">
+              <span class="ht-icon" aria-hidden="true">🧩</span>
+              <strong class="ht-title">综合思维</strong>
+              <span class="ht-sub">数感 · 空间 · 规律 · 应用</span>
+            </button>
+
+            <button type="button" class="home-tile home-tile--learn" data-tab="learn">
+              <span class="ht-icon" aria-hidden="true">🧠</span>
+              <strong class="ht-title">速算秘籍</strong>
+              <span class="ht-sub" id="home-secrets-meta">8 大必杀招 · 告别掰手指</span>
+            </button>
+
+            <button type="button" class="home-tile home-tile--cabin" data-tab="cabin">
+              <span class="ht-icon" aria-hidden="true">🪐</span>
+              <strong class="ht-title">我的太空舱</strong>
+              <span class="ht-sub" id="home-cabin-meta">攒金星换飞船 · 贴纸簿</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 第 2 页 A：算术选关页（一页全显示，零上下滑动） -->
+        <div class="home-page" id="home-page-arith" hidden>
+          <div class="home-subbar">
+            <button type="button" class="btn btn-sm btn-secondary focus-back-btn" data-home-page="main">← 返回</button>
+            <strong class="home-subbar-title">⚡ 选择算术关卡</strong>
+            <button type="button" class="btn btn-sm btn-primary" data-home-practice="daily">🚀 今日5分钟</button>
+          </div>
+
+          <div class="home-stage-grid" role="group" aria-label="选择算术关卡直接进入">
+            <button type="button" class="hs-tile hs-tile--hot" data-home-practice="daily"><strong>🌟 今日任务</strong><small>3复习+7新题</small></button>
+            <button type="button" class="hs-tile" data-home-practice="within10"><strong>第1关</strong><small>10以内加减</small></button>
+            <button type="button" class="hs-tile" data-home-practice="make10"><strong>第2关</strong><small>凑十好朋友</small></button>
+            <button type="button" class="hs-tile hs-tile--hot" data-home-practice="carry20"><strong>第3关 ⭐</strong><small>20以内进位</small></button>
+            <button type="button" class="hs-tile" data-home-practice="borrow20"><strong>第4关</strong><small>20以内退位</small></button>
+            <button type="button" class="hs-tile" data-home-practice="mix20"><strong>第5关</strong><small>20进退混合</small></button>
+            <button type="button" class="hs-tile" data-home-practice="unknown20"><strong>第6关</strong><small>括号填空</small></button>
+            <button type="button" class="hs-tile" data-home-practice="chain20"><strong>第7关</strong><small>连加连减</small></button>
+            <button type="button" class="hs-tile" data-home-practice="compare20"><strong>第8关</strong><small>算式比大小</small></button>
+            <button type="button" class="hs-tile" data-home-practice="within100_1d"><strong>第9关</strong><small>两位±一位</small></button>
+            <button type="button" class="hs-tile" data-home-practice="carry100"><strong>第11关</strong><small>两位数进位</small></button>
+            <button type="button" class="hs-tile" data-home-practice="borrow100"><strong>第12关</strong><small>两位数退位</small></button>
+          </div>
+        </div>
+
+        <!-- 第 2 页 B：综合思维选模块页（一页全显示，零上下滑动） -->
+        <div class="home-page" id="home-page-comp" hidden>
+          <div class="home-subbar">
+            <button type="button" class="btn btn-sm btn-secondary focus-back-btn" data-home-page="main">← 返回</button>
+            <strong class="home-subbar-title">🧩 选择综合思维模块</strong>
             <div class="he-diff-row" role="group" aria-label="选择综合难度">
-              <span class="he-diff-lbl">难度：</span>
               <button type="button" class="chip-btn" data-comp-diff="basic" aria-pressed="false">⭐ 轻松</button>
               <button type="button" class="chip-btn is-active" data-comp-diff="standard" aria-pressed="true">⭐⭐ 同步</button>
               <button type="button" class="chip-btn" data-comp-diff="advanced" aria-pressed="false">⭐⭐⭐ 拔高</button>
             </div>
-
-            <div class="he-chips" role="group" aria-label="选择综合思维模块直接进入">
-              <button type="button" class="he-chip" data-home-comp="num">🔢 数感与钟表</button>
-              <button type="button" class="he-chip" data-home-comp="space">🧱 图形与空间</button>
-              <button type="button" class="he-chip" data-home-comp="logic">🔍 规律与推理</button>
-              <button type="button" class="he-chip" data-home-comp="apply">📖 图式与应用</button>
-            </div>
           </div>
-        </div>
 
-        <!-- 底部辅助功能入口：秘籍 / 太空舱 / 家长 -->
-        <div class="home-sub-grid">
-          <button type="button" class="home-sub-card" data-tab="learn">
-            <span class="hs-icon" aria-hidden="true">🧠</span>
+          <button type="button" class="home-comp-hero" data-home-comp="all">
+            <span class="hch-ico" aria-hidden="true">🌟</span>
             <div>
-              <strong>口算提速秘籍</strong>
-              <small id="home-secrets-meta">8 大必杀招 · 动画看懂告别掰手指</small>
+              <strong>全模块综合模拟（8题）</strong>
+              <small>四大题型混合闯关 · 适合每天综合练脑</small>
             </div>
+            <span class="hch-go" aria-hidden="true">开始 ➔</span>
           </button>
-          <button type="button" class="home-sub-card" data-tab="cabin">
-            <span class="hs-icon" aria-hidden="true">🪐</span>
-            <div>
-              <strong>我的太空舱</strong>
-              <small id="home-cabin-meta">飞船换装 · 14 天星际贴纸簿</small>
-            </div>
-          </button>
-          <button type="button" class="home-sub-card home-sub-card--parent" data-tab="parent">
-            <span class="hs-icon" aria-hidden="true">👨‍👩‍👧</span>
-            <div>
-              <strong>家长工作台 &amp; AI 出卷</strong>
-              <small>一键打印 A4 卷 · AI 定制题 · 学情热力图</small>
-            </div>
-          </button>
+
+          <div class="home-comp-grid" role="group" aria-label="选择综合思维专项模块">
+            <button type="button" class="hc-tile" data-home-comp="num">
+              <span aria-hidden="true">🔢</span>
+              <strong>数感与钟表</strong>
+              <small>写数 · 钟表 · 比多少</small>
+            </button>
+            <button type="button" class="hc-tile" data-home-comp="space">
+              <span aria-hidden="true">🧱</span>
+              <strong>图形与空间</strong>
+              <small>3D积木 · 九宫格 · 拼图</small>
+            </button>
+            <button type="button" class="hc-tile" data-home-comp="logic">
+              <span aria-hidden="true">🔍</span>
+              <strong>规律与推理</strong>
+              <small>周期 · 点阵 · 天平轻重</small>
+            </button>
+            <button type="button" class="hc-tile" data-home-comp="apply">
+              <span aria-hidden="true">📖</span>
+              <strong>图式与应用</strong>
+              <small>大括号 · 排队 · 移多补少</small>
+            </button>
+          </div>
         </div>
       </div>
     </section>
@@ -1717,14 +1734,14 @@
     </div>
   </div>
 
-  <script defer src="math-engine.js?v=20261230g"></script>
-  <script defer src="svg-helpers.js?v=20261230g"></script>
-  <script defer src="exam-svg.js?v=20261230g"></script>
-  <script defer src="exam-engine.js?v=20261230g"></script>
-  <script defer src="comprehensive-hub.js?v=20261230g"></script>
-  <script defer src="reminder.js?v=20261230g"></script>
-  <script defer src="api-client.js?v=20261230g"></script>
-  <script defer src="learn-hub.js?v=20261230g"></script>
-  <script defer src="app.js?v=20261230g"></script>
+  <script defer src="math-engine.js?v=20261230h"></script>
+  <script defer src="svg-helpers.js?v=20261230h"></script>
+  <script defer src="exam-svg.js?v=20261230h"></script>
+  <script defer src="exam-engine.js?v=20261230h"></script>
+  <script defer src="comprehensive-hub.js?v=20261230h"></script>
+  <script defer src="reminder.js?v=20261230h"></script>
+  <script defer src="api-client.js?v=20261230h"></script>
+  <script defer src="learn-hub.js?v=20261230h"></script>
+  <script defer src="app.js?v=20261230h"></script>
 </body>
 </html>

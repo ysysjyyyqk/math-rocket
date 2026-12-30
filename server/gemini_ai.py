@@ -35,13 +35,13 @@ MAX_TTS_CACHE_FILES = 300
 GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 
 # 全线 Gemini 4 推理与视觉分路策略（基于实测速度与零误报精度）
-# 1. 儿童实时伴学（讲故事 / 一步步引导 / 语音问老师）：gemini-4-helium (MEDIUM) ~4s，备选 gemini-4-carbon (LOW)
+# 1. 儿童实时伴学（讲故事 / 一步步引导 / 语音问老师）：gemini-4-helium (LOW) ~2~3s 极速响应，备选 gemini-4-carbon (LOW)
 KID_TUTOR_MODEL = os.environ.get("GEMINI_KID_MODEL", "gemini-4-helium")
-KID_TUTOR_THINKING = os.environ.get("GEMINI_KID_THINKING", "MEDIUM")
+KID_TUTOR_THINKING = os.environ.get("GEMINI_KID_THINKING", "LOW")
 KID_TUTOR_FALLBACK_MODEL = "gemini-4-carbon"
 KID_TUTOR_FALLBACK_THINKING = "LOW"
 
-# 2. 家长拍试卷精阅 & 本周深度学情规划：gemini-4-neon (MEDIUM) 极致细节零误判，备选 gemini-4-carbon (LOW)
+# 2. 家长拍试卷精阅：gemini-4-neon (MEDIUM) 极致细节零误判；家长对话/周建议走 LOW 快速出稿
 VISION_PRO_MODEL = os.environ.get("GEMINI_VISION_MODEL", "gemini-4-neon")
 VISION_PRO_THINKING = os.environ.get("GEMINI_VISION_THINKING", "MEDIUM")
 VISION_FALLBACK_MODEL = "gemini-4-carbon"
@@ -79,6 +79,9 @@ KNOWN_PRACTICE_KINDS = {
 
 _rate_lock = threading.Lock()
 _rate_buckets: dict[str, list[float]] = {}
+_tutor_cache_lock = threading.Lock()
+_tutor_cache: dict[str, dict[str, Any]] = {}
+MAX_TUTOR_CACHE = 180
 _cached_key: str | None = None
 
 
@@ -378,26 +381,39 @@ def generate_kid_tutor(
         + "\n请只返回 JSON：{\"title\":\"8~14字可爱小标题\",\"reply\":\"温柔口语讲解正文\",\"tip\":\"一句15字以内的顺口溜或鼓励\"}"
     )
 
+    cache_key = hashlib.sha256(
+        f"{mode}|{theme}|{kind_key}|{prompt[:80]}|{correct_answer}|{wrong_answer}".encode("utf-8")
+    ).hexdigest()[:24]
+    with _tutor_cache_lock:
+        hit = _tutor_cache.get(cache_key)
+        if hit:
+            return dict(hit)
+
     payload = {
         "systemInstruction": {"parts": [{"text": task_instruction}]},
         "contents": [{"parts": [{"text": user_msg}]}],
         "generationConfig": {
             "responseMimeType": "application/json",
             "temperature": 0.65,
-            "maxOutputTokens": 2048,
+            "maxOutputTokens": 1024,
         },
     }
     resp = _gemini_post_with_fallback(
         (KID_TUTOR_MODEL, KID_TUTOR_THINKING),
         (KID_TUTOR_FALLBACK_MODEL, KID_TUTOR_FALLBACK_THINKING),
         payload,
-        timeout=26,
+        timeout=20,
     )
     data = _parse_json_safe(_extract_text(resp))
     reply = str(data.get("reply") or "").strip() or coach_text
     title = str(data.get("title") or "").strip() or ("🪜 一步步想一想" if mode == "socratic" else "🦄 魔法老师讲故事")
     tip = str(data.get("tip") or "").strip() or "慢慢想，你一定可以的！"
-    return {"title": title, "reply": reply, "tip": tip, "mode": mode, "theme": theme}
+    result = {"title": title, "reply": reply, "tip": tip, "mode": mode, "theme": theme}
+    with _tutor_cache_lock:
+        if len(_tutor_cache) >= MAX_TUTOR_CACHE:
+            _tutor_cache.pop(next(iter(_tutor_cache)))
+        _tutor_cache[cache_key] = dict(result)
+    return result
 
 
 def answer_kid_voice_qa(
@@ -562,10 +578,10 @@ def generate_weekly_parent_advice(stats_payload: dict[str, Any]) -> dict[str, An
         },
     }
     resp = _gemini_post_with_fallback(
-        (VISION_PRO_MODEL, VISION_PRO_THINKING),
+        (KID_TUTOR_MODEL, "LOW"),
         (VISION_FALLBACK_MODEL, VISION_FALLBACK_THINKING),
         payload,
-        timeout=45,
+        timeout=30,
     )
     data = _parse_json_safe(_extract_text(resp))
     tips = [str(t).strip() for t in (data.get("tips") or []) if str(t).strip()][:4]
