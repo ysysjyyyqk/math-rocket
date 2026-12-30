@@ -14,7 +14,7 @@
       icon: '🔢',
       name: '数感与钟表',
       fullName: '模块一 · 数感与钟表专项',
-      shortDesc: '看图写数、认识钟表（整时/半时）、数轴组成、比多少、比大小与括号填空',
+      shortDesc: '看图写数、算理反推与拨珠推理、认识钟表、数轴组成、比多少与括号填空',
     },
     space: {
       id: 'space',
@@ -28,14 +28,14 @@
       icon: '🔍',
       name: '规律与推理',
       fullName: '模块三 · 规律与推理专项',
-      shortDesc: '图形周期与递增规律、点阵规律、数列分合砖块、同样多反推与天平轻重',
+      shortDesc: '图形代换与天平定量代换、周期与递增规律、点阵规律、数列分合砖块与同样多反推',
     },
     apply: {
       id: 'apply',
       icon: '📖',
       name: '图式与应用',
       fullName: '模块四 · 图式与应用专项',
-      shortDesc: '连加连减/一图三式/大括号看图列式、积木减法、两问应用题、排队与移多补少',
+      shortDesc: '策略选优与目标凑数、一图三式/大括号看图列式、积木减法、两问应用题与排队移多补少',
     },
   };
 
@@ -1623,6 +1623,843 @@
     };
   }
 
+  /* ==================== P0 共享参数化母题引擎（双端共用：线上互动 + A4 组卷） ==================== */
+
+  const SYM_META = {
+    circle: { ch: '●', name: '圆' },
+    square: { ch: '■', name: '方块' },
+    tri: { ch: '▲', name: '三角' },
+    star: { ch: '★', name: '五角星' },
+  };
+
+  function makeChoiceNums(correct, minVal, maxVal, count = 4, unit = '', forcedTraps = []) {
+    const safeMin = Math.min(minVal, correct);
+    const safeMax = Math.max(maxVal, correct, safeMin + count);
+    const set = new Set([correct]);
+    for (const t of forcedTraps) {
+      if (set.size >= count) break;
+      if (Number.isInteger(t) && t >= safeMin && t <= safeMax && t !== correct) set.add(t);
+    }
+    const offsets = shuffle([-2, -1, 1, 2, 3, -3, 4]);
+    for (const d of offsets) {
+      if (set.size >= count) break;
+      const cand = correct + d;
+      if (cand >= safeMin && cand <= safeMax) set.add(cand);
+    }
+    for (let v = safeMin; set.size < count; v++) set.add(v);
+    return Array.from(set)
+      .sort((a, b) => a - b)
+      .map((val) => ({
+        id: String(val),
+        val,
+        label: unit ? `${val} ${unit}` : String(val),
+        text: unit ? `${val}${unit}` : String(val),
+        correct: val === correct,
+      }));
+  }
+
+  function pickPrintChoices(opts, maxCount = 3) {
+    if (!Array.isArray(opts) || opts.length <= maxCount) return opts || [];
+    const correct = opts.find((o) => o.correct);
+    const wrongs = opts.filter((o) => !o.correct).slice(0, maxCount - 1);
+    const out = correct ? [correct, ...wrongs] : opts.slice(0, maxCount);
+    if (out.every((o) => typeof o.val === 'number')) {
+      return out.sort((a, b) => a.val - b.val);
+    }
+    return shuffle(out);
+  }
+
+  /**
+   * P0 母题引擎 1：图形代换 & 天平定量等量代换（归属 logic）
+   * 自动裂变 4 大变式：单步代入 / 同形倍分 / 三元链式 / 天平定量等量代换
+   */
+  function genSymbolReplace(diff = 'standard', svg = global.ExamSvg, optMode = null) {
+    const modePool = diff === 'basic'
+      ? ['single-step', 'double-sub']
+      : diff === 'standard'
+        ? ['single-step', 'double-sub', 'quant-scale']
+        : diff === 'advanced'
+          ? ['double-sub', 'triple-chain', 'quant-scale', 'quant-scale']
+          : ['triple-chain', 'quant-scale', 'quant-scale'];
+    const mode = optMode || pick(modePool);
+    const [s1, s2, s3] = shuffle(['circle', 'square', 'tri', 'star']);
+    const c1 = SYM_META[s1].ch;
+    const c2 = SYM_META[s2].ch;
+    const c3 = SYM_META[s3].ch;
+
+    if (mode === 'single-step') {
+      const v1 = randInt(2, 5);
+      const k = randInt(2, 5);
+      const sum1 = v1 + k;
+      const useSub = pick([true, false]);
+      let v2, row2Tokens, row2Txt, step2Calc;
+      if (useSub) {
+        const d = randInt(1, 5);
+        v2 = v1 + d;
+        row2Tokens = [
+          { type: 'sym', val: s2 }, { type: 'text', val: '−' },
+          { type: 'sym', val: s1 }, { type: 'text', val: '=' }, { type: 'text', val: String(d) },
+        ];
+        row2Txt = `${c2} − ${c1} = ${d}`;
+        step2Calc = `${d} + ${v1} = ${v2}`;
+      } else {
+        v2 = randInt(2, 8);
+        if (v2 === v1) v2 += 1;
+        const sum2 = v1 + v2;
+        row2Tokens = [
+          { type: 'sym', val: s1 }, { type: 'text', val: '+' },
+          { type: 'sym', val: s2 }, { type: 'text', val: '=' }, { type: 'text', val: String(sum2) },
+        ];
+        row2Txt = `${c1} + ${c2} = ${sum2}`;
+        step2Calc = `${sum2} − ${v1} = ${v2}`;
+      }
+      const rows = [
+        [{ type: 'sym', val: s1 }, { type: 'text', val: '+' }, { type: 'text', val: String(k) }, { type: 'text', val: '=' }, { type: 'text', val: String(sum1) }],
+        row2Tokens,
+      ];
+      const visualSvg = svg.renderSymbolEqSVG({ rows, askSym: s2, width: 256 });
+      const printSvg = svg.renderSymbolEqSVG({ rows, askSym: s2, width: 205, compact: true });
+      const options = makeChoiceNums(v2, 1, 15, 4, '', [v1, Math.abs(v2 - v1) || 1]);
+      return {
+        family: 'symbol-replace',
+        mode,
+        badge: '🧩 图形代换',
+        prompt: `先算出第一个图形是几，再推一推：${c2} 表示几？`,
+        promptHtml: `想一想，填一填：根据算式推算出 ${c2} =（　　）。`,
+        speakText: `先算出第一个图形表示几，再推一推问号里的图形表示几？`,
+        visualHtml: visualSvg,
+        printVisualHtml: printSvg,
+        options,
+        answer: v2,
+        answerText: `${c1}=${v1}，${c2}=${v2}`,
+        explainText: `先看第 1 条：${c1} + ${k} = ${sum1}，得出 ${c1} = ${v1}；再代入第 2 条（${row2Txt}），算出 ${c2} = ${step2Calc}！`,
+        coachTitle: '图形代换口诀：先挑“只有 1 种图形”的算式突破！',
+        coachText: `第 1 条算式只有 ${c1}，算出 ${c1} = ${v1}；把它代进第 2 条，${c2} = ${step2Calc}！`,
+        coachSpec: {
+          tpl: 'symbol-replace',
+          mode: 'eq2',
+          s1, s2, c1, c2, v1, v2,
+          eq1Str: `${c1} + ${k} = ${sum1}`,
+          eq2Str: row2Txt,
+          step1Text: `${sum1} − ${k} = ${v1}`,
+          step2Text: step2Calc,
+        },
+      };
+    }
+
+    if (mode === 'double-sub') {
+      const v1 = randInt(2, diff === 'basic' ? 5 : 8);
+      const dbl = v1 * 2;
+      let v2 = randInt(1, diff === 'basic' ? 6 : 9);
+      if (v2 === v1) v2 = v1 >= 8 ? v1 - 1 : v1 + 1;
+      const sum2 = v1 + v2;
+      const rows = [
+        [{ type: 'sym', val: s1 }, { type: 'text', val: '+' }, { type: 'sym', val: s1 }, { type: 'text', val: '=' }, { type: 'text', val: String(dbl) }],
+        [{ type: 'sym', val: s1 }, { type: 'text', val: '+' }, { type: 'sym', val: s2 }, { type: 'text', val: '=' }, { type: 'text', val: String(sum2) }],
+      ];
+      const visualSvg = svg.renderSymbolEqSVG({ rows, askSym: s2, width: 256 });
+      const printSvg = svg.renderSymbolEqSVG({ rows, askSym: s2, width: 205, compact: true });
+      const options = makeChoiceNums(v2, 1, 15, 4, '', [v1, Math.max(1, sum2 - dbl)]);
+      return {
+        family: 'symbol-replace',
+        mode,
+        badge: '🧩 图形代换',
+        prompt: `相同的图形表示相同的数。想一想，${c2} 表示几？`,
+        promptHtml: `相同的图形表示相同的数，推一推：${c2} =（　　）。`,
+        speakText: `相同的图形表示相同的数，想一想，问号里的图形表示几？`,
+        visualHtml: visualSvg,
+        printVisualHtml: printSvg,
+        options,
+        answer: v2,
+        answerText: `${c1}=${v1}，${c2}=${v2}`,
+        explainText: `两个一样的 ${c1} 相加得 ${dbl}，对半分得出 ${c1} = ${v1}；再代入 ${c1} + ${c2} = ${sum2}，得出 ${c2} = ${sum2} − ${v1} = ${v2}。`,
+        coachTitle: '双胞胎图形相加：对半分先抓出第一个数！',
+        coachText: `${c1} + ${c1} = ${dbl}，把 ${dbl} 对半分得 ${c1} = ${v1}；再算 ${sum2} − ${v1} = ${v2}！`,
+        coachSpec: {
+          tpl: 'symbol-replace',
+          mode: 'eq2',
+          s1, s2, c1, c2, v1, v2,
+          eq1Str: `${c1} + ${c1} = ${dbl}`,
+          eq2Str: `${c1} + ${c2} = ${sum2}`,
+          step1Text: `${dbl} 对半分 → ${v1}`,
+          step2Text: `${sum2} − ${v1} = ${v2}`,
+        },
+      };
+    }
+
+    if (mode === 'triple-chain') {
+      const useThreeSame = pick([true, false]);
+      let rows, a, b, c, eq1Str, eq2Str, eq3Str, step1Text, step2Text, step3Text;
+      if (useThreeSame) {
+        a = randInt(2, 4);
+        b = randInt(2, 6);
+        if (b === a) b += 1;
+        c = randInt(1, 6);
+        while (c === a || c === b) c = (c % 6) + 1;
+        const t3 = a * 3;
+        const t2 = b * 2;
+        const sum3 = a + b + c;
+        rows = [
+          [{ type: 'sym', val: s1 }, { type: 'text', val: '+' }, { type: 'sym', val: s1 }, { type: 'text', val: '+' }, { type: 'sym', val: s1 }, { type: 'text', val: '=' }, { type: 'text', val: String(t3) }],
+          [{ type: 'sym', val: s2 }, { type: 'text', val: '+' }, { type: 'sym', val: s2 }, { type: 'text', val: '=' }, { type: 'text', val: String(t2) }],
+          [{ type: 'sym', val: s2 }, { type: 'text', val: '+' }, { type: 'sym', val: s1 }, { type: 'text', val: '+' }, { type: 'sym', val: s3 }, { type: 'text', val: '=' }, { type: 'text', val: String(sum3) }],
+        ];
+        eq1Str = `${c1}+${c1}+${c1}=${t3}`;
+        eq2Str = `${c2}+${c2}=${t2}`;
+        eq3Str = `${c2}+${c1}+${c3}=${sum3}`;
+        step1Text = `3个${c1}=${t3} → ${c1}=${a}；2个${c2}=${t2} → ${c2}=${b}`;
+        step2Text = `${b} + ${a} + ${c3} = ${sum3}`;
+        step3Text = `${sum3} − ${a + b} = ${c}`;
+      } else {
+        a = randInt(3, 6);
+        const d = randInt(1, a - 1);
+        b = a - d;
+        c = randInt(2, 8);
+        while (c === a || c === b) c = (c % 8) + 1;
+        const sumBC = b + c;
+        rows = [
+          [{ type: 'sym', val: s1 }, { type: 'text', val: '+' }, { type: 'sym', val: s1 }, { type: 'text', val: '=' }, { type: 'text', val: String(a * 2) }],
+          [{ type: 'sym', val: s1 }, { type: 'text', val: '−' }, { type: 'sym', val: s2 }, { type: 'text', val: '=' }, { type: 'text', val: String(d) }],
+          [{ type: 'sym', val: s2 }, { type: 'text', val: '+' }, { type: 'sym', val: s3 }, { type: 'text', val: '=' }, { type: 'text', val: String(sumBC) }],
+        ];
+        eq1Str = `${c1}+${c1}=${a * 2}`;
+        eq2Str = `${c1}−${c2}=${d}`;
+        eq3Str = `${c2}+${c3}=${sumBC}`;
+        step1Text = `${c1}=${a}，代入得 ${c2}=${a}−${d}=${b}`;
+        step2Text = `${b} + ${c3} = ${sumBC}`;
+        step3Text = `${sumBC} − ${b} = ${c}`;
+      }
+      const visualSvg = svg.renderSymbolEqSVG({ rows, askSym: s3, width: 268 });
+      const printSvg = svg.renderSymbolEqSVG({ rows, askSym: s3, width: 215, compact: true });
+      const options = makeChoiceNums(c, 1, 14, 4, '', [a, b]);
+      return {
+        family: 'symbol-replace',
+        mode,
+        badge: '🧩 三元图形代换',
+        prompt: `顺着算式一步步往下推，想一想：${c3} 表示几？`,
+        promptHtml: `思维代换：根据下面三道算式，推算出 ${c3} =（　　）。`,
+        speakText: `顺着算式一步步往下推，想一想，最后一个图形表示几？`,
+        visualHtml: visualSvg,
+        printVisualHtml: printSvg,
+        options,
+        answer: c,
+        answerText: `${c1}=${a}，${c2}=${b}，${c3}=${c}`,
+        explainText: `${step1Text}；再代入第 3 条（${eq3Str}），算出 ${c3} = ${step3Text}！`,
+        coachTitle: '连环代换像多米诺骨牌：一块推倒下一块！',
+        coachText: `${step1Text}；最后 ${step3Text}，所以 ${c3} = ${c}！`,
+        coachSpec: {
+          tpl: 'symbol-replace',
+          mode: 'eq3',
+          s1, s2, s3, c1, c2, c3, a, b, c,
+          eq1Str, eq2Str, eq3Str, step1Text, step2Text, step3Text,
+        },
+      };
+    }
+
+    // quant-scale：天平定量等量代换（对标《小学生数学报》P8 压轴经典！）
+    const tplChoice = diff === 'standard' ? pick(['mult', 'p8-classic']) : pick(['p8-classic', 'p8-ext', 'mult-sum']);
+    let scales, ans, explainText, step1Text, step2Text;
+
+    if (tplChoice === 'p8-classic') {
+      // s1=2, s3=1, s2=3：天平1 [s1,s3]=[s2]；天平2 [s1,s1]=[s2,s3]；问 [s1,s2]=?个s3 -> 5
+      scales = [
+        { left: [s1, s3], right: [s2] },
+        { left: [s1, s1], right: [s2, s3] },
+        { left: [s1, s2], right: [], askRightSym: s3 },
+      ];
+      ans = 5;
+      step1Text = `把①的 ${c2}=${c1}+${c3} 换进② → 消掉1个${c1}，得出 1个${c1} = 2个${c3}`;
+      step2Text = `回到①得出 1个${c2} = 3个${c3}，所以 ${c1}+${c2} = 2+3 = 5个${c3}`;
+      explainText = `${step1Text}；${step2Text}！`;
+    } else if (tplChoice === 'p8-ext') {
+      // s1=3, s3=1, s2=4：天平1 [s1,s3]=[s2]；天平2 [s1,s1]=[s2,s3,s3]；问 [s1,s2]=?个s3 -> 7
+      scales = [
+        { left: [s1, s3], right: [s2] },
+        { left: [s1, s1], right: [s2, s3, s3] },
+        { left: [s1, s2], right: [], askRightSym: s3 },
+      ];
+      ans = 7;
+      step1Text = `把①的 ${c2}=${c1}+${c3} 换进② → 消掉1个${c1}，得出 1个${c1} = 3个${c3}`;
+      step2Text = `回到①得出 1个${c2} = 4个${c3}，所以 ${c1}+${c2} = 3+4 = 7个${c3}`;
+      explainText = `${step1Text}；${step2Text}！`;
+    } else if (tplChoice === 'mult') {
+      // 连环倍换：1个s2 = m个s1，1个s1 = n个s3，问 1个s2 = ?个s3
+      const m = pick([2, 3]);
+      const n = pick([2, 3]);
+      ans = m * n;
+      scales = [
+        { left: [s2], right: Array(m).fill(s1) },
+        { left: [s1], right: Array(n).fill(s3) },
+        { left: [s2], right: [], askRightSym: s3 },
+      ];
+      step1Text = `由①知 1个${c2} = ${m}个${c1}，由②知 1个${c1} = ${n}个${c3}`;
+      step2Text = `把 ${m} 个 ${c1} 全部换成 ${c3}：${Array(m).fill(n).join('+')} = ${ans} 个${c3}`;
+      explainText = `${step1Text}；${step2Text}！`;
+    } else {
+      // mult-sum：1个s2 = 2个s1，1个s1 = n个s3 (n=2或3)，问 [s2, s1] = ?个s3
+      const n = pick([2, 3]);
+      ans = 3 * n;
+      scales = [
+        { left: [s2], right: [s1, s1] },
+        { left: [s1], right: Array(n).fill(s3) },
+        { left: [s2, s1], right: [], askRightSym: s3 },
+      ];
+      step1Text = `把左盘的 ${c2} 换成 2个${c1} → 左盘一共相当于 3个${c1}`;
+      step2Text = `每个${c1} 换 ${n}个${c3} → ${n}+${n}+${n} = ${ans} 个${c3}`;
+      explainText = `${step1Text}；${step2Text}！`;
+    }
+
+    const visualSvg = svg.renderQuantScaleSVG({ scales, width: 344 });
+    const printSvg = svg.renderQuantScaleSVG({ scales, width: 300 });
+    const options = makeChoiceNums(ans, 2, 10, 4, `个`, [ans - 1, ans + 1, Math.max(2, ans - 2)]);
+    return {
+      family: 'symbol-replace',
+      mode: 'quant-scale',
+      badge: '⚖️ 天平等量代换',
+      prompt: `前两个天平保持平衡，要使第三个天平也平衡，“?”处应放几个 ${c3}？`,
+      promptHtml: `前两个天平保持平衡，要使第三个天平平衡，“?”处应放（　　）个 ${c3}。`,
+      speakText: `前两个天平保持平衡，要使第三个天平也平衡，问号处应该放几个？`,
+      visualHtml: visualSvg,
+      printVisualHtml: printSvg,
+      options,
+      answer: ans,
+      answerText: `${ans} 个`,
+      explainText,
+      coachTitle: '天平等量代换绝招：把一样的图形“打包换进去”！',
+      coachText: explainText,
+      coachSpec: {
+        tpl: 'symbol-replace',
+        mode: 'quant-scale',
+        s1, s2, s3, c1, c2, c3, ans, scales, step1Text, step2Text,
+      },
+    };
+  }
+
+  /**
+   * P0 母题引擎 2：算理互译、步骤反推与计数器拨珠推理（归属 num）
+   * 自动裂变 4 大变式：口算步骤反推原式 / 算理排雷辨析 / 计数器拨珠约束 / 符号位值表征
+   */
+  function genCalcReason(diff = 'standard', svg = global.ExamSvg, optMode = null) {
+    const modePool = diff === 'basic'
+      ? ['abacus-bead', 'sym-placeval', 'method-trap']
+      : diff === 'standard'
+        ? ['step-reverse', 'method-trap', 'abacus-bead', 'sym-placeval']
+        : ['step-reverse', 'step-reverse', 'method-trap', 'abacus-bead'];
+    const mode = optMode || pick(modePool);
+
+    if (mode === 'step-reverse') {
+      const subPool = diff === 'challenge'
+        ? ['sub-teen', 'make10', 'break10']
+        : diff === 'advanced'
+          ? ['sub-teen', 'add-teen', 'make10']
+          : ['sub-teen', 'add-teen'];
+      const subType = pick(subPool);
+      const kid = pick(['文文', '乐乐', '朵朵', '轩轩', '小可']);
+      let step1, step2, ansExpr, traps, explainText, hintStep1, hintStep2;
+
+      if (subType === 'sub-teen') {
+        const ones = randInt(5, 9);
+        const sub = randInt(2, ones - 1);
+        const d1 = ones - sub;
+        const a = 10 + ones;
+        const res = 10 + d1;
+        step1 = `${ones} − ${sub} = ${d1}`;
+        step2 = `10 + ${d1} = ${res}`;
+        ansExpr = `${a} − ${sub}`;
+        traps = [
+          `${10 + d1} − ${ones}`,
+          `${10 + sub} − ${ones}`,
+          d1 !== sub ? `${a} − ${d1}` : `${a} + ${sub}`,
+        ];
+        hintStep1 = `第二步加回 10，说明被减数原本藏着 1 个十（10 + ${ones} = ${a}）`;
+        hintStep2 = `个位减去 ${sub}，所以原算式是 ${a} − ${sub} = ${res}`;
+        explainText = `先算个位 ${step1}，再把十位的 10 加回来（${step2}），原来的被减数是 10+${ones}=${a}，减数是 ${sub}，所以算的是 ${ansExpr}。`;
+      } else if (subType === 'add-teen') {
+        const ones = randInt(1, 6);
+        const add = randInt(2, 9 - ones);
+        const s1 = ones + add;
+        const a = 10 + ones;
+        const res = 10 + s1;
+        step1 = `${ones} + ${add} = ${s1}`;
+        step2 = `10 + ${s1} = ${res}`;
+        ansExpr = `${a} + ${add}`;
+        traps = [
+          `${10 + add} + ${s1}`,
+          `${a} + ${s1}`,
+          `${res} − ${add}`,
+        ];
+        hintStep1 = `第二步加回 10，说明原来的数是 10 + ${ones} = ${a}`;
+        hintStep2 = `再加上 ${add}，原算式就是 ${a} + ${add} = ${res}`;
+        explainText = `先把十几拆成 10 和 ${ones}，个位算 ${step1}，再加回 10 得 ${res}，所以原算式是 ${ansExpr}。`;
+      } else if (subType === 'make10') {
+        const big = pick([8, 9]);
+        const need = 10 - big;
+        const rest = randInt(2, 6);
+        const small = need + rest;
+        const res = 10 + rest;
+        step1 = `${big} + ${need} = 10`;
+        step2 = `10 + ${rest} = ${res}`;
+        ansExpr = `${big} + ${small}`;
+        traps = [
+          `${big} + ${rest}`,
+          `${big} + ${small + 1}`,
+          `10 + ${small}`,
+        ];
+        hintStep1 = `凑十法拆了第二个数：分出 ${need} 去凑十，还剩 ${rest}`;
+        hintStep2 = `把拆开的两份合回去：${need} + ${rest} = ${small}，原式是 ${big} + ${small}`;
+        explainText = `凑十法把加数拆成了 ${need} 和 ${rest}，合回去是 ${need}+${rest}=${small}，所以原算式是 ${ansExpr} = ${res}。`;
+      } else {
+        // break10
+        const sub = pick([7, 8, 9]);
+        const rem10 = 10 - sub;
+        const ones = randInt(1, sub - 1);
+        const a = 10 + ones;
+        const res = rem10 + ones;
+        step1 = `10 − ${sub} = ${rem10}`;
+        step2 = `${rem10} + ${ones} = ${res}`;
+        ansExpr = `${a} − ${sub}`;
+        traps = [
+          `${10 + rem10} − ${sub}`,
+          `${a} − ${res}`,
+          `${10 + sub} − ${ones}`,
+        ];
+        hintStep1 = `破十法先用 10 减 ${sub}，再把剩下的 ${ones} 加回来`;
+        hintStep2 = `原来被减数是 10 + ${ones} = ${a}，减去 ${sub}，即 ${a} − ${sub}`;
+        explainText = `破十法把十几拆成 10 和 ${ones}，先算 ${step1}，再算 ${step2}，所以原算式是 ${ansExpr} = ${res}。`;
+      }
+
+      const uniq = [ansExpr];
+      for (const t of traps) {
+        if (!uniq.includes(t)) uniq.push(t);
+      }
+      while (uniq.length < 4) uniq.push(`${randInt(11, 18)} − ${randInt(2, 6)}`);
+      const opts = shuffle(uniq.slice(0, 4)).map((expr) => ({
+        id: expr,
+        label: expr,
+        text: expr,
+        correct: expr === ansExpr,
+      }));
+      const printOpts = opts.slice(0, 3);
+      if (!printOpts.some((o) => o.correct)) {
+        printOpts[0] = opts.find((o) => o.correct);
+      }
+
+      const visualHtml = `<div class="comp-reason-card">
+        <div class="comp-reason-step"><span>① 先算</span><strong>${step1}</strong></div>
+        <div class="comp-reason-arrow">➔</div>
+        <div class="comp-reason-step"><span>② 再算</span><strong>${step2}</strong></div>
+      </div>`;
+
+      return {
+        family: 'calc-reason',
+        mode,
+        badge: '🧠 算理反推',
+        prompt: `${kid}在算一道口算题时，先算 ${step1}，再算 ${step2}。${kid}算的是哪道算式？`,
+        promptHtml: `${kid}计算一道题时，先算 <strong>${step1}</strong>，再算 <strong>${step2}</strong>，${kid}计算的是哪个算式？`,
+        speakText: `${kid}算一道口算题时，先算 ${step1}，再算 ${step2}，他算的是哪道算式？`,
+        visualHtml,
+        layout: 'text-choice',
+        options: opts,
+        printOptions: shuffle(printOpts),
+        answer: ansExpr,
+        answerText: ansExpr,
+        explainText,
+        coachTitle: '算理反推绝招：把拆开的两部分“拼回原样”！',
+        coachText: explainText,
+        coachSpec: {
+          tpl: 'calc-reason',
+          mode: 'step-reverse',
+          step1, step2, ansExpr, hintStep1, hintStep2,
+        },
+      };
+    }
+
+    if (mode === 'method-trap') {
+      const total = pick([8, 9, 10]);
+      const cut = randInt(2, 4);
+      const ans = total - cut;
+      const trapKind = pick(['dots', 'numline', 'text']);
+      const wrongCut = cut + 1;
+
+      const cardDots = {
+        id: 'dots',
+        correct: trapKind === 'dots',
+        html: svg.renderMathMethodCardSVG({ kind: 'dots-cross', total, cross: trapKind === 'dots' ? wrongCut : cut, width: 128 }),
+        printHtml: svg.renderMathMethodCardSVG({ kind: 'dots-cross', total, cross: trapKind === 'dots' ? wrongCut : cut, width: 118 }),
+        desc: trapKind === 'dots' ? `圆点图划掉了 ${wrongCut} 个，算的是 ${total}−${wrongCut}` : `圆点图共 ${total} 个划掉 ${cut} 个，正确`,
+      };
+      const cardText = {
+        id: 'text',
+        correct: trapKind === 'text',
+        html: svg.renderMathMethodCardSVG({
+          kind: 'text-step',
+          line1: trapKind === 'text' ? `因为 ${cut + 1}+${ans}=${total}` : `因为 ${cut}+${ans}=${total}`,
+          line2: `所以 ${total}−${cut}=${ans}`,
+          width: 128,
+        }),
+        printHtml: svg.renderMathMethodCardSVG({
+          kind: 'text-step',
+          line1: trapKind === 'text' ? `因为 ${cut + 1}+${ans}=${total}` : `因为 ${cut}+${ans}=${total}`,
+          line2: `所以 ${total}−${cut}=${ans}`,
+          width: 118,
+        }),
+        desc: trapKind === 'text' ? `想加算减写成了 ${cut + 1}+${ans}=${total}（实际是 ${cut + 1 + ans}）` : `想加算减 ${cut}+${ans}=${total}，正确`,
+      };
+      const cardNL = {
+        id: 'numline',
+        correct: trapKind === 'numline',
+        html: svg.renderMathMethodCardSVG({
+          kind: 'numline-jump',
+          maxVal: 10,
+          from: trapKind === 'numline' ? total - 1 : total,
+          steps: cut,
+          dir: -1,
+          width: 128,
+        }),
+        printHtml: svg.renderMathMethodCardSVG({
+          kind: 'numline-jump',
+          maxVal: 10,
+          from: trapKind === 'numline' ? total - 1 : total,
+          steps: cut,
+          dir: -1,
+          width: 118,
+        }),
+        desc: trapKind === 'numline' ? `数轴从 ${total - 1} 起跳（不是从 ${total} 起跳！），算的是 ${total - 1}−${cut}` : `数轴从 ${total} 往回跳 ${cut} 格到 ${ans}，正确`,
+      };
+
+      const shuffled = shuffle([cardDots, cardText, cardNL]).map((c, idx) => ({
+        ...c,
+        label: `方法 ${['A', 'B', 'C'][idx]}`,
+      }));
+      const winIdx = shuffled.findIndex((o) => o.correct);
+      const winCard = shuffled[winIdx];
+      return {
+        family: 'calc-reason',
+        mode,
+        badge: '🔎 算理排雷',
+        prompt: `下面哪种方法【不能】正确算出“${total} − ${cut}”？`,
+        promptHtml: `下面哪种方法<strong>不能</strong>计算出“${total} − ${cut}”？`,
+        speakText: `仔细看三种方法，哪一种不能正确算出 ${total} 减 ${cut}？`,
+        visualHtml: `<div class="comp-big-eq">${total} − ${cut} = ?</div>`,
+        layout: 'visual-choice',
+        options: shuffled.map((o) => ({ id: o.id, label: o.label, html: o.html, correct: o.correct })),
+        printOptions: shuffled.map((o) => ({ html: o.printHtml, correct: o.correct })),
+        answer: winCard.label,
+        answerText: `选第 ${winIdx + 1} 个（${winCard.desc}）`,
+        explainText: `逐个核对：${winCard.desc}，所以这种方法不能算出 ${total} − ${cut}！`,
+        coachTitle: '算理排雷：盯着总数、起点和划掉/跳格的次数！',
+        coachText: `${winCard.desc}，其余两种方法都正确表示了 ${total} − ${cut} = ${ans}！`,
+        coachSpec: {
+          tpl: 'calc-reason',
+          mode: 'method-trap',
+          total, cut, ans, trapKind, winLabel: winCard.label, winDesc: winCard.desc,
+        },
+      };
+    }
+
+    if (mode === 'abacus-bead') {
+      const subMode = pick(['add-one-impossible', 'bead-count']);
+      if (subMode === 'add-one-impossible') {
+        const base = randInt(2, 8);
+        const vOnes = base + 1;
+        const vTens = base + 10;
+        const impossiblePool = [base + 11, base + 9, base + 2].filter((x) => x <= 20 && x !== vOnes && x !== vTens);
+        const ans = pick(impossiblePool);
+        const opts = [vOnes, vTens, ans].sort((a, b) => a - b).map((v) => ({
+          id: String(v),
+          label: String(v),
+          text: String(v),
+          correct: v === ans,
+        }));
+        const abSvg = svg.renderAbacusSVG(base);
+        return {
+          family: 'calc-reason',
+          mode,
+          badge: '🧮 拨珠推理',
+          prompt: `在下面计数器上【再拨 1 颗珠子】，不可能表示的数是哪一个？`,
+          promptHtml: `在计数器上再拨 1 颗珠子，<strong>不可能</strong>表示的数是哪一个？<span class="ex-inline-diag">${abSvg}</span>`,
+          speakText: `在计数器上再拨一颗珠子，不可能表示的数是哪一个？`,
+          visualHtml: `<div class="comp-scale-art">${abSvg}</div>`,
+          layout: 'text-choice',
+          options: opts,
+          printOptions: opts,
+          answer: ans,
+          answerText: `${ans}`,
+          explainText: `现在计数器上是 ${base}。再拨 1 颗珠子只有 2 种放法：放个位变成 ${vOnes}，放十位变成 ${vTens}；所以不可能变成 ${ans}！`,
+          coachTitle: '再拨 1 颗珠子只有 2 个去处：个位 +1 或十位 +10！',
+          coachText: `现在是 ${base}：珠子放个位 → ${vOnes}；放十位 → ${vTens}。剩下的 ${ans} 就是不可能的数！`,
+          coachSpec: {
+            tpl: 'calc-reason',
+            mode: 'abacus-add1',
+            base, vOnes, vTens, ans,
+          },
+        };
+      }
+
+      // bead-count：拨出 15 需要几颗珠子
+      const n = randInt(11, 18);
+      const ones = n % 10;
+      const ans = 1 + ones;
+      const opts = makeChoiceNums(ans, 2, 19, 4, '颗', [n, ones, ans + 1]);
+      const printOpts = shuffle([ans, ones, n]).sort((a, b) => a - b).map((v) => ({
+        text: `${v} 颗`,
+        correct: v === ans,
+      }));
+      const emptyAb = svg.renderAbacusSVG(0);
+      return {
+        family: 'calc-reason',
+        mode,
+        badge: '🧮 拨珠计数',
+        prompt: `在计数器上拨出【${n}】，一共需要用多少颗珠子？`,
+        promptHtml: `在计数器上拨出 <strong>${n}</strong>，一共需要用多少颗珠子？<span class="ex-inline-diag">${emptyAb}</span>`,
+        speakText: `在计数器上拨出 ${n}，一共需要用多少颗珠子？`,
+        visualHtml: `<div class="comp-big-eq">拨出 <span class="comp-eq-blank">${n}</span> 需要几颗珠？</div>`,
+        layout: 'text-choice',
+        options: opts,
+        printOptions: printOpts,
+        answer: ans,
+        answerText: `${ans} 颗`,
+        explainText: `${n} 由 1 个十和 ${ones} 个一组成：十位拨 1 颗珠子，个位拨 ${ones} 颗珠子，一共 1 + ${ones} = ${ans} 颗（不是 ${n} 颗哦）！`,
+        coachTitle: '十位上 1 颗珠子就能顶 10！',
+        coachText: `十位只需 1 颗珠子表示 10，个位拨 ${ones} 颗表示 ${ones}，合起来只要 1 + ${ones} = ${ans} 颗珠子！`,
+        coachSpec: {
+          tpl: 'calc-reason',
+          mode: 'abacus-count',
+          n, tens: 1, ones, ans,
+        },
+      };
+    }
+
+    // sym-placeval：自定符号位值表征（★=10, ●=1）
+    const ones = randInt(2, 8);
+    const ans = 10 + ones;
+    const visualSvg = svg.renderSymbolPlaceValSVG({ tens: 1, ones, width: 252 });
+    const printSvg = svg.renderSymbolPlaceValSVG({ tens: 1, ones, width: 196 });
+    const opts = makeChoiceNums(ans, 4, 20, 4, '', [1 + ones, ans + 1, ans - 1]);
+    return {
+      family: 'calc-reason',
+      mode,
+      badge: '✨ 符号位值',
+      prompt: `如果用 ★ 表示 10，● 表示 1，下图一共表示几？`,
+      promptHtml: `如果用 ★ 表示 10，● 表示 1，下面图形表示的数是（　　）。`,
+      speakText: `如果用五角星表示 10，圆点表示 1，下面的图形一共表示几？`,
+      visualHtml: visualSvg,
+      printVisualHtml: printSvg,
+      layout: 'text-choice',
+      options: opts,
+      printOptions: pickPrintChoices(opts, 3),
+      answer: ans,
+      answerText: `${ans}`,
+      explainText: `1 个 ★ 表示 10，${ones} 个 ● 表示 ${ones}，合起来是 10 + ${ones} = ${ans}（别直接数成 ${1 + ones} 个图形哦）！`,
+      coachTitle: '看清图例：大符号 1 个顶 10！',
+      coachText: `1 颗 ★ = 10，${ones} 颗 ● = ${ones}，10 + ${ones} = ${ans}！`,
+      coachSpec: {
+        tpl: 'calc-reason',
+        mode: 'sym-placeval',
+        tens: 1, ones, ans,
+      },
+    };
+  }
+
+  /**
+   * P0 母题引擎 3：策略选优与目标凑数（归属 apply）
+   * 自动裂变 3 大生活皮肤：选两辆车最合适 / 选 2 个不同生字笔画最值 / 扑克牌凑 10 排除
+   */
+  function genStrategyPick(diff = 'standard', svg = global.ExamSvg, optMode = null) {
+    const modePool = diff === 'basic'
+      ? ['chars-minmax', 'vehicles']
+      : diff === 'standard'
+        ? ['vehicles', 'chars-minmax', 'poker-make10']
+        : ['vehicles', 'chars-minmax', 'poker-make10', 'poker-make10'];
+    const mode = optMode || pick(modePool);
+
+    if (mode === 'vehicles') {
+      const presets = [
+        { seats: [4, 7, 10], kids: 15 }, // 7+10=17 唯一够坐
+        { seats: [4, 6, 10], kids: 13 }, // 4+10=14(空1) 优于 6+10=16(空3)
+        { seats: [5, 7, 10], kids: 14 }, // 5+10=15(空1) 优于 7+10=17(空3)
+        { seats: [4, 8, 10], kids: 11 }, // 4+8=12(空1) 优于 4+10=14(空3)
+        { seats: [5, 6, 9], kids: 13 },  // 5+9=14(空1) 优于 6+9=15(空2)
+        { seats: [3, 7, 9], kids: 15 },  // 7+9=16 唯一够坐
+      ];
+      const p = pick(presets);
+      const tags = ['A车', 'B车', 'C车'];
+      const items = p.seats.map((s, i) => ({ tag: tags[i], seats: s }));
+      const pairs = [
+        { i: 0, j: 1, sum: p.seats[0] + p.seats[1], label: `${p.seats[0]}座 和 ${p.seats[1]}座` },
+        { i: 0, j: 2, sum: p.seats[0] + p.seats[2], label: `${p.seats[0]}座 和 ${p.seats[2]}座` },
+        { i: 1, j: 2, sum: p.seats[1] + p.seats[2], label: `${p.seats[1]}座 和 ${p.seats[2]}座` },
+      ];
+      // 唯一最优：sum >= kids 且 sum 最小
+      const valid = pairs.filter((x) => x.sum >= p.kids).sort((a, b) => a.sum - b.sum);
+      const best = valid[0];
+      const options = pairs.map((pr) => ({
+        id: `${pr.i}-${pr.j}`,
+        label: pr.label,
+        text: pr.label,
+        correct: pr === best,
+      }));
+      const visualSvg = svg.renderStrategyCardsSVG({ skin: 'vehicles', items, width: 320 });
+      const printSvg = svg.renderStrategyCardsSVG({ skin: 'vehicles', items, width: 266 });
+      const calcSummary = pairs.map((pr) => `${pr.label}共${pr.sum}座`).join('，');
+      return {
+        family: 'strategy-pick',
+        mode,
+        badge: '🚌 选车策略',
+        prompt: `有 ${p.kids} 个小朋友去春游，租下面哪【两辆车】最合适（坐得下又最不浪费座位）？`,
+        promptHtml: `有 <strong>${p.kids}</strong> 个小朋友乘车，选下面哪两辆车比较合适？`,
+        speakText: `有 ${p.kids} 个小朋友乘车，选下面哪两辆车最合适，既坐得下又最不浪费空座？`,
+        visualHtml: visualSvg,
+        printVisualHtml: printSvg,
+        layout: 'text-choice',
+        options,
+        printOptions: options,
+        answer: best.label,
+        answerText: `${best.label}（共 ${best.sum} 座）`,
+        explainText: `把两辆车座位分别相加：${calcSummary}。要坐下 ${p.kids} 人且空座最少，选 ${best.label}（共 ${best.sum} 座，空 ${best.sum - p.kids} 座）最合适！`,
+        coachTitle: '选两辆车秘籍：先算每种组合的总座位，选“刚够坐、空座最少”的！',
+        coachText: `${calcSummary}。${best.sum} ≥ ${p.kids} 且最接近 ${p.kids}，所以选 ${best.label}！`,
+        coachSpec: {
+          tpl: 'strategy-pick',
+          mode: 'vehicles',
+          kids: p.kids,
+          pairs,
+          bestLabel: best.label,
+          bestSum: best.sum,
+        },
+      };
+    }
+
+    if (mode === 'chars-minmax') {
+      const charBank = [
+        { ch: '人', strokes: 2 },
+        { ch: '大', strokes: 3 },
+        { ch: '书', strokes: 4 },
+        { ch: '正', strokes: 5 },
+        { ch: '米', strokes: 6 },
+        { ch: '花', strokes: 7 },
+        { ch: '雨', strokes: 8 },
+        { ch: '是', strokes: 9 },
+        { ch: '家', strokes: 10 },
+      ];
+      const chosen = shuffle(charBank).slice(0, 4);
+      const sorted = chosen.slice().sort((a, b) => a.strokes - b.strokes);
+      const askMin = pick([true, false]);
+      const pair = askMin ? [sorted[0], sorted[1]] : [sorted[2], sorted[3]];
+      const ans = pair[0].strokes + pair[1].strokes;
+      const trapSame = askMin ? sorted[0].strokes * 2 : sorted[3].strokes * 2;
+      const trapMid = askMin ? sorted[0].strokes + sorted[2].strokes : sorted[1].strokes + sorted[3].strokes;
+      const options = makeChoiceNums(ans, 4, 20, 4, '笔', [trapSame, trapMid, ans + (askMin ? 1 : -1)]);
+      const visualSvg = svg.renderStrategyCardsSVG({ skin: 'chars', items: chosen, width: 300 });
+      const printSvg = svg.renderStrategyCardsSVG({ skin: 'chars', items: chosen, width: 248 });
+      const word = askMin ? '最少' : '最多';
+      return {
+        family: 'strategy-pick',
+        mode,
+        badge: '✍️ 策略最值',
+        prompt: `从下面 4 个生字中抄写 2 个【不同】的字，${word}一共要写多少笔？`,
+        promptHtml: `从下面抄写 2 个<strong>不同</strong>的生字，${word}是几笔？`,
+        speakText: `从下面 4 个生字中抄写 2 个不同的字，${word}一共要写多少笔？`,
+        visualHtml: visualSvg,
+        printVisualHtml: printSvg,
+        layout: 'text-choice',
+        options,
+        printOptions: pickPrintChoices(options, 3),
+        answer: ans,
+        answerText: `${ans} 笔（${pair[0].ch} ${pair[0].strokes}笔 + ${pair[1].ch} ${pair[1].strokes}笔）`,
+        explainText: `要求抄 2 个“不同”的字，求${word}就挑笔画${askMin ? '最小' : '最大'}的两个字：「${pair[0].ch}」(${pair[0].strokes}笔) + 「${pair[1].ch}」(${pair[1].strokes}笔) = ${ans} 笔！`,
+        coachTitle: `审题抓关键词：「不同」+「${word}」= 挑${askMin ? '最小' : '最大'}的 2 个相加！`,
+        coachText: `先按笔画排队：${sorted.map((x) => `${x.ch}(${x.strokes})`).join(' < ')}；选${word}的两个不同字：${pair[0].strokes} + ${pair[1].strokes} = ${ans} 笔！`,
+        coachSpec: {
+          tpl: 'strategy-pick',
+          mode: 'chars-minmax',
+          askMin,
+          sorted,
+          pair,
+          ans,
+        },
+      };
+    }
+
+    // poker-make10：三组扑克牌，哪一组任选 2~3 张【不能】凑成 10（程序严格穷举校验！）
+    function findSubsetSum10(cards) {
+      const n = cards.length;
+      for (let i = 0; i < n; i++) {
+        for (let j = i + 1; j < n; j++) {
+          if (cards[i] + cards[j] === 10) return [cards[i], cards[j]];
+        }
+      }
+      for (let i = 0; i < n; i++) {
+        for (let j = i + 1; j < n; j++) {
+          for (let k = j + 1; k < n; k++) {
+            if (cards[i] + cards[j] + cards[k] === 10) return [cards[i], cards[j], cards[k]];
+          }
+        }
+      }
+      return null;
+    }
+
+    const goodHandsPool = [
+      [1, 3, 6, 8], // 1+3+6=10
+      [2, 4, 6, 9], // 4+6=10
+      [1, 2, 7, 5], // 1+2+7=10
+      [3, 5, 7, 2], // 3+7=10
+      [1, 4, 5, 8], // 1+4+5=10
+      [2, 3, 5, 9], // 2+3+5=10
+      [4, 6, 3, 8], // 4+6=10
+    ];
+    const badHandsPool = [
+      [2, 4, 7, 9], // pairs:6,9,11,11,13,16; triples:13,15,18,20 -> NONE 10!
+      [1, 4, 7, 8], // pairs:5,8,9,11,12,15; triples:12,13,16,19 -> NONE 10!
+      [2, 5, 6, 9], // pairs:7,8,11,11,14,15; triples:13,16,17,20 -> NONE 10!
+      [3, 4, 8, 9], // pairs:7,11,12,12,13,17; triples:15,16,20,21 -> NONE 10!
+      [1, 5, 6, 8], // pairs:6,7,9,11,13,14; triples:12,14,15,19 -> NONE 10!
+    ];
+    const gHands = shuffle(goodHandsPool).slice(0, 2).map((h) => shuffle(h));
+    const bHand = shuffle(pick(badHandsPool));
+    const groups = shuffle([
+      { cards: gHands[0], make: findSubsetSum10(gHands[0]), isBad: false },
+      { cards: gHands[1], make: findSubsetSum10(gHands[1]), isBad: false },
+      { cards: bHand, make: null, isBad: true },
+    ]).map((g, idx) => ({
+      ...g,
+      id: `g${idx}`,
+      label: `第 ${idx + 1} 组`,
+      html: svg.renderStrategyCardsSVG({ skin: 'poker', items: g.cards, width: 132 }),
+      printHtml: svg.renderStrategyCardsSVG({ skin: 'poker', items: g.cards, width: 118 }),
+      correct: g.isBad,
+    }));
+    const badIdx = groups.findIndex((g) => g.correct);
+    const goodExps = groups
+      .filter((g) => !g.correct)
+      .map((g) => `${g.label}可凑 ${g.make.join('+')}=10`)
+      .join('；');
+
+    return {
+      family: 'strategy-pick',
+      mode,
+      badge: '🃏 扑克凑十排雷',
+      prompt: `下面三组扑克牌（A 看成 1），每组任选 2 张或 3 张，【哪一组不能】相加等于 10？`,
+      promptHtml: `下面三组扑克牌中（A 看成 1），每组任选两张或三张，<strong>哪一组不能</strong>通过相加等于 10？`,
+      speakText: `下面三组扑克牌中，A 看成 1，每组任选两张或三张，哪一组不能相加等于 10？`,
+      visualHtml: `<div class="comp-big-eq">目标：选 2~3 张凑成 <span class="comp-eq-blank">10</span></div>`,
+      layout: 'visual-choice',
+      options: groups.map((g) => ({ id: g.id, label: g.label, html: g.html, correct: g.correct })),
+      printOptions: groups.map((g) => ({ html: g.printHtml, correct: g.correct })),
+      answer: groups[badIdx].label,
+      answerText: `选第 ${badIdx + 1} 组（[${groups[badIdx].cards.map((v) => (v === 1 ? 'A' : v)).join(', ')}] 无法凑出 10）`,
+      explainText: `${goodExps}；只有第 ${badIdx + 1} 组无论挑 2 张还是 3 张都凑不出 10！`,
+      coachTitle: '扑克凑 10 秘籍：先找“2 张凑十好朋友”，再试“3 张合十”！',
+      coachText: `${goodExps}，所以不能凑出 10 的是第 ${badIdx + 1} 组！`,
+      coachSpec: {
+        tpl: 'strategy-pick',
+        mode: 'poker-make10',
+        groups: groups.map((g) => ({ label: g.label, cards: g.cards, make: g.make, isBad: g.isBad })),
+        badLabel: groups[badIdx].label,
+      },
+    };
+  }
+
   /* ==================== 整卷生成主入口 ==================== */
 
   function generateExamPaper(config = {}) {
@@ -1640,6 +2477,38 @@
       sec4: config.sec4 !== false,
       sec5: config.sec5 !== false,
       sec6: config.sec6 !== false,
+      sec7: config.sec7 !== false,
+    };
+
+    // 让「一、选一选」第 3 题在同步/进阶/培优时智能轮换融入 P0 新素养题（算理反推/拨珠推理/策略选优），实现一键换卷千变万化！
+    let q3;
+    if (diff !== 'basic' && pick([true, false])) {
+      const p0Choice = pick(['calc-reason', 'strategy-pick']);
+      const raw = p0Choice === 'calc-reason'
+        ? genCalcReason(diff, svg, pick(['step-reverse', 'abacus-bead', 'method-trap']))
+        : genStrategyPick(diff, svg, pick(['vehicles', 'poker-make10']));
+      q3 = {
+        qNum: 3,
+        layout: raw.layout === 'visual-choice' ? 'visual-choice' : 'text-choice',
+        promptHtml: raw.promptHtml,
+        extraVisualHtml: raw.printVisualHtml || '',
+        options: raw.printOptions || raw.options,
+        answerText: raw.answerText,
+        explainText: raw.explainText,
+      };
+    } else {
+      q3 = genQ3(diff);
+    }
+
+    // 附加板块七：⭐ 思维拓展营（图形代换 / 天平定量代换）
+    const q21Raw = genSymbolReplace(diff, svg);
+    const q21 = {
+      qNum: 21,
+      badge: q21Raw.badge,
+      promptHtml: q21Raw.promptHtml,
+      visualHtml: q21Raw.printVisualHtml || q21Raw.visualHtml,
+      answerText: q21Raw.answerText,
+      explainText: q21Raw.explainText,
     };
 
     return {
@@ -1651,7 +2520,7 @@
       sections,
       q1: genQ1(diff, svg),
       q2: genQ2(diff, svg),
-      q3: genQ3(diff),
+      q3,
       q4: genQ4(diff, svg),
       q5: genQ5(diff, svg),
       q6: genQ6(diff, svg),
@@ -1669,6 +2538,7 @@
       q18: genQ18(diff, svg),
       q19: genQ19(diff),
       q20: genQ20(diff),
+      q21,
     };
   }
 
@@ -1742,7 +2612,7 @@
     const classDisp = className ? escHtml(className) : '______';
 
     // 统计启用的大题号（中文大写动态顺序，保证关掉某个板块时题号也依然连贯！）
-    const cnNums = ['一', '二', '三', '四', '五', '六'];
+    const cnNums = ['一', '二', '三', '四', '五', '六', '七'];
     let secCursor = 0;
     const nextSecCn = () => cnNums[secCursor++];
     const sec1Cn = sec.sec1 ? nextSecCn() : '';
@@ -1751,6 +2621,7 @@
     const sec4Cn = sec.sec4 ? nextSecCn() : '';
     const sec5Cn = sec.sec5 ? nextSecCn() : '';
     const sec6Cn = sec.sec6 ? nextSecCn() : '';
+    const sec7Cn = sec.sec7 ? nextSecCn() : '';
 
     // ==================== 第 1 页：卷头 + 一、选一选 + 二、填一填（6~10） ====================
     const page1Parts = [];
@@ -1771,6 +2642,7 @@
           </div>
           <div class="ex-q">
             <div class="ex-q-prompt"><strong>3、</strong>${exam.q3.promptHtml}</div>
+            ${exam.q3.extraVisualHtml ? `<div class="ex-p0-extra-art">${exam.q3.extraVisualHtml}</div>` : ''}
             ${renderChoiceRow(exam.q3)}
           </div>
           <div class="ex-q">
@@ -2003,6 +2875,20 @@
       `);
     }
 
+    if (sec.sec7 && exam.q21) {
+      page2Parts.push(`
+        <section class="ex-section ex-bonus-section">
+          <h3 class="ex-sec-title ex-sec-title--bonus">${sec7Cn}、思维拓展营（附加题 10☆）</h3>
+          <div class="ex-bonus-row">
+            <div class="ex-bonus-main">
+              <div class="ex-q-prompt"><strong>21、</strong>${exam.q21.promptHtml}</div>
+            </div>
+            <div class="ex-bonus-art">${exam.q21.visualHtml}</div>
+          </div>
+        </section>
+      `);
+    }
+
     const parentBoxHtml = showParentNote ? `
       <div class="ex-parent-note-box">
         <span><strong>家长批改与复盘：</strong></span>
@@ -2056,6 +2942,9 @@
       if (sec.sec5) pushAns(exam.q16);
       if (sec.sec6) {
         pushAns(exam.q17); pushAns(exam.q18); pushAns(exam.q19); pushAns(exam.q20);
+      }
+      if (sec.sec7 && exam.q21) {
+        pushAns(exam.q21);
       }
 
       answerHtml = `
@@ -2260,14 +3149,22 @@
       const q6 = genQ6(diff, svg);
       const clock = genClockTrio(diff, svg);
       const q7 = genQ7(diff, svg);
-      const cmpRow = genCompareRowsItem(diff, svg);
+      const reasonRaw = genCalcReason(diff, svg);
+      const reasonTask = {
+        layout: reasonRaw.layout === 'visual-choice' ? 'visual-choice' : 'text-choice',
+        promptHtml: reasonRaw.promptHtml,
+        extraVisualHtml: reasonRaw.printVisualHtml || '',
+        options: reasonRaw.printOptions || reasonRaw.options,
+        answerText: reasonRaw.answerText,
+        explainText: reasonRaw.explainText,
+      };
       const q9 = genQ9(diff);
       const q11 = genQ11(diff);
       tasks = [
         { kind: 'count4', title: '看图写数。', data: q6 },
         { kind: 'clock3', title: '认一认钟表，填一填时间。', data: clock },
         { kind: 'numline', title: '看数轴填一填。', data: q7 },
-        { kind: 'cmprow', title: '比多少。', data: cmpRow },
+        { kind: 'p0-choice', title: '算理辨析与拨珠推理（在 □ 里画 “√”）。', data: reasonTask },
         { kind: 'compare8', title: '在 ○ 里填上 “>” “<” 或 “=”。', data: q9 },
         { kind: 'blanks', title: q11.promptTitle, data: q11 },
       ];
@@ -2289,29 +3186,37 @@
     } else if (modKey === 'logic') {
       const q4 = genQ4(diff, svg);
       const q5 = genQ5(diff, svg);
-      const q3 = genQ3(diff);
-      const scale = genScaleLogicItem(diff, svg);
+      const symEq = genSymbolReplace(diff, svg, diff === 'basic' ? 'single-step' : pick(['double-sub', 'triple-chain']));
+      const quantScale = genSymbolReplace(diff === 'basic' ? 'standard' : diff, svg, 'quant-scale');
       const q8 = genQ8(diff, svg);
       const q15 = genQ15(diff, svg);
       tasks = [
         { kind: 'seq-choice', title: '图形周期规律（在正确答案下面画 “√”）。', data: q4 },
         { kind: 'choice', title: '反推推理（在正确答案下面画 “√”）。', data: q5 },
-        { kind: 'choice', title: '数的区间与条件推理（在 □ 中画 “√”）。', data: q3 },
-        { kind: 'scale', title: '跷跷板比轻重推理。', data: scale },
+        { kind: 'p0-bonus', title: '图形代换推理。', data: { ...symEq, visualHtml: symEq.printVisualHtml || symEq.visualHtml } },
+        { kind: 'p0-bonus', title: '天平等量代换。', data: { ...quantScale, visualHtml: quantScale.printVisualHtml || quantScale.visualHtml } },
         { kind: 'pattern3', title: '找规律填数、画图与分合砖块。', data: q8 },
         { kind: 'dotpat', title: '点阵规律画一画、填一填。', data: q15 },
       ];
     } else {
       // apply: 图式与应用
       const q16 = genQ16(diff === 'basic' ? 'standard' : 'advanced', svg);
-      const q17 = genQ17(diff);
+      const stratRaw = genStrategyPick(diff, svg);
+      const stratTask = {
+        layout: stratRaw.layout === 'visual-choice' ? 'visual-choice' : 'text-choice',
+        promptHtml: stratRaw.promptHtml,
+        extraVisualHtml: stratRaw.printVisualHtml || '',
+        options: stratRaw.printOptions || stratRaw.options,
+        answerText: stratRaw.answerText,
+        explainText: stratRaw.explainText,
+      };
       const q18 = genQ18(diff, svg);
       const q19 = genQ19(diff);
       const q20 = genQ20(diff);
       const sp = genSpecialWordProblem(diff);
       tasks = [
         { kind: 'pict', title: '看图列式（含连加、连减、一图三式与大括号）。', data: q16 },
-        { kind: 'word', title: '情境理解应用题。', data: q17 },
+        { kind: 'p0-choice', title: '生活策略选优（在 □ 里画 “√”）。', data: stratTask },
         { kind: 'cube-word', title: '数积木与减法应用题。', data: q18 },
         { kind: 'word2', title: '两问连续应用题。', data: q19 },
         { kind: 'word', title: '两步加减混合应用题。', data: q20 },
@@ -2388,6 +3293,19 @@
           return `<div class="ex-q">
             <div class="ex-q-prompt"><strong>${num}、</strong>${d.promptHtml}</div>
             ${renderChoiceRow(d)}
+          </div>`;
+        }
+        if (t.kind === 'p0-choice') {
+          return `<div class="ex-q">
+            <div class="ex-q-prompt"><strong>${num}、</strong>${d.promptHtml}</div>
+            ${d.extraVisualHtml ? `<div class="ex-p0-extra-art">${d.extraVisualHtml}</div>` : ''}
+            ${renderChoiceRow(d)}
+          </div>`;
+        }
+        if (t.kind === 'p0-bonus') {
+          return `<div class="ex-q ex-bonus-row">
+            <div class="ex-bonus-main"><div class="ex-q-prompt"><strong>${num}、</strong>${d.promptHtml}</div></div>
+            <div class="ex-bonus-art">${d.visualHtml}</div>
           </div>`;
         }
         if (t.kind === 'seq-choice') {
@@ -2547,6 +3465,11 @@
     MODULES_META,
     DIFFICULTY_META,
     CUBE_PILES,
+    P0: {
+      genSymbolReplace,
+      genCalcReason,
+      genStrategyPick,
+    },
     generateExamPaper,
     renderExamSheetsHTML,
     generateModuleSheet,

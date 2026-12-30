@@ -908,13 +908,65 @@
         coachText: `原来的贴纸分成了两部分：送出去的 ${gave} 张 + 自己剩下的 ${left} 张。把两部分合起来用加法：${gave} + ${left} = ${orig} 张！`,
       };
     },
+
+    // -------------------- P0 共享参数化母题（双端共用 ExamEngine.P0） --------------------
+    calcReason(diff) {
+      const p0 = global.ExamEngine?.P0?.genCalcReason(diff, global.ExamSvg);
+      return {
+        module: 'num',
+        kindKey: 'calcReason',
+        type: 'choice',
+        badge: p0.badge,
+        prompt: p0.prompt,
+        speakText: p0.speakText,
+        visualHtml: p0.visualHtml,
+        options: p0.options,
+        coachSpec: p0.coachSpec,
+        coachTitle: p0.coachTitle,
+        coachText: p0.coachText,
+      };
+    },
+
+    symbolReplace(diff) {
+      const p0 = global.ExamEngine?.P0?.genSymbolReplace(diff, global.ExamSvg);
+      return {
+        module: 'logic',
+        kindKey: 'symbolReplace',
+        type: 'choice',
+        badge: p0.badge,
+        prompt: p0.prompt,
+        speakText: p0.speakText,
+        visualHtml: p0.visualHtml,
+        options: p0.options,
+        coachSpec: p0.coachSpec,
+        coachTitle: p0.coachTitle,
+        coachText: p0.coachText,
+      };
+    },
+
+    strategyPick(diff) {
+      const p0 = global.ExamEngine?.P0?.genStrategyPick(diff, global.ExamSvg);
+      return {
+        module: 'apply',
+        kindKey: 'strategyPick',
+        type: 'choice',
+        badge: p0.badge,
+        prompt: p0.prompt,
+        speakText: p0.speakText,
+        visualHtml: p0.visualHtml,
+        options: p0.options,
+        coachSpec: p0.coachSpec,
+        coachTitle: p0.coachTitle,
+        coachText: p0.coachText,
+      };
+    },
   };
 
   const MODULE_POOLS = {
-    num: ['clockRead', 'abacusOrSticks', 'compareRows', 'maxFillBlank', 'coinCount'],
+    num: ['clockRead', 'abacusOrSticks', 'calcReason', 'compareRows', 'maxFillBlank', 'coinCount'],
     space: ['cubeCount', 'cubeMissing', 'grid3x3Tap', 'solidFeature', 'flatCountPic'],
-    logic: ['solidSeq', 'equalReverse', 'scaleWeight', 'dotPattern'],
-    apply: ['bracePict', 'onePicThreeEq', 'queueStory', 'cubeWordSub', 'storyReverseOrMove'],
+    logic: ['solidSeq', 'symbolReplace', 'equalReverse', 'scaleWeight', 'dotPattern'],
+    apply: ['bracePict', 'onePicThreeEq', 'strategyPick', 'queueStory', 'cubeWordSub', 'storyReverseOrMove'],
   };
 
   /**

@@ -3,23 +3,23 @@
    策略：核心静态资源预缓存 + 联网优先更新（断网回退缓存），/api/* 走纯网络不缓存
    ========================================================================== */
 
-const CACHE_NAME = 'math-rocket-static-v20261230s';
+const CACHE_NAME = 'math-rocket-static-v20261230t';
 const CORE_ASSETS = [
   '/',
   '/index.html',
-  '/styles.css?v=20261230s',
-  '/math-engine.js?v=20261230s',
-  '/svg-helpers.js?v=20261230s',
-  '/exam-svg.js?v=20261230s',
-  '/exam-engine.js?v=20261230s',
-  '/coach-stage.js?v=20261230s',
-  '/comprehensive-hub.js?v=20261230s',
-  '/reminder.js?v=20261230s',
-  '/api-client.js?v=20261230s',
-  '/learn-hub.js?v=20261230s',
+  '/styles.css?v=20261230t',
+  '/math-engine.js?v=20261230t',
+  '/svg-helpers.js?v=20261230t',
+  '/exam-svg.js?v=20261230t',
+  '/exam-engine.js?v=20261230t',
+  '/coach-stage.js?v=20261230t',
+  '/comprehensive-hub.js?v=20261230t',
+  '/reminder.js?v=20261230t',
+  '/api-client.js?v=20261230t',
+  '/learn-hub.js?v=20261230t',
   '/vendor/three/three.module.min.js',
-  '/space-3d.js?v=20261230s',
-  '/app.js?v=20261230s',
+  '/space-3d.js?v=20261230t',
+  '/app.js?v=20261230t',
   '/manifest.json',
   '/icon.svg',
   '/icon-180.png',

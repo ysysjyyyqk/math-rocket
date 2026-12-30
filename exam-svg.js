@@ -1125,6 +1125,358 @@
     return `<svg class="ex-svg" viewBox="0 0 198 ${h}" width="220" height="${Math.round(h * 1.1)}" aria-hidden="true">${rows.join('')}</svg>`;
   }
 
+  /* ==================== P0 新增母题通用 SVG 组件 ==================== */
+
+  /**
+   * 绘制统一风格几何符号（用于图形代换、定量天平、符号位值）
+   * @param {'circle'|'square'|'tri'|'star'|'diamond'} sym
+   */
+  function drawSymGlyph(sym, cx, cy, r = 8.5) {
+    if (sym === 'circle') {
+      return `<circle cx="${cx}" cy="${cy}" r="${r}" class="ex-sym ex-sym--circle"/>`;
+    }
+    if (sym === 'square') {
+      const d = r * 1.72;
+      return `<rect x="${(cx - d / 2).toFixed(1)}" y="${(cy - d / 2).toFixed(1)}" width="${d.toFixed(1)}" height="${d.toFixed(1)}" rx="2.4" class="ex-sym ex-sym--square"/>`;
+    }
+    if (sym === 'tri') {
+      const pts = `${cx},${(cy - r * 1.08).toFixed(1)} ${(cx - r * 1.08).toFixed(1)},${(cy + r * 0.88).toFixed(1)} ${(cx + r * 1.08).toFixed(1)},${(cy + r * 0.88).toFixed(1)}`;
+      return `<polygon points="${pts}" class="ex-sym ex-sym--tri"/>`;
+    }
+    if (sym === 'diamond') {
+      const pts = `${cx},${(cy - r * 1.1).toFixed(1)} ${(cx + r * 1.02).toFixed(1)},${cy} ${cx},${(cy + r * 1.1).toFixed(1)} ${(cx - r * 1.02).toFixed(1)},${cy}`;
+      return `<polygon points="${pts}" class="ex-sym ex-sym--diamond"/>`;
+    }
+    // star
+    const pts = [];
+    for (let i = 0; i < 10; i++) {
+      const rad = i % 2 === 0 ? r * 1.12 : r * 0.48;
+      const ang = -Math.PI / 2 + (i * Math.PI) / 5;
+      pts.push(`${(cx + Math.cos(ang) * rad).toFixed(1)},${(cy + Math.sin(ang) * rad).toFixed(1)}`);
+    }
+    return `<polygon points="${pts.join(' ')}" class="ex-sym ex-sym--star"/>`;
+  }
+
+  /**
+   * 渲染「图形代换算式卡片」SVG
+   * @param {{ rows: Array<Array<{type:'sym'|'text', val:string}>>, askSym?: string, width?: number, compact?: boolean }} spec
+   */
+  function renderSymbolEqSVG(spec) {
+    const { rows = [], askSym = '', width = 260, compact = false } = spec;
+    const rowH = compact ? 26 : 32;
+    const padY = 10;
+    const totalRows = rows.length + (askSym ? 1 : 0);
+    const vbW = 240;
+    const vbH = padY * 2 + totalRows * rowH + (askSym ? 4 : 0);
+    const parts = [];
+
+    rows.forEach((tokens, rIdx) => {
+      const cy = padY + rIdx * rowH + rowH / 2;
+      const step = tokens.length > 5 ? 25 : 30;
+      const rowW = (tokens.length - 1) * step;
+      const startX = (vbW - rowW) / 2;
+      parts.push(`<rect x="10" y="${(cy - rowH / 2 + 2).toFixed(1)}" width="${vbW - 20}" height="${rowH - 4}" rx="7" class="ex-symeq-rowbg"/>`);
+      tokens.forEach((tk, idx) => {
+        const cx = startX + idx * step;
+        if (tk.type === 'sym') {
+          parts.push(drawSymGlyph(tk.val, cx, cy, compact ? 7.4 : 8.6));
+        } else {
+          parts.push(`<text x="${cx}" y="${(cy + 5.2).toFixed(1)}" class="ex-symeq-txt">${tk.val}</text>`);
+        }
+      });
+    });
+
+    if (askSym) {
+      const cy = padY + rows.length * rowH + rowH / 2 + 2;
+      parts.push(`<rect x="46" y="${(cy - rowH / 2 + 2).toFixed(1)}" width="${vbW - 92}" height="${rowH - 4}" rx="8" class="ex-symeq-askbg"/>`);
+      parts.push(drawSymGlyph(askSym, 92, cy, compact ? 7.6 : 8.8));
+      parts.push(`<text x="120" y="${(cy + 5.2).toFixed(1)}" class="ex-symeq-txt">=</text>`);
+      parts.push(`<text x="148" y="${(cy + 5.5).toFixed(1)}" class="ex-symeq-q">?</text>`);
+    }
+
+    const h = Math.round((width * vbH) / vbW);
+    return `<svg class="ex-svg ex-symeq-svg" viewBox="0 0 ${vbW} ${vbH}" width="${width}" height="${h}" aria-hidden="true">${parts.join('')}</svg>`;
+  }
+
+  /**
+   * 渲染「定量等量代换天平组」SVG（2~3 台平衡天平，托盘内直接画几何图形）
+   * @param {{ scales: Array<{ left: string[], right: string[], askRightSym?: string }>, width?: number }} spec
+   */
+  function renderQuantScaleSVG(spec) {
+    const { scales = [], width = 320 } = spec;
+    const count = Math.max(1, scales.length);
+    const cellW = 128;
+    const gap = 8;
+    const vbW = count * cellW + (count - 1) * gap;
+    const vbH = 74;
+    const parts = [];
+
+    const drawPanItems = (syms, cx, panY) => {
+      const n = syms.length;
+      const r = n >= 4 ? 5.2 : 6.4;
+      const step = n >= 4 ? 11.4 : 14;
+      const startX = cx - ((n - 1) * step) / 2;
+      return syms.map((s, i) => drawSymGlyph(s, startX + i * step, panY - r - 2.2, r)).join('');
+    };
+
+    scales.forEach((sc, idx) => {
+      const ox = idx * (cellW + gap);
+      const midX = ox + cellW / 2;
+      const isAsk = Boolean(sc.askRightSym);
+      parts.push(`<rect x="${ox + 1}" y="2" width="${cellW - 2}" height="${vbH - 4}" rx="8" class="${isAsk ? 'ex-qscale-card ex-qscale-card--ask' : 'ex-qscale-card'}"/>`);
+      // 底座与支柱
+      parts.push(`<polygon points="${midX},42 ${midX - 11},66 ${midX + 11},66" class="ex-scale-base"/>`);
+      // 水平衡梁
+      parts.push(`<line x1="${ox + 18}" y1="42" x2="${ox + cellW - 18}" y2="42" class="ex-scale-beam"/>`);
+      parts.push(`<circle cx="${midX}" cy="42" r="2.8" class="ex-ink-fill"/>`);
+      // 左托盘
+      const lx = ox + 30;
+      const rx = ox + cellW - 30;
+      parts.push(`<line x1="${lx}" y1="42" x2="${lx}" y2="35" class="ex-ink-stroke"/>`);
+      parts.push(`<line x1="${rx}" y1="42" x2="${rx}" y2="35" class="ex-ink-stroke"/>`);
+      parts.push(`<path d="M ${lx - 21} 35 Q ${lx} 40 ${lx + 21} 35" fill="none" class="ex-scale-beam"/>`);
+      parts.push(`<path d="M ${rx - 21} 35 Q ${rx} 40 ${rx + 21} 35" fill="none" class="ex-scale-beam"/>`);
+      // 左盘物体
+      parts.push(drawPanItems(sc.left || [], lx, 34));
+      // 右盘物体或问号
+      if (isAsk) {
+        parts.push(`<text x="${rx - 10}" y="29" class="ex-symeq-q" font-size="14">?</text>`);
+        parts.push(`<text x="${rx + 1}" y="28" class="ex-qscale-mul">个</text>`);
+        parts.push(drawSymGlyph(sc.askRightSym, rx + 13, 24, 6.2));
+      } else {
+        parts.push(drawPanItems(sc.right || [], rx, 34));
+      }
+      // 序号角标
+      parts.push(`<text x="${ox + 8}" y="13" class="ex-qscale-idx">${isAsk ? '?' : `①②③`[idx] || (idx + 1)}</text>`);
+    });
+
+    const h = Math.round((width * vbH) / vbW);
+    return `<svg class="ex-svg ex-qscale-svg" viewBox="0 0 ${vbW} ${vbH}" width="${width}" height="${h}" aria-hidden="true">${parts.join('')}</svg>`;
+  }
+
+  /**
+   * 渲染「算理表征小卡片」SVG（用于“哪种方法不能算出 / 哪幅图表示算式”）
+   * @param {{ kind:'dots-cross'|'numline-jump'|'text-step'|'group-add', width?:number }} spec
+   */
+  function renderMathMethodCardSVG(spec) {
+    const { kind, width = 126 } = spec;
+    const vbW = 148;
+    const vbH = 62;
+    const h = Math.round((width * vbH) / vbW);
+
+    if (kind === 'dots-cross') {
+      const { total = 10, cross = 2 } = spec;
+      const cols = total > 6 ? 5 : total;
+      const rows = Math.ceil(total / cols);
+      const stepX = 22;
+      const stepY = 22;
+      const startX = (vbW - (cols - 1) * stepX) / 2;
+      const startY = rows === 1 ? 31 : 20;
+      const parts = [];
+      for (let i = 0; i < total; i++) {
+        const r = Math.floor(i / cols);
+        const c = i % cols;
+        const cx = startX + c * stepX;
+        const cy = startY + r * stepY;
+        const isCut = i >= total - cross;
+        parts.push(`<circle cx="${cx}" cy="${cy}" r="7.2" class="${isCut ? 'ex-mcard-dot-cut' : 'ex-mcard-dot'}"/>`);
+        if (isCut) {
+          parts.push(`<line x1="${cx - 6.5}" y1="${cy - 6.5}" x2="${cx + 6.5}" y2="${cy + 6.5}" class="ex-cut-line"/>`);
+        }
+      }
+      return `<svg class="ex-svg ex-mcard-svg" viewBox="0 0 ${vbW} ${vbH}" width="${width}" height="${h}" aria-hidden="true">
+        <rect x="2" y="2" width="${vbW - 4}" height="${vbH - 4}" rx="8" class="ex-mcard-box"/>
+        ${parts.join('')}
+      </svg>`;
+    }
+
+    if (kind === 'group-add') {
+      const { left = 3, right = 2 } = spec;
+      const parts = [];
+      const drawGrp = (cnt, gx) => {
+        const r = 6.2;
+        const step = 15;
+        const w = cnt * step + 8;
+        parts.push(`<rect x="${gx}" y="17" width="${w}" height="28" rx="7" class="ex-mcard-grp"/>`);
+        for (let i = 0; i < cnt; i++) {
+          parts.push(`<circle cx="${gx + 11.5 + i * step}" cy="31" r="${r}" class="ex-mcard-dot"/>`);
+        }
+        return w;
+      };
+      const w1 = left * 15 + 8;
+      const w2 = right * 15 + 8;
+      const gap = 14;
+      const sx = (vbW - (w1 + gap + w2)) / 2;
+      drawGrp(left, sx);
+      drawGrp(right, sx + w1 + gap);
+      parts.push(`<text x="${sx + w1 + gap / 2}" y="35" class="ex-symeq-txt" font-size="13">+</text>`);
+      return `<svg class="ex-svg ex-mcard-svg" viewBox="0 0 ${vbW} ${vbH}" width="${width}" height="${h}" aria-hidden="true">
+        <rect x="2" y="2" width="${vbW - 4}" height="${vbH - 4}" rx="8" class="ex-mcard-box"/>
+        ${parts.join('')}
+      </svg>`;
+    }
+
+    if (kind === 'numline-jump') {
+      const { maxVal = 10, from = 10, steps = 2, dir = -1 } = spec;
+      const minX = 12;
+      const maxX = vbW - 12;
+      const stepX = (maxX - minX) / maxVal;
+      const baseY = 44;
+      const parts = [
+        `<rect x="2" y="2" width="${vbW - 4}" height="${vbH - 4}" rx="8" class="ex-mcard-box"/>`,
+        `<line x1="${minX - 4}" y1="${baseY}" x2="${maxX + 6}" y2="${baseY}" class="ex-ink-stroke"/>`,
+        `<polygon points="${maxX + 7},${baseY} ${maxX + 2},${baseY - 2.6} ${maxX + 2},${baseY + 2.6}" class="ex-ink-fill"/>`,
+      ];
+      for (let v = 0; v <= maxVal; v++) {
+        const x = minX + v * stepX;
+        parts.push(`<line x1="${x.toFixed(1)}" y1="${baseY - 4}" x2="${x.toFixed(1)}" y2="${baseY + 1}" class="ex-ink-stroke"/>`);
+        if (maxVal <= 10 || v % 2 === 0) {
+          parts.push(`<text x="${x.toFixed(1)}" y="${baseY + 11}" class="ex-mcard-nlnum">${v}</text>`);
+        }
+      }
+      let cur = from;
+      for (let s = 0; s < steps; s++) {
+        const nxt = cur + dir;
+        if (nxt < 0 || nxt > maxVal) break;
+        const x1 = minX + cur * stepX;
+        const x2 = minX + nxt * stepX;
+        const mx = (x1 + x2) / 2;
+        const peakY = baseY - 20;
+        parts.push(`<path d="M ${x1.toFixed(1)} ${baseY - 5} Q ${mx.toFixed(1)} ${peakY} ${x2.toFixed(1)} ${baseY - 5}" fill="none" class="ex-jump-arc"/>`);
+        const tipX = x2;
+        const backX = dir > 0 ? x2 - 4 : x2 + 4;
+        parts.push(`<polyline points="${backX.toFixed(1)},${baseY - 10} ${tipX.toFixed(1)},${baseY - 5} ${backX.toFixed(1)},${baseY - 2}" fill="none" class="ex-jump-arc"/>`);
+        cur = nxt;
+      }
+      parts.push(`<circle cx="${(minX + from * stepX).toFixed(1)}" cy="${baseY}" r="2.6" class="ex-ink-fill"/>`);
+      return `<svg class="ex-svg ex-mcard-svg" viewBox="0 0 ${vbW} ${vbH}" width="${width}" height="${h}" aria-hidden="true">${parts.join('')}</svg>`;
+    }
+
+    // text-step：算理文字卡（2 行）
+    const { line1 = '', line2 = '' } = spec;
+    return `<svg class="ex-svg ex-mcard-svg" viewBox="0 0 ${vbW} ${vbH}" width="${width}" height="${h}" aria-hidden="true">
+      <rect x="2" y="2" width="${vbW - 4}" height="${vbH - 4}" rx="8" class="ex-mcard-box"/>
+      <text x="${vbW / 2}" y="25" class="ex-mcard-txt">${line1}</text>
+      <text x="${vbW / 2}" y="45" class="ex-mcard-txt ex-mcard-txt--bold">${line2}</text>
+    </svg>`;
+  }
+
+  /**
+   * 渲染「策略选优卡片组」SVG（车辆座位数 / 汉字笔画 / 扑克牌组）
+   * @param {{ skin:'vehicles'|'chars'|'poker', items: Array<any>, width?:number }} spec
+   */
+  function renderStrategyCardsSVG(spec) {
+    const { skin = 'vehicles', items = [], width = 310 } = spec;
+
+    if (skin === 'vehicles') {
+      const cardW = 94;
+      const gap = 10;
+      const vbW = items.length * cardW + (items.length - 1) * gap;
+      const vbH = 66;
+      const parts = items.map((it, idx) => {
+        const ox = idx * (cardW + gap);
+        const bodyColor = idx === 0 ? 'ex-veh-body--a' : (idx === 1 ? 'ex-veh-body--b' : 'ex-veh-body--c');
+        const tag = it.tag || `${String.fromCharCode(65 + idx)}车`;
+        // 按车大小画不同造型
+        const carArt = idx === 0
+          ? `<path d="M ${ox + 22} 36 L ${ox + 30} 23 L ${ox + 60} 23 L ${ox + 70} 36 Z" class="ex-veh-body ${bodyColor}"/>
+             <rect x="${ox + 15}" y="34" width="64" height="14" rx="5" class="ex-veh-body ${bodyColor}"/>
+             <rect x="${ox + 32}" y="26" width="12" height="8" rx="1.5" class="ex-veh-win"/>
+             <rect x="${ox + 48}" y="26" width="12" height="8" rx="1.5" class="ex-veh-win"/>`
+          : idx === 1
+            ? `<rect x="${ox + 15}" y="22" width="64" height="26" rx="6" class="ex-veh-body ${bodyColor}"/>
+               <rect x="${ox + 21}" y="26" width="15" height="9" rx="1.5" class="ex-veh-win"/>
+               <rect x="${ox + 40}" y="26" width="15" height="9" rx="1.5" class="ex-veh-win"/>
+               <rect x="${ox + 59}" y="26" width="14" height="9" rx="1.5" class="ex-veh-win"/>`
+            : `<rect x="${ox + 11}" y="19" width="72" height="29" rx="6" class="ex-veh-body ${bodyColor}"/>
+               <rect x="${ox + 16}" y="23" width="13" height="10" rx="1.5" class="ex-veh-win"/>
+               <rect x="${ox + 32}" y="23" width="13" height="10" rx="1.5" class="ex-veh-win"/>
+               <rect x="${ox + 48}" y="23" width="13" height="10" rx="1.5" class="ex-veh-win"/>
+               <rect x="${ox + 64}" y="23" width="14" height="10" rx="1.5" class="ex-veh-win"/>`;
+        return `<g>
+          <rect x="${ox + 1}" y="2" width="${cardW - 2}" height="${vbH - 4}" rx="8" class="ex-mcard-box"/>
+          <text x="${ox + 10}" y="15" class="ex-qscale-idx">${tag}</text>
+          ${carArt}
+          <circle cx="${ox + 30}" cy="49" r="5.2" class="ex-ink-fill"/>
+          <circle cx="${ox + 30}" cy="49" r="2.2" fill="#fff"/>
+          <circle cx="${ox + 64}" cy="49" r="5.2" class="ex-ink-fill"/>
+          <circle cx="${ox + 64}" cy="49" r="2.2" fill="#fff"/>
+          <text x="${ox + cardW / 2}" y="61.5" class="ex-veh-lbl">${it.seats} 座</text>
+        </g>`;
+      });
+      const h = Math.round((width * vbH) / vbW);
+      return `<svg class="ex-svg" viewBox="0 0 ${vbW} ${vbH}" width="${width}" height="${h}" aria-hidden="true">${parts.join('')}</svg>`;
+    }
+
+    if (skin === 'chars') {
+      const cardW = 66;
+      const gap = 10;
+      const vbW = items.length * cardW + (items.length - 1) * gap;
+      const vbH = 66;
+      const parts = items.map((it, idx) => {
+        const ox = idx * (cardW + gap);
+        const bx = ox + 11;
+        return `<g>
+          <rect x="${bx}" y="5" width="44" height="44" rx="4" class="ex-tzg-box"/>
+          <line x1="${bx + 22}" y1="5" x2="${bx + 22}" y2="49" class="ex-tzg-dash"/>
+          <line x1="${bx}" y1="27" x2="${bx + 44}" y2="27" class="ex-tzg-dash"/>
+          <text x="${bx + 22}" y="38" class="ex-tzg-char">${it.ch}</text>
+          <text x="${bx + 22}" y="62" class="ex-veh-lbl">${it.strokes} 笔</text>
+        </g>`;
+      });
+      const h = Math.round((width * vbH) / vbW);
+      return `<svg class="ex-svg" viewBox="0 0 ${vbW} ${vbH}" width="${width}" height="${h}" aria-hidden="true">${parts.join('')}</svg>`;
+    }
+
+    // poker：一组 4 张扑克牌（供单个选项或组合展示）
+    const cardW = 30;
+    const gap = 5;
+    const vbW = items.length * cardW + (items.length - 1) * gap + 12;
+    const vbH = 48;
+    const suits = ['♠', '♥', '♣', '♦'];
+    const parts = items.map((val, idx) => {
+      const ox = 6 + idx * (cardW + gap);
+      const disp = val === 1 ? 'A' : String(val);
+      const suit = suits[idx % 4];
+      const isRed = suit === '♥' || suit === '♦';
+      return `<g>
+        <rect x="${ox}" y="4" width="${cardW}" height="40" rx="4.5" class="ex-poker-card"/>
+        <text x="${ox + 7}" y="15" class="ex-poker-rank ${isRed ? 'is-red' : ''}">${disp}</text>
+        <text x="${ox + cardW / 2}" y="33" class="ex-poker-suit ${isRed ? 'is-red' : ''}">${suit}</text>
+      </g>`;
+    });
+    const h = Math.round((width * vbH) / vbW);
+    return `<svg class="ex-svg ex-poker-svg" viewBox="0 0 ${vbW} ${vbH}" width="${width}" height="${h}" aria-hidden="true">${parts.join('')}</svg>`;
+  }
+
+  /**
+   * 渲染「符号位值卡片」（如 ★ 表示 10，● 表示 1，求 ★●●● 表示几）
+   */
+  function renderSymbolPlaceValSVG(spec) {
+    const { tens = 1, ones = 4, tenSym = 'star', oneSym = 'circle', width = 230 } = spec;
+    const vbW = 220;
+    const vbH = 66;
+    const parts = [
+      `<rect x="2" y="2" width="${vbW - 4}" height="24" rx="6" class="ex-symeq-rowbg"/>`,
+      drawSymGlyph(tenSym, 42, 14, 6.2),
+      `<text x="72" y="18.5" class="ex-mcard-txt">表示 10</text>`,
+      drawSymGlyph(oneSym, 134, 14, 6.2),
+      `<text x="164" y="18.5" class="ex-mcard-txt">表示 1</text>`,
+      `<rect x="14" y="32" width="${vbW - 28}" height="30" rx="8" class="ex-symeq-askbg"/>`,
+    ];
+    const totalSyms = tens + ones;
+    const step = Math.min(22, (vbW - 52) / Math.max(1, totalSyms));
+    const startX = vbW / 2 - ((totalSyms - 1) * step) / 2;
+    for (let i = 0; i < tens; i++) {
+      parts.push(drawSymGlyph(tenSym, startX + i * step, 47, 7.2));
+    }
+    for (let j = 0; j < ones; j++) {
+      parts.push(drawSymGlyph(oneSym, startX + (tens + j) * step, 47, 6.6));
+    }
+    const h = Math.round((width * vbH) / vbW);
+    return `<svg class="ex-svg" viewBox="0 0 ${vbW} ${vbH}" width="${width}" height="${h}" aria-hidden="true">${parts.join('')}</svg>`;
+  }
+
   global.ExamSvg = {
     renderSolidSVG,
     renderPaperFoldDiagram,
@@ -1152,5 +1504,11 @@
     renderCompositeFlatSVG,
     renderQueueVisualSVG,
     renderEqualBarCoachingSVG,
+    drawSymGlyph,
+    renderSymbolEqSVG,
+    renderQuantScaleSVG,
+    renderMathMethodCardSVG,
+    renderStrategyCardsSVG,
+    renderSymbolPlaceValSVG,
   };
 })(window);

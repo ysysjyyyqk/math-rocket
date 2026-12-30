@@ -69,6 +69,7 @@
     sec4: true,
     sec5: true,
     sec6: true,
+    sec7: true,
     customTitle: '',
     className: '',
     showAnswerKey: true,
@@ -995,7 +996,7 @@
       return;
     }
     // 确保至少勾选了 1 个板块，防止全取消导致空白卷
-    const anyOn = examConfig.sec1 || examConfig.sec2 || examConfig.sec3 || examConfig.sec4 || examConfig.sec5 || examConfig.sec6;
+    const anyOn = examConfig.sec1 || examConfig.sec2 || examConfig.sec3 || examConfig.sec4 || examConfig.sec5 || examConfig.sec6 || examConfig.sec7;
     if (!anyOn) {
       examConfig.sec1 = true;
       const c1 = $('#chk-exam-sec1');
@@ -1038,10 +1039,11 @@
         sec4: examConfig.sec4,
         sec5: examConfig.sec5,
         sec6: examConfig.sec6,
+        sec7: examConfig.sec7,
       };
       wrapper.innerHTML = ExamEngine.renderExamSheetsHTML(currentExamData, opts);
 
-      const enabledCount = [examConfig.sec1, examConfig.sec2, examConfig.sec3, examConfig.sec4, examConfig.sec5, examConfig.sec6].filter(Boolean).length;
+      const enabledCount = [examConfig.sec1, examConfig.sec2, examConfig.sec3, examConfig.sec4, examConfig.sec5, examConfig.sec6, examConfig.sec7].filter(Boolean).length;
       const qCounts = [
         examConfig.sec1 ? 5 : 0,
         examConfig.sec2 ? 6 : 0,
@@ -1049,6 +1051,7 @@
         examConfig.sec4 ? 3 : 0,
         examConfig.sec5 ? 1 : 0,
         examConfig.sec6 ? 4 : 0,
+        examConfig.sec7 ? 1 : 0,
       ].reduce((a, b) => a + b, 0);
       const metaEl = $('#exam-preview-meta');
       if (metaEl) {
@@ -4732,10 +4735,10 @@
       });
     });
 
-    ['sec1', 'sec2', 'sec3', 'sec4', 'sec5', 'sec6'].forEach((secKey) => {
+    ['sec1', 'sec2', 'sec3', 'sec4', 'sec5', 'sec6', 'sec7'].forEach((secKey) => {
       $(`#chk-exam-${secKey}`)?.addEventListener('change', (e) => {
         examConfig[secKey] = e.target.checked;
-        const anyOn = examConfig.sec1 || examConfig.sec2 || examConfig.sec3 || examConfig.sec4 || examConfig.sec5 || examConfig.sec6;
+        const anyOn = examConfig.sec1 || examConfig.sec2 || examConfig.sec3 || examConfig.sec4 || examConfig.sec5 || examConfig.sec6 || examConfig.sec7;
         if (!anyOn) {
           examConfig[secKey] = true;
           e.target.checked = true;

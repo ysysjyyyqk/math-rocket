@@ -879,6 +879,230 @@
     </svg>`;
   }
 
+  /* ==================== P0 教具 8：图形代换 & 天平定量代换动效 ==================== */
+
+  function renderSymbolReplaceCoachSVG(spec, stepIdx) {
+    if (spec.mode === 'quant-scale') {
+      const { c3, ans, step1Text, step2Text } = spec;
+      const line1 = step1Text.length > 28 ? step1Text.slice(0, 28) : step1Text;
+      const line2 = step2Text.length > 28 ? step2Text.slice(0, 28) : step2Text;
+      return `<svg class="cs-svg" viewBox="0 0 320 112" aria-hidden="true">
+        <g class="cs-pop">
+          <rect x="14" y="10" width="292" height="32" rx="9" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.8"/>
+          <text x="160" y="30" text-anchor="middle" fill="#1e40af" font-size="11.5" font-weight="900">① ${esc(line1)}</text>
+        </g>
+        ${stepIdx >= 1 ? `<g class="cs-pop" style="--d:0.12s">
+          <rect x="14" y="48" width="292" height="32" rx="9" fill="#fff7ed" stroke="#f97316" stroke-width="1.8"/>
+          <text x="160" y="68" text-anchor="middle" fill="#9a3412" font-size="11.5" font-weight="900">② ${esc(line2)}</text>
+        </g>` : ''}
+        <g class="${stepIdx >= 2 ? 'cs-hero-jump' : 'cs-pop'}">
+          <rect x="76" y="85" width="168" height="23" rx="11" fill="${stepIdx >= 2 ? '#d1fae5' : '#fef3c7'}" stroke="${stepIdx >= 2 ? '#10b981' : '#f59e0b'}" stroke-width="1.8"/>
+          <text x="160" y="101" text-anchor="middle" fill="${stepIdx >= 2 ? '#047857' : '#b45309'}" font-size="12.5" font-weight="900">${stepIdx >= 2 ? `答案：${ans} 个 ${esc(c3)} ✨` : `把天平①打包代进天平②！`}</text>
+        </g>
+      </svg>`;
+    }
+
+    if (spec.mode === 'eq3') {
+      const { c3, c, step1Text, step2Text, step3Text } = spec;
+      return `<svg class="cs-svg" viewBox="0 0 320 112" aria-hidden="true">
+        <g class="cs-pop">
+          <rect x="14" y="8" width="292" height="28" rx="8" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.8"/>
+          <text x="160" y="26" text-anchor="middle" fill="#1e40af" font-size="11.5" font-weight="900">① ${esc(step1Text)}</text>
+        </g>
+        ${stepIdx >= 1 ? `<g class="cs-pop" style="--d:0.1s">
+          <rect x="14" y="42" width="292" height="28" rx="8" fill="#fff7ed" stroke="#f97316" stroke-width="1.8"/>
+          <text x="160" y="60" text-anchor="middle" fill="#9a3412" font-size="12.5" font-weight="900">② 代入：${esc(step2Text)}</text>
+        </g>` : ''}
+        <g class="${stepIdx >= 2 ? 'cs-hero-jump' : 'cs-pop'}">
+          <rect x="52" y="77" width="216" height="28" rx="12" fill="${stepIdx >= 2 ? '#d1fae5' : '#fef3c7'}" stroke="${stepIdx >= 2 ? '#10b981' : '#f59e0b'}" stroke-width="1.8"/>
+          <text x="160" y="95" text-anchor="middle" fill="${stepIdx >= 2 ? '#047857' : '#b45309'}" font-size="13" font-weight="900">${stepIdx >= 2 ? `${esc(c3)} = ${esc(step3Text)} ✨` : `一步步代入，算出 ${esc(c3)} = ?`}</text>
+        </g>
+      </svg>`;
+    }
+
+    // eq2：双算式图形代换
+    const { c1, c2, v1, v2, eq1Str, eq2Str, step1Text, step2Text } = spec;
+    return `<svg class="cs-svg" viewBox="0 0 320 112" aria-hidden="true">
+      <g class="cs-pop">
+        <rect x="18" y="10" width="132" height="44" rx="10" fill="#eff6ff" stroke="#3b82f6" stroke-width="2"/>
+        <text x="84" y="29" text-anchor="middle" fill="#1e40af" font-size="13" font-weight="900">${esc(eq1Str)}</text>
+        <text x="84" y="47" text-anchor="middle" fill="#059669" font-size="12" font-weight="900">⇒ ${esc(c1)} = ${v1}</text>
+      </g>
+      <text x="160" y="37" text-anchor="middle" fill="#f97316" font-size="18" font-weight="900">➔</text>
+      <g class="${stepIdx >= 1 ? 'cs-pop' : ''}" style="--d:0.12s">
+        <rect x="170" y="10" width="132" height="44" rx="10" fill="${stepIdx >= 1 ? '#fff7ed' : '#f8fafc'}" stroke="${stepIdx >= 1 ? '#f97316' : '#cbd5e1'}" stroke-width="2"/>
+        <text x="236" y="29" text-anchor="middle" fill="#9a3412" font-size="13" font-weight="900">${esc(eq2Str)}</text>
+        <text x="236" y="47" text-anchor="middle" fill="#c2410c" font-size="11.5" font-weight="900">${stepIdx >= 1 ? `把 ${esc(c1)} 换成 ${v1}!` : '先突破左边'}</text>
+      </g>
+      <g class="${stepIdx >= 2 ? 'cs-hero-jump' : 'cs-pop'}">
+        <rect x="44" y="68" width="232" height="32" rx="12" fill="${stepIdx >= 2 ? '#d1fae5' : '#fef3c7'}" stroke="${stepIdx >= 2 ? '#10b981' : '#f59e0b'}" stroke-width="2"/>
+        <text x="160" y="89" text-anchor="middle" fill="${stepIdx >= 2 ? '#047857' : '#b45309'}" font-size="13.5" font-weight="900">${stepIdx >= 2 ? `${esc(c2)} = ${esc(step2Text)} ✨` : (stepIdx === 1 ? `算一算：${esc(c2)} = ?` : `先破译：${esc(step1Text)}`)}</text>
+      </g>
+    </svg>`;
+  }
+
+  /* ==================== P0 教具 9：算理反推 & 拨珠推理动效 ==================== */
+
+  function renderCalcReasonCoachSVG(spec, stepIdx) {
+    if (spec.mode === 'step-reverse') {
+      const { step1, step2, ansExpr, hintStep1 } = spec;
+      return `<svg class="cs-svg" viewBox="0 0 320 112" aria-hidden="true">
+        <g class="cs-pop">
+          <rect x="14" y="10" width="136" height="40" rx="10" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8"/>
+          <text x="82" y="26" text-anchor="middle" fill="#1e40af" font-size="10.5" font-weight="800">① 先算</text>
+          <text x="82" y="43" text-anchor="middle" fill="#1e3a8a" font-size="14" font-weight="900">${esc(step1)}</text>
+        </g>
+        <text x="160" y="36" text-anchor="middle" fill="#f59e0b" font-size="18" font-weight="900">➔</text>
+        <g class="cs-pop" style="--d:0.1s">
+          <rect x="170" y="10" width="136" height="40" rx="10" fill="#ffedd5" stroke="#ea580c" stroke-width="1.8"/>
+          <text x="238" y="26" text-anchor="middle" fill="#9a3412" font-size="10.5" font-weight="800">② 再算</text>
+          <text x="238" y="43" text-anchor="middle" fill="#7c2d12" font-size="14" font-weight="900">${esc(step2)}</text>
+        </g>
+        <g class="${stepIdx >= 2 ? 'cs-hero-jump' : 'cs-pop'}">
+          <rect x="18" y="64" width="284" height="36" rx="12" fill="${stepIdx >= 2 ? '#d1fae5' : '#fef3c7'}" stroke="${stepIdx >= 2 ? '#10b981' : '#f59e0b'}" stroke-width="2"/>
+          <text x="160" y="87" text-anchor="middle" fill="${stepIdx >= 2 ? '#047857' : '#92400e'}" font-size="${stepIdx >= 2 ? '16' : '11.5'}" font-weight="900">${stepIdx >= 2 ? `拼回原算式：${esc(ansExpr)} ✨` : esc(hintStep1.slice(0, 26))}</text>
+        </g>
+      </svg>`;
+    }
+
+    if (spec.mode === 'abacus-add1') {
+      const { base, vOnes, vTens, ans } = spec;
+      return `<svg class="cs-svg" viewBox="0 0 320 112" aria-hidden="true">
+        <g class="cs-pop">
+          <rect x="14" y="14" width="136" height="50" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="2"/>
+          <text x="82" y="34" text-anchor="middle" fill="#047857" font-size="12" font-weight="900">放【十位】(+10)</text>
+          <text x="82" y="54" text-anchor="middle" fill="#065f46" font-size="16" font-weight="900">${base} + 10 = ${vTens} ✓</text>
+        </g>
+        <g class="${stepIdx >= 1 ? 'cs-pop' : ''}" style="--d:0.12s">
+          <rect x="170" y="14" width="136" height="50" rx="10" fill="#eff6ff" stroke="#3b82f6" stroke-width="2"/>
+          <text x="238" y="34" text-anchor="middle" fill="#1d4ed8" font-size="12" font-weight="900">放【个位】(+1)</text>
+          <text x="238" y="54" text-anchor="middle" fill="#1e3a8a" font-size="16" font-weight="900">${base} + 1 = ${vOnes} ✓</text>
+        </g>
+        <g class="${stepIdx >= 2 ? 'cs-hero-jump' : 'cs-pop'}">
+          <rect x="44" y="75" width="232" height="28" rx="12" fill="${stepIdx >= 2 ? '#fee2e2' : '#fef3c7'}" stroke="${stepIdx >= 2 ? '#ef4444' : '#f59e0b'}" stroke-width="2"/>
+          <text x="160" y="93" text-anchor="middle" fill="${stepIdx >= 2 ? '#b91c1c' : '#92400e'}" font-size="13" font-weight="900">${stepIdx >= 2 ? `只有 ${vOnes} 和 ${vTens} 能拨出 → ${ans} 不可能!` : '只有十位、个位 2 个去处，排除掉就找到答案！'}</text>
+        </g>
+      </svg>`;
+    }
+
+    if (spec.mode === 'abacus-count') {
+      const { n, tens, ones, ans } = spec;
+      return `<svg class="cs-svg" viewBox="0 0 320 112" aria-hidden="true">
+        <g class="cs-pop">
+          <rect x="20" y="14" width="120" height="48" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+          <text x="80" y="34" text-anchor="middle" fill="#5b21b6" font-size="12" font-weight="900">十位（1 颗顶 10）</text>
+          <text x="80" y="53" text-anchor="middle" fill="#4c1d95" font-size="16" font-weight="900">${tens} 颗珠</text>
+        </g>
+        <text x="160" y="45" text-anchor="middle" fill="#f97316" font-size="22" font-weight="900">+</text>
+        <g class="${stepIdx >= 1 ? 'cs-pop' : ''}">
+          <rect x="180" y="14" width="120" height="48" rx="10" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+          <text x="240" y="34" text-anchor="middle" fill="#1e40af" font-size="12" font-weight="900">个位（1 颗顶 1）</text>
+          <text x="240" y="53" text-anchor="middle" fill="#1e3a8a" font-size="16" font-weight="900">${ones} 颗珠</text>
+        </g>
+        <g class="${stepIdx >= 2 ? 'cs-hero-jump' : 'cs-pop'}">
+          <rect x="44" y="74" width="232" height="28" rx="12" fill="${stepIdx >= 2 ? '#d1fae5' : '#fef3c7'}" stroke="${stepIdx >= 2 ? '#10b981' : '#f59e0b'}" stroke-width="2"/>
+          <text x="160" y="92" text-anchor="middle" fill="${stepIdx >= 2 ? '#047857' : '#92400e'}" font-size="13.5" font-weight="900">${stepIdx >= 2 ? `拨出 ${n} 一共需要 ${tens} + ${ones} = ${ans} 颗珠 ✨` : `把十位和个位的珠子数加起来！`}</text>
+        </g>
+      </svg>`;
+    }
+
+    if (spec.mode === 'sym-placeval') {
+      const { tens, ones, ans } = spec;
+      return `<svg class="cs-svg" viewBox="0 0 320 112" aria-hidden="true">
+        <g class="cs-pop">
+          <rect x="20" y="14" width="120" height="48" rx="10" fill="#fef3c7" stroke="#f59e0b" stroke-width="2"/>
+          <text x="80" y="34" text-anchor="middle" fill="#92400e" font-size="13" font-weight="900">${tens} 个 ★</text>
+          <text x="80" y="53" text-anchor="middle" fill="#b45309" font-size="15" font-weight="900">= ${tens * 10}</text>
+        </g>
+        <text x="160" y="45" text-anchor="middle" fill="#2563eb" font-size="22" font-weight="900">+</text>
+        <g class="cs-pop" style="--d:0.1s">
+          <rect x="180" y="14" width="120" height="48" rx="10" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+          <text x="240" y="34" text-anchor="middle" fill="#1e40af" font-size="13" font-weight="900">${ones} 个 ●</text>
+          <text x="240" y="53" text-anchor="middle" fill="#1e3a8a" font-size="15" font-weight="900">= ${ones}</text>
+        </g>
+        <g class="${stepIdx >= 2 ? 'cs-hero-jump' : 'cs-pop'}">
+          <rect x="52" y="74" width="216" height="28" rx="12" fill="${stepIdx >= 2 ? '#d1fae5' : '#fff7ed'}" stroke="${stepIdx >= 2 ? '#10b981' : '#fb923c'}" stroke-width="2"/>
+          <text x="160" y="92" text-anchor="middle" fill="${stepIdx >= 2 ? '#047857' : '#c2410c'}" font-size="14" font-weight="900">${stepIdx >= 2 ? `${tens * 10} + ${ones} = ${ans} ✨` : '1 个 ★ 顶 10，合起来算！'}</text>
+        </g>
+      </svg>`;
+    }
+
+    // method-trap
+    const { total, cut, ans, winLabel, winDesc } = spec;
+    return `<svg class="cs-svg" viewBox="0 0 320 112" aria-hidden="true">
+      <g class="cs-pop">
+        <rect x="26" y="12" width="268" height="36" rx="10" fill="#eff6ff" stroke="#3b82f6" stroke-width="2"/>
+        <text x="160" y="35" text-anchor="middle" fill="#1e40af" font-size="14" font-weight="900">目标算式：${total} − ${cut} = ${ans}</text>
+      </g>
+      <g class="${stepIdx >= 2 ? 'cs-hero-jump' : 'cs-pop'}">
+        <rect x="16" y="58" width="288" height="40" rx="10" fill="${stepIdx >= 2 ? '#fee2e2' : '#fef3c7'}" stroke="${stepIdx >= 2 ? '#ef4444' : '#f59e0b'}" stroke-width="2"/>
+        <text x="160" y="83" text-anchor="middle" fill="${stepIdx >= 2 ? '#b91c1c' : '#92400e'}" font-size="12" font-weight="900">${stepIdx >= 2 ? `${esc(winLabel)} 有漏洞：${esc(winDesc.slice(0, 22))}` : '核对：圆点划掉数 / 加法凑数 / 数轴起跳点！'}</text>
+      </g>
+    </svg>`;
+  }
+
+  /* ==================== P0 教具 10：策略选优与目标凑数动效 ==================== */
+
+  function renderStrategyPickCoachSVG(spec, stepIdx) {
+    if (spec.mode === 'vehicles') {
+      const { kids, pairs, bestLabel } = spec;
+      const rows = pairs.map((pr, idx) => {
+        const y = 10 + idx * 31;
+        const ok = pr.sum >= kids;
+        const isBest = pr.label === bestLabel;
+        const fill = stepIdx >= 2 && isBest ? '#d1fae5' : (ok ? '#eff6ff' : '#fef2f2');
+        const stroke = stepIdx >= 2 && isBest ? '#10b981' : (ok ? '#60a5fa' : '#fca5a5');
+        const status = !ok ? `不够 (${pr.sum}<${kids})` : (isBest && stepIdx >= 2 ? `最合适! 余${pr.sum - kids}座 ✨` : `够坐 (余${pr.sum - kids}座)`);
+        return `<g class="cs-pop" style="--d:${(idx * 0.08).toFixed(2)}s">
+          <rect x="16" y="${y}" width="288" height="26" rx="7" fill="${fill}" stroke="${stroke}" stroke-width="1.6"/>
+          <text x="28" y="${y + 17}" fill="#1e293b" font-size="12" font-weight="900">${esc(pr.label)} = ${pr.sum} 座</text>
+          <text x="292" y="${y + 17}" text-anchor="end" fill="${!ok ? '#dc2626' : '#047857'}" font-size="11.5" font-weight="900">${stepIdx >= 1 ? status : '算总座位数'}</text>
+        </g>`;
+      });
+      return `<svg class="cs-svg" viewBox="0 0 320 108" aria-hidden="true">${rows.join('')}</svg>`;
+    }
+
+    if (spec.mode === 'chars-minmax') {
+      const { askMin, sorted, pair, ans } = spec;
+      const pills = sorted.map((it, idx) => {
+        const x = 18 + idx * 72;
+        const picked = askMin ? idx < 2 : idx >= 2;
+        const hi = stepIdx >= 1 && picked;
+        return `<g class="${hi ? 'cs-hero-jump' : 'cs-pop'}" style="--d:${(idx * 0.08).toFixed(2)}s">
+          <rect x="${x}" y="14" width="64" height="44" rx="9" fill="${hi ? '#d1fae5' : '#f8fafc'}" stroke="${hi ? '#10b981' : '#cbd5e1'}" stroke-width="2"/>
+          <text x="${x + 32}" y="35" text-anchor="middle" fill="#1e293b" font-size="15" font-weight="900">${esc(it.ch)}</text>
+          <text x="${x + 32}" y="52" text-anchor="middle" fill="${hi ? '#047857' : '#64748b'}" font-size="11" font-weight="900">${it.strokes} 笔</text>
+        </g>`;
+      });
+      return `<svg class="cs-svg" viewBox="0 0 320 108" aria-hidden="true">
+        ${pills.join('')}
+        <g class="${stepIdx >= 2 ? 'cs-hero-jump' : 'cs-pop'}">
+          <rect x="30" y="70" width="260" height="28" rx="12" fill="${stepIdx >= 2 ? '#d1fae5' : '#fef3c7'}" stroke="${stepIdx >= 2 ? '#10b981' : '#f59e0b'}" stroke-width="2"/>
+          <text x="160" y="88" text-anchor="middle" fill="${stepIdx >= 2 ? '#047857' : '#92400e'}" font-size="13" font-weight="900">${stepIdx >= 2 ? `${pair[0].strokes} + ${pair[1].strokes} = ${ans} 笔 ✨` : `按笔画排好队，挑【${askMin ? '最小' : '最大'}】的两个不同字！`}</text>
+        </g>
+      </svg>`;
+    }
+
+    // poker-make10
+    const { groups } = spec;
+    const rows = groups.map((g, idx) => {
+      const y = 10 + idx * 31;
+      const cardsTxt = g.cards.map((v) => (v === 1 ? 'A' : v)).join(' · ');
+      const ok = !g.isBad;
+      const badge = ok
+        ? (stepIdx >= 1 ? `${g.make.map((v) => (v === 1 ? 'A' : v)).join('+')}=10 ✓` : '试着凑 10')
+        : (stepIdx >= 2 ? '凑不出 10 ✗' : '试着凑 10');
+      const fill = stepIdx >= 2 && g.isBad ? '#fee2e2' : (stepIdx >= 1 && ok ? '#ecfdf5' : '#f8fafc');
+      const stroke = stepIdx >= 2 && g.isBad ? '#ef4444' : (stepIdx >= 1 && ok ? '#10b981' : '#cbd5e1');
+      return `<g class="cs-pop" style="--d:${(idx * 0.08).toFixed(2)}s">
+        <rect x="16" y="${y}" width="288" height="26" rx="7" fill="${fill}" stroke="${stroke}" stroke-width="1.6"/>
+        <text x="28" y="${y + 17}" fill="#1e293b" font-size="12" font-weight="900">${esc(g.label)}：[ ${cardsTxt} ]</text>
+        <text x="292" y="${y + 17}" text-anchor="end" fill="${g.isBad ? '#dc2626' : '#047857'}" font-size="11.5" font-weight="900">${badge}</text>
+      </g>`;
+    });
+    return `<svg class="cs-svg" viewBox="0 0 320 108" aria-hidden="true">${rows.join('')}</svg>`;
+  }
+
   /* ==================== 综合题错因精准诊断（踩坑瞬间直击要害！） ==================== */
 
   function buildMistakeHint(q, wrongLabel) {
@@ -914,6 +1138,37 @@
       return spec.mode === 'find-part'
         ? `看问号在上面（求部分），应该用减法哦！`
         : `看问号在下面（求一共），要把两边合起来用加法哦！`;
+    }
+    if (spec.tpl === 'symbol-replace') {
+      if (spec.mode === 'quant-scale') {
+        return `别猜啦！先看天平①，把一样的图形“打包换进”天平②！`;
+      }
+      if (spec.mode === 'eq2' && wNum === spec.v1) {
+        return `差一点！${wNum} 是第一个图形（${spec.c1}）的数，还要代进去算 ${spec.c2} 哦！`;
+      }
+      return `先从只有 1 种图形的算式算出第一个数，再代进去哦！`;
+    }
+    if (spec.tpl === 'calc-reason') {
+      if (spec.mode === 'abacus-count' && wNum === spec.n) {
+        return `哈哈踩坑啦！十位上 1 颗珠子就顶 10，不需要拨 ${spec.n} 颗哦！`;
+      }
+      if (spec.mode === 'abacus-add1' && (wNum === spec.vOnes || wNum === spec.vTens)) {
+        return `仔细看题！${wNum} 是【能】拨出来的，题目问的是【不可能】的那个哦！`;
+      }
+      if (spec.mode === 'sym-placeval' && wNum === spec.tens + spec.ones) {
+        return `差一点！不能直接数图形个数，★ 1 个就表示 10 哦！`;
+      }
+    }
+    if (spec.tpl === 'strategy-pick') {
+      if (spec.mode === 'chars-minmax') {
+        return `注意要选 2 个【不同】的字，不能把同一个字写 2 遍哦！`;
+      }
+      if (spec.mode === 'vehicles') {
+        return `把两辆车座位加起来比一比：既要够 ${spec.kids} 人坐，又要空座最少哦！`;
+      }
+      if (spec.mode === 'poker-make10') {
+        return `那一组其实能凑出 10 哦！题目要找【不能】凑出 10 的那一组！`;
+      }
     }
     return `刚才选的「${wStr}」差一点点，跟着图再看一眼！`;
   }
@@ -1304,6 +1559,102 @@
         ];
       }
 
+      case 'symbol-replace': {
+        if (spec.mode === 'quant-scale') {
+          return [
+            { tier: 1, badge: '💡 打包代换', caption: '把天平①的等量关系 <em>换进天平②</em>！', speak: spec.step1Text, stageHtml: renderSymbolReplaceCoachSVG(spec, 0) },
+            { tier: 2, badge: '🤝 全部换算', caption: `都换成 <em>${esc(spec.c3)}</em> 再相加！`, speak: spec.step2Text, stageHtml: renderSymbolReplaceCoachSVG(spec, 1) },
+            { tier: 3, isReveal: true, badge: '✨ 答案揭晓', caption: `需要放 <em>${spec.ans} 个 ${esc(spec.c3)}</em> ✨`, speak: `答案是 ${spec.ans} 个！`, stageHtml: renderSymbolReplaceCoachSVG(spec, 2) },
+          ];
+        }
+        if (spec.mode === 'eq3') {
+          return [
+            { tier: 1, badge: '💡 先破前两关', caption: `一步步破译：<em>${esc(spec.step1Text)}</em>`, speak: spec.step1Text, stageHtml: renderSymbolReplaceCoachSVG(spec, 0) },
+            { tier: 2, badge: '🤝 代进第 3 条', caption: `代入得 <em>${esc(spec.step2Text)}</em>`, speak: `代入第三条算式算一算！`, stageHtml: renderSymbolReplaceCoachSVG(spec, 1) },
+            { tier: 3, isReveal: true, badge: '✨ 答案揭晓', caption: `<em>${esc(spec.c3)} = ${spec.c}</em> ✨`, speak: `所以结果是 ${spec.c}！`, stageHtml: renderSymbolReplaceCoachSVG(spec, 2) },
+          ];
+        }
+        return [
+          { tier: 1, badge: '💡 先破第 1 条', caption: `先算单一图形：<em>${esc(spec.c1)} = ${spec.v1}</em>`, speak: `先从第一条算式算出第一个图形等于 ${spec.v1}。`, stageHtml: renderSymbolReplaceCoachSVG(spec, 0) },
+          { tier: 2, badge: '🤝 代进第 2 条', caption: `把 ${esc(spec.c1)} 换成 <em>${spec.v1}</em> 再算 ${esc(spec.c2)}！`, speak: `把 ${spec.v1} 代进第二条算式！`, stageHtml: renderSymbolReplaceCoachSVG(spec, 1) },
+          { tier: 3, isReveal: true, badge: '✨ 答案揭晓', caption: `<em>${esc(spec.c2)} = ${spec.v2}</em> ✨`, speak: `答案是 ${spec.v2}！`, stageHtml: renderSymbolReplaceCoachSVG(spec, 2) },
+        ];
+      }
+
+      case 'calc-reason': {
+        if (spec.mode === 'step-reverse') {
+          return [
+            { tier: 1, badge: '💡 拆解回看', caption: `${esc(spec.hintStep1)}`, speak: spec.hintStep1, stageHtml: renderCalcReasonCoachSVG(spec, 0) },
+            { tier: 2, badge: '🤝 拼回原式', caption: `${esc(spec.hintStep2)}`, speak: spec.hintStep2, stageHtml: renderCalcReasonCoachSVG(spec, 1) },
+            { tier: 3, isReveal: true, badge: '✨ 答案揭晓', caption: `原算式是 <em>${esc(spec.ansExpr)}</em> ✨`, speak: `原算式是 ${spec.ansExpr}！`, stageHtml: renderCalcReasonCoachSVG(spec, 2) },
+          ];
+        }
+        if (spec.mode === 'abacus-add1') {
+          return [
+            { tier: 1, badge: '💡 找 2 个去处', caption: `珠子放十位变 <em>${spec.vTens}</em>，放个位变 <em>${spec.vOnes}</em>`, speak: `再拨一颗珠子只能放十位变成 ${spec.vTens}，或放个位变成 ${spec.vOnes}。`, stageHtml: renderCalcReasonCoachSVG(spec, 0) },
+            { tier: 2, badge: '🤝 排除能拨的', caption: `划掉 ${spec.vOnes} 和 ${spec.vTens}，剩下的就是不可能！`, speak: `排除掉能拨出来的两个数，剩下的就是答案！`, stageHtml: renderCalcReasonCoachSVG(spec, 1) },
+            { tier: 3, isReveal: true, badge: '✨ 答案揭晓', caption: `不可能表示 <em>${spec.ans}</em> ✨`, speak: `不可能表示 ${spec.ans}！`, stageHtml: renderCalcReasonCoachSVG(spec, 2) },
+          ];
+        }
+        if (spec.mode === 'abacus-count') {
+          return [
+            { tier: 1, badge: '💡 十位顶 10', caption: `十位只需 <em>1 颗珠</em> 就能表示 10！`, speak: `记住十位上一颗珠子就代表 10。`, stageHtml: renderCalcReasonCoachSVG(spec, 0) },
+            {
+              tier: 2,
+              badge: '🤝 加起珠子数',
+              caption: `十位 1 颗 + 个位 <em>${spec.ones}</em> 颗 = ?`,
+              speak: `十位 1 颗加上个位 ${spec.ones} 颗，一共几颗？`,
+              stageHtml: renderCalcReasonCoachSVG(spec, 1),
+              choice: {
+                prompt: `十位拨 1 颗，个位拨 ${spec.ones} 颗，共几颗珠子？`,
+                options: [
+                  { label: `${spec.ans} 颗`, ok: true },
+                  { label: `${spec.n} 颗`, ok: false },
+                ],
+                okMsg: `太聪明了！1 + ${spec.ones} = ${spec.ans} 颗 ✨`,
+                wrongMsg: `十位 1 颗就顶 10，不需要拨 ${spec.n} 颗哦～`,
+              },
+            },
+            { tier: 3, isReveal: true, badge: '✨ 答案揭晓', caption: `一共只需 <em>${spec.ans} 颗</em> 珠子 ✨`, speak: `一共需要 ${spec.ans} 颗珠子！`, stageHtml: renderCalcReasonCoachSVG(spec, 2) },
+          ];
+        }
+        if (spec.mode === 'sym-placeval') {
+          return [
+            { tier: 1, badge: '💡 先看大符号', caption: `<em>${spec.tens}</em> 个 ★ = <em>${spec.tens * 10}</em>`, speak: `1 个五角星表示 10。`, stageHtml: renderCalcReasonCoachSVG(spec, 0) },
+            { tier: 2, badge: '🤝 加上小圆点', caption: `再加上 <em>${spec.ones}</em> 个 ● → ${spec.tens * 10} + ${spec.ones} = ?`, speak: `再加上 ${spec.ones} 个圆点是多少？`, stageHtml: renderCalcReasonCoachSVG(spec, 1) },
+            { tier: 3, isReveal: true, badge: '✨ 答案揭晓', caption: `一共表示 <em>${spec.ans}</em> ✨`, speak: `一共表示 ${spec.ans}！`, stageHtml: renderCalcReasonCoachSVG(spec, 2) },
+          ];
+        }
+        return [
+          { tier: 1, badge: '💡 明确目标', caption: `先算准结果：<em>${spec.total} − ${spec.cut} = ${spec.ans}</em>`, speak: `先记住目标算式是 ${spec.total} 减 ${spec.cut} 等于 ${spec.ans}。`, stageHtml: renderCalcReasonCoachSVG(spec, 0) },
+          { tier: 2, badge: '🤝 逐个找漏洞', caption: '核对划掉数量、起跳起点和加法口诀！', speak: `一张张检查，找出画错或算错的那张卡片！`, stageHtml: renderCalcReasonCoachSVG(spec, 1) },
+          { tier: 3, isReveal: true, badge: '✨ 答案揭晓', caption: `<em>${esc(spec.winLabel)}</em> 不能算出 ✨`, speak: `${spec.winLabel} 不能算出，因为 ${spec.winDesc}`, stageHtml: renderCalcReasonCoachSVG(spec, 2) },
+        ];
+      }
+
+      case 'strategy-pick': {
+        if (spec.mode === 'vehicles') {
+          return [
+            { tier: 1, badge: '💡 分别相加', caption: '先把每两辆车的 <em>总座位数</em> 算出来！', speak: `先把每两辆车的座位数加一加。`, stageHtml: renderStrategyPickCoachSVG(spec, 0) },
+            { tier: 2, badge: '🤝 比空座最少', caption: `坐得下 ${spec.kids} 人，还要挑 <em>空座最少</em> 的！`, speak: `选出大于等于 ${spec.kids} 且最接近 ${spec.kids} 的组合！`, stageHtml: renderStrategyPickCoachSVG(spec, 1) },
+            { tier: 3, isReveal: true, badge: '✨ 答案揭晓', caption: `选 <em>${esc(spec.bestLabel)}</em> 最合适 ✨`, speak: `选 ${spec.bestLabel} 最合适！`, stageHtml: renderStrategyPickCoachSVG(spec, 2) },
+          ];
+        }
+        if (spec.mode === 'chars-minmax') {
+          const word = spec.askMin ? '最少' : '最多';
+          return [
+            { tier: 1, badge: '💡 先排大小', caption: '把 4 个生字的笔画 <em>从小到大排好队</em>！', speak: `先把四个字的笔画从小到大排好队。`, stageHtml: renderStrategyPickCoachSVG(spec, 0) },
+            { tier: 2, badge: '🤝 挑两个不同', caption: `要选 2 个不同字，挑 <em>${spec.askMin ? '最小' : '最大'}的 2 个</em>！`, speak: `挑出${spec.askMin ? '最小' : '最大'}的两个不同字加起来！`, stageHtml: renderStrategyPickCoachSVG(spec, 1) },
+            { tier: 3, isReveal: true, badge: '✨ 答案揭晓', caption: `${word}是 <em>${spec.pair[0].strokes} + ${spec.pair[1].strokes} = ${spec.ans} 笔</em> ✨`, speak: `${word}是 ${spec.ans} 笔！`, stageHtml: renderStrategyPickCoachSVG(spec, 2) },
+          ];
+        }
+        return [
+          { tier: 1, badge: '💡 先找好朋友', caption: '先在每组里找 <em>2 张凑 10</em>，再试 3 张！', speak: `在每组牌里先找两张凑十好朋友，找不到再试三张合十。`, stageHtml: renderStrategyPickCoachSVG(spec, 0) },
+          { tier: 2, badge: '🤝 划掉能凑的', caption: '能凑出 10 的两组画 ✓，看谁凑不出！', speak: `把能凑出 10 的两组排除掉！`, stageHtml: renderStrategyPickCoachSVG(spec, 1) },
+          { tier: 3, isReveal: true, badge: '✨ 答案揭晓', caption: `<em>${esc(spec.badLabel)}</em> 凑不出 10 ✨`, speak: `${spec.badLabel} 凑不出 10！`, stageHtml: renderStrategyPickCoachSVG(spec, 2) },
+        ];
+      }
+
       default:
         return [{
           tier: 1,
@@ -1316,6 +1667,169 @@
   }
 
   /* ==================== 算术口算「三级温柔扶梯」参数化动画引擎 ==================== */
+
+  /**
+   * 凑十法「动态枝形拆解图」（第1级直接对照课本拆数，不剧透答案；第3级完整填满亮绿）
+   * 严格保持原算式左右顺序（splitSide === 'right' 如 8+5；splitSide === 'left' 如 5+8）
+   */
+  function renderMake10BranchAnimSVG(p, reveal) {
+    const a = p.a;
+    const b = p.b;
+    const info = p.analysis || {};
+    const splitSide = info.splitSide || (a >= b ? 'right' : 'left');
+    const need = info.need != null ? info.need : (10 - Math.max(a, b));
+    const rest = info.rest != null ? info.rest : (Math.min(a, b) - need);
+
+    const aX = 48;
+    const opX = 84;
+    const bX = 120;
+    const eqX = 158;
+    const ansBoxX = 180;
+    const topY = 33;
+    const boxY = 60;
+    const bracketY = 104;
+
+    const ansFill = reveal ? '#ecfdf5' : '#fffbeb';
+    const ansStroke = reveal ? '#10b981' : '#f59e0b';
+    const ansColor = reveal ? '#047857' : '#d97706';
+    const ansText = reveal ? String(p.ans) : '?';
+    const ansDash = reveal ? '' : 'stroke-dasharray="5 3"';
+
+    const eqChip = reveal
+      ? `<g class="cs-pop" style="--d:0.55s"><rect x="172" y="88" width="94" height="26" rx="13" fill="#ecfdf5" stroke="#10b981" stroke-width="1.8"/><text x="219" y="105" text-anchor="middle" fill="#047857" font-size="13.5" font-weight="900">10 + ${rest} = ${p.ans}</text></g>`
+      : `<g class="cs-pop" style="--d:0.78s"><rect x="174" y="88" width="90" height="26" rx="13" fill="#fff7ed" stroke="#fb923c" stroke-width="1.6"/><text x="219" y="105" text-anchor="middle" fill="#c2410c" font-size="13.5" font-weight="900">10 + ${rest} = ?</text></g>`;
+
+    if (splitSide === 'right') {
+      const c1X = 95;
+      const c2X = 146;
+      const midX = (aX + c1X) / 2;
+      return `<svg class="cs-svg" viewBox="0 0 280 122" aria-hidden="true">
+        <text x="${aX}" y="${topY}" text-anchor="middle" fill="#0f172a" font-size="27" font-weight="900">${a}</text>
+        <text x="${opX}" y="${topY - 1}" text-anchor="middle" fill="#475569" font-size="24" font-weight="900">+</text>
+        <text x="${bX}" y="${topY}" text-anchor="middle" fill="#ea580c" font-size="27" font-weight="900">${b}</text>
+        <text x="${eqX}" y="${topY - 1}" text-anchor="middle" fill="#475569" font-size="24" font-weight="900">=</text>
+        <g class="${reveal ? 'cs-hero-jump' : ''}" style="--d:0.45s">
+          <rect x="${ansBoxX}" y="8" width="66" height="33" rx="9" fill="${ansFill}" stroke="${ansStroke}" stroke-width="2.4" ${ansDash}/>
+          <text x="${ansBoxX + 33}" y="${topY - 1}" text-anchor="middle" fill="${ansColor}" font-size="24" font-weight="900">${ansText}</text>
+        </g>
+
+        <line x1="${bX}" y1="39" x2="${c1X}" y2="${boxY}" stroke="#64748b" stroke-width="2.2" stroke-linecap="round" class="cs-draw" style="--d:0.1s"/>
+        <line x1="${bX}" y1="39" x2="${c2X}" y2="${boxY}" stroke="#64748b" stroke-width="2.2" stroke-linecap="round" class="cs-draw" style="--d:0.15s"/>
+
+        <g class="cs-pop" style="--d:0.24s">
+          <rect x="${c1X - 18}" y="${boxY}" width="36" height="27" rx="7" fill="#ecfdf5" stroke="#10b981" stroke-width="2.2"/>
+          <text x="${c1X}" y="${boxY + 19}" text-anchor="middle" fill="#047857" font-size="18" font-weight="900">${need}</text>
+        </g>
+        <g class="cs-pop" style="--d:0.34s">
+          <rect x="${c2X - 18}" y="${boxY}" width="36" height="27" rx="7" fill="#fff7ed" stroke="#f59e0b" stroke-width="2"/>
+          <text x="${c2X}" y="${boxY + 19}" text-anchor="middle" fill="#b45309" font-size="18" font-weight="900">${rest}</text>
+        </g>
+
+        <path d="M ${aX} 41 L ${aX} ${bracketY} L ${c1X} ${bracketY} L ${c1X} ${boxY + 27}" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" class="cs-draw" style="--d:0.44s"/>
+        <g class="cs-pop" style="--d:0.62s">
+          <rect x="${midX - 20}" y="${bracketY - 12}" width="40" height="24" rx="12" fill="#d1fae5" stroke="#10b981" stroke-width="2"/>
+          <text x="${midX}" y="${bracketY + 5}" text-anchor="middle" fill="#047857" font-size="15.5" font-weight="900">10</text>
+        </g>
+        ${eqChip}
+      </svg>`;
+    }
+
+    // 小数在左侧（如 5 + 8：拆左边 5 为 rest 和 need，need 与右侧 8 凑 10！）
+    const c1X = 28;
+    const c2X = 76;
+    const midX = (c2X + bX) / 2;
+    return `<svg class="cs-svg" viewBox="0 0 280 122" aria-hidden="true">
+      <text x="${aX}" y="${topY}" text-anchor="middle" fill="#ea580c" font-size="27" font-weight="900">${a}</text>
+      <text x="${opX}" y="${topY - 1}" text-anchor="middle" fill="#475569" font-size="24" font-weight="900">+</text>
+      <text x="${bX}" y="${topY}" text-anchor="middle" fill="#0f172a" font-size="27" font-weight="900">${b}</text>
+      <text x="${eqX}" y="${topY - 1}" text-anchor="middle" fill="#475569" font-size="24" font-weight="900">=</text>
+      <g class="${reveal ? 'cs-hero-jump' : ''}" style="--d:0.45s">
+        <rect x="${ansBoxX}" y="8" width="66" height="33" rx="9" fill="${ansFill}" stroke="${ansStroke}" stroke-width="2.4" ${ansDash}/>
+        <text x="${ansBoxX + 33}" y="${topY - 1}" text-anchor="middle" fill="${ansColor}" font-size="24" font-weight="900">${ansText}</text>
+      </g>
+
+      <line x1="${aX}" y1="39" x2="${c1X}" y2="${boxY}" stroke="#64748b" stroke-width="2.2" stroke-linecap="round" class="cs-draw" style="--d:0.1s"/>
+      <line x1="${aX}" y1="39" x2="${c2X}" y2="${boxY}" stroke="#64748b" stroke-width="2.2" stroke-linecap="round" class="cs-draw" style="--d:0.15s"/>
+
+      <g class="cs-pop" style="--d:0.34s">
+        <rect x="${c1X - 18}" y="${boxY}" width="36" height="27" rx="7" fill="#fff7ed" stroke="#f59e0b" stroke-width="2"/>
+        <text x="${c1X}" y="${boxY + 19}" text-anchor="middle" fill="#b45309" font-size="18" font-weight="900">${rest}</text>
+      </g>
+      <g class="cs-pop" style="--d:0.24s">
+        <rect x="${c2X - 18}" y="${boxY}" width="36" height="27" rx="7" fill="#ecfdf5" stroke="#10b981" stroke-width="2.2"/>
+        <text x="${c2X}" y="${boxY + 19}" text-anchor="middle" fill="#047857" font-size="18" font-weight="900">${need}</text>
+      </g>
+
+      <path d="M ${c2X} ${boxY + 27} L ${c2X} ${bracketY} L ${bX} ${bracketY} L ${bX} 41" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" class="cs-draw" style="--d:0.44s"/>
+      <g class="cs-pop" style="--d:0.62s">
+        <rect x="${midX - 20}" y="${bracketY - 12}" width="40" height="24" rx="12" fill="#d1fae5" stroke="#10b981" stroke-width="2"/>
+        <text x="${midX}" y="${bracketY + 5}" text-anchor="middle" fill="#047857" font-size="15.5" font-weight="900">10</text>
+      </g>
+      ${eqChip}
+    </svg>`;
+  }
+
+  /**
+   * 破十法「动态枝形拆解图」（拆被减数 13 -> 3 和 10，10 与减数 8 牵线算得 2，再算 2+3=?）
+   */
+  function renderBreak10BranchAnimSVG(p, reveal) {
+    const a = p.a;
+    const b = p.b;
+    const ones = a - 10;
+    const rem10 = 10 - b;
+
+    const aX = 52;
+    const opX = 92;
+    const bX = 126;
+    const eqX = 160;
+    const ansBoxX = 180;
+    const topY = 33;
+    const c1X = 30;
+    const c2X = 78;
+    const boxY = 60;
+    const bracketY = 104;
+    const midX = (c2X + bX) / 2;
+
+    const ansFill = reveal ? '#ecfdf5' : '#fffbeb';
+    const ansStroke = reveal ? '#10b981' : '#f59e0b';
+    const ansColor = reveal ? '#047857' : '#d97706';
+    const ansText = reveal ? String(p.ans) : '?';
+    const ansDash = reveal ? '' : 'stroke-dasharray="5 3"';
+
+    const eqChip = reveal
+      ? `<g class="cs-pop" style="--d:0.55s"><rect x="174" y="88" width="90" height="26" rx="13" fill="#ecfdf5" stroke="#10b981" stroke-width="1.8"/><text x="219" y="105" text-anchor="middle" fill="#047857" font-size="13.5" font-weight="900">${rem10} + ${ones} = ${p.ans}</text></g>`
+      : `<g class="cs-pop" style="--d:0.78s"><rect x="176" y="88" width="86" height="26" rx="13" fill="#fff7ed" stroke="#fb923c" stroke-width="1.6"/><text x="219" y="105" text-anchor="middle" fill="#c2410c" font-size="13.5" font-weight="900">${rem10} + ${ones} = ?</text></g>`;
+
+    return `<svg class="cs-svg" viewBox="0 0 280 122" aria-hidden="true">
+      <text x="${aX}" y="${topY}" text-anchor="middle" fill="#ea580c" font-size="27" font-weight="900">${a}</text>
+      <text x="${opX}" y="${topY - 1}" text-anchor="middle" fill="#475569" font-size="24" font-weight="900">−</text>
+      <text x="${bX}" y="${topY}" text-anchor="middle" fill="#0f172a" font-size="27" font-weight="900">${b}</text>
+      <text x="${eqX}" y="${topY - 1}" text-anchor="middle" fill="#475569" font-size="24" font-weight="900">=</text>
+      <g class="${reveal ? 'cs-hero-jump' : ''}" style="--d:0.45s">
+        <rect x="${ansBoxX}" y="8" width="66" height="33" rx="9" fill="${ansFill}" stroke="${ansStroke}" stroke-width="2.4" ${ansDash}/>
+        <text x="${ansBoxX + 33}" y="${topY - 1}" text-anchor="middle" fill="${ansColor}" font-size="24" font-weight="900">${ansText}</text>
+      </g>
+
+      <line x1="${aX}" y1="39" x2="${c1X}" y2="${boxY}" stroke="#64748b" stroke-width="2.2" stroke-linecap="round" class="cs-draw" style="--d:0.1s"/>
+      <line x1="${aX}" y1="39" x2="${c2X}" y2="${boxY}" stroke="#64748b" stroke-width="2.2" stroke-linecap="round" class="cs-draw" style="--d:0.15s"/>
+
+      <g class="cs-pop" style="--d:0.32s">
+        <rect x="${c1X - 18}" y="${boxY}" width="36" height="27" rx="7" fill="#fff7ed" stroke="#f59e0b" stroke-width="2"/>
+        <text x="${c1X}" y="${boxY + 19}" text-anchor="middle" fill="#b45309" font-size="18" font-weight="900">${ones}</text>
+      </g>
+      <g class="cs-pop" style="--d:0.22s">
+        <rect x="${c2X - 20}" y="${boxY}" width="40" height="27" rx="7" fill="#ecfdf5" stroke="#10b981" stroke-width="2.2"/>
+        <text x="${c2X}" y="${boxY + 19}" text-anchor="middle" fill="#047857" font-size="18" font-weight="900">10</text>
+      </g>
+
+      <path d="M ${c2X} ${boxY + 27} L ${c2X} ${bracketY} L ${bX} ${bracketY} L ${bX} 41" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" class="cs-draw" style="--d:0.44s"/>
+      <g class="cs-pop" style="--d:0.62s">
+        <rect x="${midX - 20}" y="${bracketY - 12}" width="40" height="24" rx="12" fill="#d1fae5" stroke="#10b981" stroke-width="2"/>
+        <text x="${midX}" y="${bracketY + 5}" text-anchor="middle" fill="#047857" font-size="15.5" font-weight="900">${rem10}</text>
+      </g>
+      ${eqChip}
+    </svg>`;
+  }
 
   function renderMake10DotsSVG(big, small, need, rest, reveal) {
     // 左十格阵（big 蓝点 + need 飞入橙点 = 10），右框（rest 剩橙点）
@@ -1533,21 +2047,24 @@
       }
     }
 
-    // 1. 20 以内进位加（凑十法点子飞移）
+    // 1. 20 以内进位加（第1级：课本标准动态枝形图直给思路不剧透 → 第2级：十格阵搬家托底+小步确认 → 第3级：完整枝形图揭晓）
     if (a.method === 'make10') {
       const big = a.big, small = a.small, need = 10 - big, rest = small - need;
+      const titleText = big === small
+        ? `凑十法：把 ${big} 凑成 10！`
+        : `凑十法：看大数 ${big}，分小数 ${small}！`;
       return {
-        title: `凑十法：看大数 ${big}，凑成 10！`,
+        title: titleText,
         mistakeHint,
         rungs: [
           {
-            badge: '💡 第 1 级 · 凑十动画',
-            caption: `从 ${small} 里借 <em>${need}</em> 给 ${big} 凑成 <em>10</em>，右边剩 <em>${rest}</em>`,
-            stageHtml: renderMake10DotsSVG(big, small, need, rest, false),
+            badge: '💡 第 1 级 · 枝形图',
+            caption: `${big} 和 ${need} 凑成 <em>10</em>，再算 <em>10 + ${rest} = ?</em>`,
+            stageHtml: renderMake10BranchAnimSVG(p, false),
           },
           {
-            badge: '🤝 第 2 级 · 拆成 1 小步',
-            caption: `凑好 10 啦，最后算 <em>10 + ${rest} = ?</em>`,
+            badge: '🤝 第 2 级 · 搬满10',
+            caption: `把 <em>${need}</em> 颗橙点搬进左框凑满 <em>10</em>，右边剩 <em>${rest}</em> 颗`,
             stageHtml: renderMake10DotsSVG(big, small, need, rest, false),
             choice: {
               prompt: `先确认：${big} 缺几凑成 10？`,
@@ -1562,7 +2079,7 @@
           {
             badge: '✨ 第 3 级 · 答案揭晓',
             caption: `答案是 <em>${p.ans}</em>（${big}+${need}=10，10+${rest}=${p.ans}）`,
-            stageHtml: renderMake10DotsSVG(big, small, need, rest, true),
+            stageHtml: renderMake10BranchAnimSVG(p, true),
             isReveal: true,
             revealVal: ansLabel,
           },
@@ -1570,21 +2087,21 @@
       };
     }
 
-    // 2. 20 以内退位减（破十法单图直给，不再同时塞两种教法！）
+    // 2. 20 以内退位减（第1级：课本标准破十枝形图直给不剧透 → 第2级：十格阵划点托底+小步确认 → 第3级：完整枝形图揭晓）
     if (a.method === 'break10') {
       const ones = p.a - 10, rem10 = 10 - p.b;
       return {
-        title: `破十法：先从 10 里减 ${p.b}！`,
+        title: `破十法：把 ${p.a} 分成 ${ones} 和 10！`,
         mistakeHint,
         rungs: [
           {
-            badge: '💡 第 1 级 · 破十动画',
-            caption: `10 里划掉 <em>${p.b}</em> 剩 <em>${rem10}</em>，加上旁边 <em>${ones}</em>`,
-            stageHtml: renderBreak10DotsSVG(p.a, p.b, ones, rem10, false),
+            badge: '💡 第 1 级 · 枝形图',
+            caption: `先算 10 − ${p.b} = <em>${rem10}</em>，再算 <em>${rem10} + ${ones} = ?</em>`,
+            stageHtml: renderBreak10BranchAnimSVG(p, false),
           },
           {
-            badge: '🤝 第 2 级 · 拆成 1 小步',
-            caption: `合起来算 <em>${rem10} + ${ones} = ?</em>`,
+            badge: '🤝 第 2 级 · 划掉数',
+            caption: `10 颗里划掉 <em>${p.b}</em> 颗剩 <em>${rem10}</em> 颗，加上旁边 <em>${ones}</em> 颗`,
             stageHtml: renderBreak10DotsSVG(p.a, p.b, ones, rem10, false),
             choice: {
               prompt: `第 1 小步：10 − ${p.b} 等于几？`,
@@ -1599,7 +2116,7 @@
           {
             badge: '✨ 第 3 级 · 答案揭晓',
             caption: `答案是 <em>${p.ans}</em>（10−${p.b}=${rem10}，${rem10}+${ones}=${p.ans}）`,
-            stageHtml: renderBreak10DotsSVG(p.a, p.b, ones, rem10, true),
+            stageHtml: renderBreak10BranchAnimSVG(p, true),
             isReveal: true,
             revealVal: ansLabel,
           },
