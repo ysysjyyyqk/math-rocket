@@ -191,13 +191,30 @@
   const PARENT_TABS = new Set(['parent-home', 'parent-ai', 'print', 'exam', 'diagnosis', 'reminder']);
   let lastParentTab = 'parent-home';
 
+  let currentHomePage = 'main';
+
+  function syncSpace3DActive() {
+    const isHome3D = document.body.classList.contains('view-home') && currentHomePage === 'main';
+    document.body.classList.toggle('is-home-3d', isHome3D);
+    if (window.SpaceUniverse3D) {
+      if (isHome3D && !window.SpaceUniverse3D.isReady()) {
+        window.SpaceUniverse3D.init({
+          onRocketPlay: () => ReminderKit.playSound('match', state.soundEnabled),
+        });
+      }
+      window.SpaceUniverse3D.setActive(isHome3D);
+    }
+  }
+
   function switchHomePage(pageKey = 'main') {
     const pages = ['main', 'arith', 'comp'];
     const safe = pages.includes(pageKey) ? pageKey : 'main';
+    currentHomePage = safe;
     pages.forEach((k) => {
       const el = $(`#home-page-${k}`);
       if (el) el.hidden = k !== safe;
     });
+    syncSpace3DActive();
   }
 
   function renderHomeView(resetPage = true) {
@@ -205,114 +222,68 @@
     const voyage = MathEngine.getDailyVoyageState(state);
     const prog = MathEngine.getPlanetProgress(state.totalGoldStars || 0);
     const streak = MathEngine.getStreakDays(state);
-    const ship = state.activeShip || prog.current.ship;
-    const learnedCnt = Array.isArray(state.learnedSecrets) ? state.learnedSecrets.length : 0;
 
-    const card = $('#voyage-hero-card');
-    if (card) card.classList.toggle('is-landed', voyage.bothDone);
-
-    const routeFrom = $('#voyage-route-from');
-    const routeTo = $('#voyage-route-to');
-    const routeFill = $('#voyage-route-fill');
-    const routeShip = $('#voyage-route-ship');
-    const nextShipEl = $('#voyage-next-ship');
-    if (routeFrom) routeFrom.textContent = `${prog.current.icon} ${prog.current.name}`;
-    if (routeTo) routeTo.textContent = prog.next ? `${prog.next.icon} ${prog.next.name}` : '🌌 银河司令部';
-    if (routeFill) routeFill.style.setProperty('--pct', `${Math.max(10, prog.segmentPct)}%`);
-    if (routeShip) routeShip.textContent = ship;
-    if (nextShipEl) {
-      nextShipEl.textContent = prog.next
-        ? `还差 ${prog.starsToNext}⭐ 解锁 ${prog.next.ship}`
-        : `⭐ ${prog.stars} 颗金星 · 银河总司令`;
+    const stage = $('#space3d-stage');
+    if (stage) {
+      stage.classList.toggle('is-landed', voyage.bothDone);
+      stage.classList.remove('is-launching');
     }
 
-    const shipIco = $('#voyage-ship-ico');
-    const dayTag = $('#voyage-day-tag');
-    const heading = $('#home-heading');
-    const themeLine = $('#voyage-theme-line');
-    if (shipIco) shipIco.textContent = voyage.bothDone ? '🏆' : ship;
-    if (dayTag) {
-      dayTag.textContent = voyage.bothDone
-        ? `🎉 今日星际印章已盖 · 连续航行 ${streak} 天`
-        : `${voyage.theme.icon} 今日航程 · ${voyage.theme.tag}`;
-    }
-    if (heading) {
-      if (voyage.bothDone) heading.textContent = '小船长，今日降落成功！';
-      else if (voyage.leg1Done) heading.textContent = '能源已加满，飞往第 2 站！';
-      else heading.textContent = '小船长，今天的航线准备好了！';
-    }
-    if (themeLine) {
-      themeLine.textContent = `${voyage.theme.icon} ${voyage.theme.leg1Name} ➔ 🧩 ${voyage.theme.leg2Name}`;
-    }
+    const hudStars = $('#home-hud-stars');
+    const hudStreak = $('#home-hud-streak');
+    if (hudStars) hudStars.textContent = String(prog.stars);
+    if (hudStreak) hudStreak.textContent = String(streak);
 
-    const leg1Pill = $('#voyage-leg1-pill');
-    const leg2Pill = $('#voyage-leg2-pill');
-    if (leg1Pill) {
-      leg1Pill.classList.toggle('is-done', voyage.leg1Done);
-      leg1Pill.classList.toggle('is-current', !voyage.leg1Done);
+    const orb1 = $('#space3d-orb-leg1');
+    const orb2 = $('#space3d-orb-leg2');
+    const val1 = $('#s3d-leg1-val');
+    const val2 = $('#s3d-leg2-val');
+    if (orb1) {
+      orb1.classList.toggle('is-done', voyage.leg1Done);
+      orb1.classList.toggle('is-current', !voyage.leg1Done);
     }
-    if (leg2Pill) {
-      leg2Pill.classList.toggle('is-done', voyage.leg2Done);
-      leg2Pill.classList.toggle('is-current', voyage.leg1Done && !voyage.leg2Done);
+    if (orb2) {
+      orb2.classList.toggle('is-done', voyage.leg2Done);
+      orb2.classList.toggle('is-current', voyage.leg1Done && !voyage.leg2Done);
     }
-    const l1St = $('#voyage-leg1-status');
-    const l1Sub = $('#voyage-leg1-sub');
-    const l2St = $('#voyage-leg2-status');
-    const l2Sub = $('#voyage-leg2-sub');
-    if (l1St) l1St.textContent = voyage.leg1Done ? '✓ 第 1 站已充能' : '第 1 站 · 待启航';
-    if (l1Sub) l1Sub.textContent = `${voyage.stageShortName} + 变式均衡`;
-    if (l2St) l2St.textContent = voyage.leg2Done ? '✓ 第 2 站已通关' : (voyage.leg1Done ? '第 2 站 · 马上开玩' : '第 2 站 · 待降落');
-    if (l2Sub) l2Sub.textContent = `${voyage.theme.leg2Name} · 四大板块全覆盖`;
-
-    const tomEl = $('#voyage-tomorrow-line');
-    if (tomEl) {
-      if (voyage.bothDone) {
-        const nextGoal = prog.next ? `，再集 ${prog.starsToNext}⭐ 解锁「${prog.next.ship} ${prog.next.shipName}」` : '';
-        tomEl.textContent = `🔮 明日预告：飞往「${voyage.tomorrowTheme.icon} ${voyage.tomorrowTheme.leg2Name}」${nextGoal}！`;
-      } else if (voyage.leg1Done) {
-        tomEl.textContent = `✨ 太棒啦！再闯 5 关「${voyage.theme.leg2Name}」，立刻盖上今天的星际印章！`;
-      } else {
-        tomEl.textContent = `✨ 只需 2 小站自动串联，玩完立刻为飞船点亮今日星际印章！`;
-      }
-    }
+    if (val1) val1.textContent = voyage.leg1Done ? '✓' : '10';
+    if (val2) val2.textContent = voyage.leg2Done ? '✓' : '5';
 
     const launchLbl = $('#voyage-launch-label');
-    const tapHint = $('#vp-tap-hint');
     if (launchLbl) {
-      if (voyage.bothDone) {
-        launchLbl.textContent = '今日已降落！再加飞一趟';
-      } else if (voyage.leg1Done) {
-        launchLbl.textContent = `点火飞第 2 站 · ${voyage.theme.leg2Name}`;
-      } else {
-        launchLbl.textContent = '点火发射！第 1 站充能';
-      }
+      if (voyage.bothDone) launchLbl.textContent = '再飞一趟';
+      else if (voyage.leg1Done) launchLbl.textContent = '冲向宝箱';
+      else launchLbl.textContent = '点火出发';
     }
-    if (tapHint) {
-      tapHint.textContent = voyage.bothDone ? '🎉 点我再飞一趟!' : '👆 点火箭直接发射!';
-    }
-    if (card) card.classList.remove('is-launching');
 
     const lineEl = $('#home-progress-line');
     if (lineEl) {
       lineEl.textContent = voyage.bothDone
-        ? `今日星际航程已降落 · 累计 ${prog.stars} ⭐`
-        : `第 1 站 10 题 + 第 2 站 5 关`;
+        ? `今日星际航程已降落 · 累计 ${prog.stars} 颗星`
+        : `第 1 站 10 题 · 第 2 站 5 关`;
     }
-    const secMeta = $('#home-secrets-meta');
-    if (secMeta) secMeta.textContent = `秘籍 ${learnedCnt}/8`;
-    const cabMeta = $('#home-cabin-meta');
-    if (cabMeta) cabMeta.textContent = `太空舱 ${prog.stars}⭐`;
+
+    syncSpace3DActive();
+    if (window.SpaceUniverse3D) {
+      window.SpaceUniverse3D.setState({
+        planetId: prog.current.id,
+        leg1Done: voyage.leg1Done,
+        leg2Done: voyage.leg2Done,
+        bothDone: voyage.bothDone,
+      });
+    }
   }
 
   let voyageLaunchLock = false;
-  function launchDailyVoyage(forceBonus = false, withBlastAnim = true) {
+  function launchDailyVoyage(forceBonus = false, withBlastAnim = true, targetLeg = 'auto') {
     if (voyageLaunchLock) return;
     const voyage = MathEngine.getDailyVoyageState(state);
     const goNow = () => {
       voyageLaunchLock = false;
-      const card = $('#voyage-hero-card');
-      if (card) card.classList.remove('is-launching');
-      if (!forceBonus && voyage.leg1Done && !voyage.leg2Done && compHubApi) {
+      const stage = $('#space3d-stage');
+      if (stage) stage.classList.remove('is-launching');
+      const goLeg2 = targetLeg === 'leg2' || (targetLeg === 'auto' && !forceBonus && voyage.leg1Done && !voyage.leg2Done);
+      if (goLeg2 && compHubApi) {
         switchTab('comprehensive');
         compHubApi.startDailyVoyage('standard', voyage.bonusModule);
         return;
@@ -323,19 +294,23 @@
       startQuizSession(null, { isVoyageLeg1: true });
     };
 
-    const card = $('#voyage-hero-card');
+    const stage = $('#space3d-stage');
     const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const inHome = document.body.classList.contains('view-home') && card && !$('#home-page-main')?.hidden;
+    const inHome = document.body.classList.contains('view-home') && stage && !$('#home-page-main')?.hidden;
 
     if (withBlastAnim && inHome && !reduced) {
       voyageLaunchLock = true;
       ReminderKit.playSound('launch', state.soundEnabled);
       const launchLbl = $('#voyage-launch-label');
-      if (launchLbl) launchLbl.textContent = '3、2、1 点火升空！！';
-      card.classList.remove('is-launching');
-      void card.offsetWidth;
-      card.classList.add('is-launching');
-      setTimeout(goNow, 660);
+      if (launchLbl) launchLbl.textContent = '起飞!!';
+      stage.classList.remove('is-launching');
+      void stage.offsetWidth;
+      stage.classList.add('is-launching');
+      if (window.SpaceUniverse3D && window.SpaceUniverse3D.isReady()) {
+        window.SpaceUniverse3D.triggerLaunch(goNow);
+      } else {
+        setTimeout(goNow, 580);
+      }
     } else {
       ReminderKit.playSound('launch', state.soundEnabled);
       goNow();
@@ -388,28 +363,41 @@
 
     if (target === 'home') {
       renderHomeView();
-    } else if (target === 'cabin') {
-      renderCabinView();
-    } else if (target === 'parent-home') {
-      renderParentHome();
-    } else if (target === 'parent-ai') {
-      ensureParentAiWelcome();
-    } else if (target === 'exam') {
-      if (!currentExamData) regenerateExamPaper();
-      else renderExamPaper();
-    } else if (target === 'diagnosis') {
-      renderHeatmap();
-      refreshDiagnosisView();
-    } else if (target === 'reminder') {
-      renderReminderUI();
-      renderCheckinWall();
+    } else {
+      syncSpace3DActive();
+      if (target === 'cabin') {
+        renderCabinView();
+      } else if (target === 'parent-home') {
+        renderParentHome();
+      } else if (target === 'parent-ai') {
+        ensureParentAiWelcome();
+      } else if (target === 'exam') {
+        if (!currentExamData) regenerateExamPaper();
+        else renderExamPaper();
+      } else if (target === 'diagnosis') {
+        renderHeatmap();
+        refreshDiagnosisView();
+      } else if (target === 'reminder') {
+        renderReminderUI();
+        renderCheckinWall();
+      }
     }
   }
 
   function updateHeaderStats() {
-    $('#streak-days').textContent = String(MathEngine.getStreakDays(state));
+    const streakVal = String(MathEngine.getStreakDays(state));
+    $('#streak-days').textContent = streakVal;
     $('#sound-icon').textContent = state.soundEnabled ? '🔊' : '🔇';
     $('#sound-label').textContent = state.soundEnabled ? '音效开' : '已静音';
+
+    const hudStreak = $('#home-hud-streak');
+    const hudStars = $('#home-hud-stars');
+    if (hudStreak) hudStreak.textContent = streakVal;
+    if (hudStars) hudStars.textContent = String(state.totalGoldStars || 0);
+    const homeSoundOn = $('#btn-home-sound .s3d-ico-sound-on');
+    const homeSoundOff = $('#btn-home-sound .s3d-ico-sound-off');
+    if (homeSoundOn) homeSoundOn.hidden = !state.soundEnabled;
+    if (homeSoundOff) homeSoundOff.hidden = state.soundEnabled;
 
     const syncBtn = $('#btn-family-open');
     const avatarEl = $('#header-avatar');
@@ -3974,13 +3962,30 @@
     $('#btn-parent-flashcard')?.addEventListener('click', () => openFlashcardDialog($('#quiz-stage-select').value));
     $('#header-streak')?.addEventListener('click', () => switchTab('cabin'));
 
-    // 零选择「🚀 今日星际航程」主点火按钮 + 点击巨型火箭发射 + 太空舱直达 + 家长航道覆盖
+    // 零选择「🚀 3D 太空探索」主点火按钮 + 3D 两站能量球 + 兜底火箭直达 + 家长航道覆盖
     const triggerHomeVoyage = () => {
       const v = MathEngine.getDailyVoyageState(state);
-      launchDailyVoyage(v.bothDone, true);
+      launchDailyVoyage(v.bothDone, true, 'auto');
     };
     $('#btn-voyage-launch')?.addEventListener('click', triggerHomeVoyage);
     $('#btn-voyage-rocket')?.addEventListener('click', triggerHomeVoyage);
+    $('#space3d-orb-leg1')?.addEventListener('click', () => launchDailyVoyage(false, true, 'leg1'));
+    $('#space3d-orb-leg2')?.addEventListener('click', () => launchDailyVoyage(false, true, 'leg2'));
+    $('#btn-home-motion')?.addEventListener('click', () => {
+      if (!window.SpaceUniverse3D) return;
+      const paused = window.SpaceUniverse3D.togglePause();
+      const btn = $('#btn-home-motion');
+      const pIco = btn?.querySelector('.s3d-ico-pause');
+      const playIco = btn?.querySelector('.s3d-ico-play');
+      if (pIco) pIco.hidden = paused;
+      if (playIco) playIco.hidden = !paused;
+      if (btn) btn.setAttribute('aria-label', paused ? '继续宇宙动画' : '暂停宇宙动画');
+    });
+    window.addEventListener('mathrocket:space3d-ready', () => {
+      if (document.body.classList.contains('view-home')) {
+        renderHomeView(false);
+      }
+    });
     $('#btn-cabin-go-daily')?.addEventListener('click', () => {
       const v = MathEngine.getDailyVoyageState(state);
       launchDailyVoyage(v.bothDone, false);
@@ -4025,8 +4030,8 @@
       }
     });
 
-    // 音效开关
-    $('#btn-sound-toggle').addEventListener('click', () => {
+    // 音效开关（顶栏与 3D 首页悬浮按钮共用同一逻辑）
+    const toggleSoundPref = () => {
       state.soundEnabled = !state.soundEnabled;
       MathEngine.saveState(state);
       const st = ApiClient && ApiClient.getActiveStudent();
@@ -4035,7 +4040,9 @@
       }
       updateHeaderStats();
       if (state.soundEnabled) ReminderKit.playSound('correct', true);
-    });
+    };
+    $('#btn-sound-toggle').addEventListener('click', toggleSoundPref);
+    $('#btn-home-sound')?.addEventListener('click', toggleSoundPref);
 
     // 家庭同步弹窗打开与切换
     const openFamilyDialog = () => {

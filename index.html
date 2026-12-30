@@ -14,9 +14,9 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
-  <link rel="stylesheet" href="styles.css?v=20261230q">
+  <link rel="stylesheet" href="styles.css?v=20261230r">
 </head>
-<body class="view-home">
+<body class="view-home is-home-3d">
   <!-- 极简顶栏（仅在首页菜单/秘籍/太空舱/家长模式显示；进入做题专注模式时自动完全隐藏！） -->
   <header class="app-header no-print">
     <div class="header-inner">
@@ -82,174 +82,190 @@
     <!-- ==================== 视图 H：零选择「🚀 今日星际航程」启动舱（一屏零滚动，点一下直接点火起飞！） ==================== -->
     <section class="tab-panel is-active" id="panel-home" aria-labelledby="home-heading">
       <div class="home-launcher">
-        <!-- 第 1 页：沉浸式卡通星空发射台（零空白、巨型动态矢量火箭 + 3D 玩具果冻点火发射钮！） -->
-        <div class="home-page" id="home-page-main">
-          <div class="voyage-hero-card voyage-launchpad" id="voyage-hero-card">
-            <!-- 星空背景层：闪烁星星 + 流星 + 底部发光星球地平线（纯矢量装饰，零空白！） -->
-            <div class="vp-sky-bg" aria-hidden="true">
-              <span class="vp-star s1">✦</span>
-              <span class="vp-star s2">★</span>
-              <span class="vp-star s3">✦</span>
-              <span class="vp-star s4">★</span>
-              <span class="vp-star s5">✦</span>
-              <span class="vp-star s6">★</span>
-              <span class="vp-shooting-star"></span>
-              <span class="vp-planet-deco p-ring">🪐</span>
-              <span class="vp-planet-deco p-moon">🌙</span>
-              <div class="vp-horizon"></div>
+        <!-- 第 1 页：全屏 Three.js 3D 太空探索宇宙（方案 C 星际航线 + 方案 A 巨型 3D 小火箭，极简少字！） -->
+        <div class="home-page home-page--3d" id="home-page-main">
+          <div class="space3d-stage" id="space3d-stage">
+            <!-- 3D 实时宇宙画布（可手指轻划旋转，点击小火箭会开心翻滚喷星！） -->
+            <canvas class="space3d-canvas" id="space3d-canvas" aria-label="可手指轻划旋转的 3D 太空探索宇宙"></canvas>
+
+            <!-- WebGL 不可用时的极简纯净矢量 2.5D 兜底画面（WebGL 就绪后自动隐藏） -->
+            <div class="space3d-fallback" id="space3d-fallback" aria-hidden="true">
+              <div class="s3d-fb-sky">
+                <span class="s3d-fb-star st1">✦</span>
+                <span class="s3d-fb-star st2">★</span>
+                <span class="s3d-fb-star st3">✦</span>
+                <span class="s3d-fb-star st4">★</span>
+              </div>
+              <button type="button" class="s3d-fb-rocket-btn" id="btn-voyage-rocket" aria-label="点击小火箭点火发射">
+                <svg class="s3d-fb-rocket-svg" viewBox="0 0 220 230" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="vpBodyGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#fffdf8"/>
+                      <stop offset="60%" stop-color="#f3eee5"/>
+                      <stop offset="100%" stop-color="#d6cfc3"/>
+                    </linearGradient>
+                    <linearGradient id="vpNoseGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#ff7a52"/>
+                      <stop offset="100%" stop-color="#ea380c"/>
+                    </linearGradient>
+                    <linearGradient id="vpWinGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#e0f2fe"/>
+                      <stop offset="100%" stop-color="#38bdf8"/>
+                    </linearGradient>
+                    <linearGradient id="vpFlameOuter" x1="0%" y1="0%" x2="0%" y2="100%">
+                      <stop offset="0%" stop-color="#fef08a"/>
+                      <stop offset="55%" stop-color="#fb923c"/>
+                      <stop offset="100%" stop-color="#ef4444"/>
+                    </linearGradient>
+                  </defs>
+                  <g class="vp-rocket-craft">
+                    <g class="vp-flame-group">
+                      <path d="M90 162 Q110 224 130 162 Z" fill="url(#vpFlameOuter)"/>
+                      <path d="M98 162 Q110 200 122 162 Z" fill="#fef9c3"/>
+                    </g>
+                    <path d="M92 152 L128 152 L134 166 L86 166 Z" fill="#334155"/>
+                    <path d="M74 114 C50 126 42 152 48 172 L78 152 Z" fill="url(#vpNoseGrad)"/>
+                    <path d="M146 114 C170 126 178 152 172 172 L142 152 Z" fill="url(#vpNoseGrad)"/>
+                    <path d="M110 18 C144 48 156 96 146 154 L74 154 C64 96 76 48 110 18 Z" fill="url(#vpBodyGrad)"/>
+                    <path d="M110 18 C127 33 137 50 142 66 L78 66 C83 50 93 33 110 18 Z" fill="url(#vpNoseGrad)"/>
+                    <rect x="74" y="132" width="72" height="11" rx="5.5" fill="#fbbf24"/>
+                    <circle cx="110" cy="98" r="24" fill="#94a3b8"/>
+                    <circle cx="110" cy="98" r="19" fill="url(#vpWinGrad)"/>
+                    <circle cx="103" cy="96" r="2.6" fill="#0f172a"/>
+                    <circle cx="117" cy="96" r="2.6" fill="#0f172a"/>
+                    <path d="M103 103 Q110 110 117 103" fill="none" stroke="#0f172a" stroke-width="2.6" stroke-linecap="round"/>
+                  </g>
+                </svg>
+              </button>
+              <div class="s3d-fb-planet"></div>
             </div>
 
-            <!-- 顶部紧凑星际航线 HUD -->
-            <div class="voyage-route-wrap">
-              <div class="voyage-route-labels">
-                <span id="voyage-route-from">🌙 月球基地</span>
-                <span class="voyage-route-hint" id="voyage-next-ship">还差 10⭐ 解锁 🛸</span>
-                <span id="voyage-route-to">☄️ 水星前哨</span>
-              </div>
-              <div class="voyage-route-bar" aria-hidden="true">
-                <div class="voyage-route-fill" id="voyage-route-fill" style="--pct: 12%;">
-                  <span class="voyage-route-ship" id="voyage-route-ship">🚀</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- 中央主视觉：左右双栏（横屏） / 居中巨型火箭发射台（竖屏） -->
-            <div class="vp-main-grid">
-              <!-- 左/中区：可点击的巨型 3D 卡通矢量火箭 + 轨道光环 + 喷射火焰 + 发射冲击波！ -->
-              <div class="vp-rocket-stage">
-                <button type="button" class="vp-rocket-trigger" id="btn-voyage-rocket" aria-label="点击小火箭点火发射">
-                  <span class="vp-orbit-ring r1" aria-hidden="true"></span>
-                  <span class="vp-orbit-ring r2" aria-hidden="true"></span>
-                  <span class="vp-blast-wave" aria-hidden="true"></span>
-                  <span class="vp-spark sp1" aria-hidden="true">⭐</span>
-                  <span class="vp-spark sp2" aria-hidden="true">✨</span>
-                  <span class="vp-spark sp3" aria-hidden="true">💫</span>
-                  <span class="vp-spark sp4" aria-hidden="true">🌟</span>
-                  <!-- 定制大号卡通 3D 质感矢量小火箭 SVG（带笑脸舷窗与动态双层烈焰！） -->
-                  <svg class="vp-rocket-svg" viewBox="0 0 220 230" aria-hidden="true">
+            <!-- 顶部极简透明悬浮胶囊（纯图标 + 数字，零冗余标题与灰字） -->
+            <div class="space3d-hud-top">
+              <div class="space3d-hud-left">
+                <button type="button" class="s3d-pill s3d-pill--star" data-tab="cabin" aria-label="查看太空舱与累计星星">
+                  <svg class="s3d-svg-ico" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 2.4l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.2 6.2 20.3l1.1-6.5L2.6 9.2l6.5-.9L12 2.4z" fill="url(#hudStarGrad)" stroke="#b45309" stroke-width="1.2" stroke-linejoin="round"/>
                     <defs>
-                      <linearGradient id="vpBodyGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stop-color="#ffffff"/>
-                        <stop offset="55%" stop-color="#f1f5f9"/>
-                        <stop offset="100%" stop-color="#cbd5e1"/>
-                      </linearGradient>
-                      <linearGradient id="vpNoseGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stop-color="#ff7b54"/>
-                        <stop offset="100%" stop-color="#ea380c"/>
-                      </linearGradient>
-                      <linearGradient id="vpFinGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-                        <stop offset="0%" stop-color="#38bdf8"/>
-                        <stop offset="100%" stop-color="#1d4ed8"/>
-                      </linearGradient>
-                      <linearGradient id="vpWinGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stop-color="#bae6fd"/>
-                        <stop offset="100%" stop-color="#38bdf8"/>
-                      </linearGradient>
-                      <linearGradient id="vpFlameOuter" x1="0%" y1="0%" x2="0%" y2="100%">
+                      <linearGradient id="hudStarGrad" x1="0" y1="0" x2="0" y2="1">
                         <stop offset="0%" stop-color="#fef08a"/>
+                        <stop offset="100%" stop-color="#f59e0b"/>
+                      </linearGradient>
+                    </defs>
+                  </svg>
+                  <strong id="home-hud-stars">0</strong>
+                </button>
+                <button type="button" class="s3d-pill s3d-pill--streak" data-tab="cabin" aria-label="查看连续航行天数">
+                  <svg class="s3d-svg-ico" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12.6 2.5c.4 3.4-2.1 5.1-3.3 7.1-1.3 2.1-1.1 4.6.4 6.4 1.3 1.5 3.6 2.2 5.6 1.3 2.8-1.2 3.9-4.7 2.8-7.7-.6-1.6-1.8-2.9-2.2-4.6-.4 1.3-1.1 2.2-2.1 2.6.6-1.7.3-3.6-1.2-5.1z" fill="url(#hudFlameGrad)"/>
+                    <path d="M12 21c-3.7 0-6.5-2.7-6.5-6.3 0-2.5 1.4-4.7 3.3-6.6 1.4-1.4 2.7-3 3.2-5.1 2.2 1.6 3.5 4 3.3 6.3 1-.7 1.6-1.6 1.8-2.8 1.5 1.7 2.4 4.1 2.4 6.5 0 4.6-3.2 8-7.5 8z" fill="url(#hudFlameGrad)" opacity="0.92"/>
+                    <path d="M12 19.2c-1.8 0-3.1-1.3-3.1-3 0-1.4.9-2.7 2.2-3.9.9 1.1 2.5 2 2.9 3.6.3 1.8-.6 3.3-2 3.3z" fill="#fef08a"/>
+                    <defs>
+                      <linearGradient id="hudFlameGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#fde047"/>
                         <stop offset="55%" stop-color="#fb923c"/>
                         <stop offset="100%" stop-color="#ef4444"/>
                       </linearGradient>
                     </defs>
-                    <!-- 发射台底部软云烟团 -->
-                    <g class="vp-smoke-group">
-                      <circle cx="76" cy="202" r="17" fill="#ffffff" opacity="0.22"/>
-                      <circle cx="110" cy="206" r="22" fill="#ffffff" opacity="0.28"/>
-                      <circle cx="144" cy="202" r="17" fill="#ffffff" opacity="0.22"/>
-                    </g>
-                    <!-- 火箭整体摇摆/冲天组 -->
-                    <g class="vp-rocket-craft">
-                      <!-- 动态双层推进火焰 -->
-                      <g class="vp-flame-group">
-                        <path d="M90 162 Q110 226 130 162 Z" fill="url(#vpFlameOuter)"/>
-                        <path d="M98 162 Q110 202 122 162 Z" fill="#fef9c3"/>
-                      </g>
-                      <!-- 底部喷口 -->
-                      <path d="M92 152 L128 152 L134 166 L86 166 Z" fill="#334155" stroke="#0f172a" stroke-width="3" stroke-linejoin="round"/>
-                      <!-- 左右流线大尾翼 -->
-                      <path d="M74 114 C50 126 42 152 48 172 L78 152 Z" fill="url(#vpFinGrad)" stroke="#1e3a8a" stroke-width="3.2" stroke-linejoin="round"/>
-                      <path d="M146 114 C170 126 178 152 172 172 L142 152 Z" fill="url(#vpFinGrad)" stroke="#1e3a8a" stroke-width="3.2" stroke-linejoin="round"/>
-                      <!-- 胖乎乎 3D 玩具火箭机身 -->
-                      <path d="M110 18 C144 48 156 96 146 154 L74 154 C64 96 76 48 110 18 Z" fill="url(#vpBodyGrad)" stroke="#1e293b" stroke-width="3.5" stroke-linejoin="round"/>
-                      <!-- 机身红橙色鼻锥 -->
-                      <path d="M110 18 C127 33 137 50 142 66 L78 66 C83 50 93 33 110 18 Z" fill="url(#vpNoseGrad)" stroke="#9a3412" stroke-width="3" stroke-linejoin="round"/>
-                      <!-- 机身金色能量腰带 -->
-                      <rect x="74" y="132" width="72" height="12" rx="6" fill="#fbbf24" stroke="#b45309" stroke-width="2.5"/>
-                      <!-- 机身左高光（3D 黏土反光感） -->
-                      <path d="M88 76 C84 96 84 112 87 124" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" opacity="0.85"/>
-                      <!-- 透明大舷窗 + 开心小飞船笑脸 -->
-                      <circle cx="110" cy="98" r="24" fill="#fef3c7" stroke="#f59e0b" stroke-width="4.5"/>
-                      <circle cx="110" cy="98" r="19" fill="url(#vpWinGrad)"/>
-                      <circle cx="102" cy="90" r="4.5" fill="#ffffff" opacity="0.7"/>
-                      <!-- 眨眼开心表情 -->
-                      <circle cx="103" cy="96" r="2.6" fill="#0f172a"/>
-                      <circle cx="117" cy="96" r="2.6" fill="#0f172a"/>
-                      <path d="M103 103 Q110 110 117 103" fill="none" stroke="#0f172a" stroke-width="2.6" stroke-linecap="round"/>
-                      <circle cx="98" cy="102" r="2.5" fill="#fb7185" opacity="0.65"/>
-                      <circle cx="122" cy="102" r="2.5" fill="#fb7185" opacity="0.65"/>
-                    </g>
                   </svg>
-                  <span class="vp-ship-skin-badge" id="voyage-ship-ico" aria-hidden="true">🚀</span>
-                  <span class="vp-tap-hint" id="vp-tap-hint">👆 点火箭也能飞!</span>
+                  <strong id="home-hud-streak">0</strong>
                 </button>
               </div>
 
-              <!-- 右/下区：小船长宣言 + 两颗漂浮航点星球 + 巨型 3D 玩具果冻点火发射钮！ -->
-              <div class="vp-control-panel">
-                <div class="voyage-copy">
-                  <span class="voyage-day-tag" id="voyage-day-tag">🌠 今日航程 · 思维冲刺日</span>
-                  <h2 id="home-heading">小船长，准备点火发射！</h2>
-                  <p class="voyage-theme-line" id="voyage-theme-line">🌠 彗星快艇港 ➔ 🧩 童话应用星</p>
-                </div>
-
-                <!-- 两颗星际航点节点 -->
-                <div class="voyage-legs-track" aria-label="今日两小站航程进度">
-                  <div class="voyage-leg-pill" id="voyage-leg1-pill">
-                    <span class="vlp-badge" id="voyage-leg1-status">第 1 站 · 待启航</span>
-                    <strong id="voyage-leg1-title">⚡ 能源充能 · 10 题</strong>
-                    <small id="voyage-leg1-sub">20以内进位加 + 变式</small>
-                  </div>
-                  <span class="voyage-leg-arrow" aria-hidden="true">➔</span>
-                  <div class="voyage-leg-pill" id="voyage-leg2-pill">
-                    <span class="vlp-badge" id="voyage-leg2-status">第 2 站 · 待降落</span>
-                    <strong id="voyage-leg2-title">🧩 思维探宝 · 5 关</strong>
-                    <small id="voyage-leg2-sub">四大板块全能探险</small>
-                  </div>
-                </div>
-
-                <p class="voyage-tomorrow-line" id="voyage-tomorrow-line">✨ 两站自动串联，玩完即刻点亮今日星际印章！</p>
-
-                <!-- 巨型 3D 黏土果冻点火发射按钮（带流光扫射 + 实体按压回弹 + 发射特效！） -->
-                <button type="button" class="voyage-launch-btn" id="btn-voyage-launch">
-                  <span class="vlb-sheen" aria-hidden="true"></span>
-                  <span class="vlb-ico" aria-hidden="true">🔥</span>
-                  <span class="vlb-text" id="voyage-launch-label">点火发射！第 1 站充能</span>
-                  <span class="vlb-go" aria-hidden="true">🚀</span>
+              <div class="space3d-hud-right">
+                <button type="button" class="s3d-icon-btn" id="btn-home-sound" aria-label="切换音效开关" title="音效开关">
+                  <svg class="s3d-svg-ico s3d-ico-sound-on" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4.5 9.5h3.8l5-4.2v13.4l-5-4.2H4.5a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1z" fill="currentColor"/>
+                    <path d="M16.4 8.5a5 5 0 0 1 0 7M18.9 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                  </svg>
+                  <svg class="s3d-svg-ico s3d-ico-sound-off" viewBox="0 0 24 24" aria-hidden="true" hidden>
+                    <path d="M4.5 9.5h3.8l5-4.2v13.4l-5-4.2H4.5a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1z" fill="currentColor"/>
+                    <path d="M16.2 9.2l4.6 5.6M20.8 9.2l-4.6 5.6" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
+                  </svg>
+                </button>
+                <button type="button" class="s3d-icon-btn" id="btn-home-motion" aria-label="暂停宇宙动画" title="暂停或继续动画">
+                  <svg class="s3d-svg-ico s3d-ico-pause" viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="6.5" y="5.5" width="4" height="13" rx="1.6" fill="currentColor"/>
+                    <rect x="13.5" y="5.5" width="4" height="13" rx="1.6" fill="currentColor"/>
+                  </svg>
+                  <svg class="s3d-svg-ico s3d-ico-play" viewBox="0 0 24 24" aria-hidden="true" hidden>
+                    <path d="M8 5.6v12.8L18.6 12 8 5.6z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                  </svg>
+                </button>
+                <button type="button" class="s3d-icon-btn s3d-icon-btn--parent" id="btn-home-parent" data-tab="parent" aria-label="进入家长工作台" title="家长工作台">
+                  <svg class="s3d-svg-ico" viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="5" y="10.5" width="14" height="9.5" rx="3" fill="currentColor" opacity="0.92"/>
+                    <path d="M8.2 10.5V7.8a3.8 3.8 0 0 1 7.6 0v2.7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+                    <circle cx="12" cy="15.2" r="1.5" fill="#0f172a"/>
+                  </svg>
                 </button>
               </div>
             </div>
-          </div>
 
-          <!-- 底部太空舱 4 颗 3D 软糖功能键 -->
-          <div class="voyage-dock" role="navigation" aria-label="更多星际功能">
-            <button type="button" class="vdock-btn vdock-btn--cabin" data-tab="cabin">
-              <span aria-hidden="true">🪐</span>
-              <span id="home-cabin-meta">太空舱</span>
-            </button>
-            <button type="button" class="vdock-btn vdock-btn--learn" data-tab="learn">
-              <span aria-hidden="true">🧠</span>
-              <span id="home-secrets-meta">秘籍 0/8</span>
-            </button>
-            <button type="button" class="vdock-btn vdock-btn--arith" data-home-page="arith">
-              <span aria-hidden="true">⚡</span>
-              <span>算术选关</span>
-            </button>
-            <button type="button" class="vdock-btn vdock-btn--comp" data-home-page="comp">
-              <span aria-hidden="true">🧩</span>
-              <span>综合选关</span>
-            </button>
+            <!-- 随 3D 能量晶球实时同步的两站浮标（⚡ 10 算术充能 & 🧩 5 综合探宝，零说明废话！） -->
+            <div class="space3d-orbs-layer">
+              <button type="button" class="s3d-orb s3d-orb--leg1 is-current" id="space3d-orb-leg1" aria-label="第 1 站算术充能 10 题">
+                <span class="s3d-orb-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><path d="M13.4 2.5L5.2 13h6.1l-1 8.5L18.8 11h-6.1l.7-8.5z" fill="currentColor"/></svg>
+                </span>
+                <span class="s3d-orb-val" id="s3d-leg1-val">10</span>
+              </button>
+              <button type="button" class="s3d-orb s3d-orb--leg2" id="space3d-orb-leg2" aria-label="第 2 站综合探宝 5 关">
+                <span class="s3d-orb-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><path d="M10.2 3.5a2.3 2.3 0 0 1 4.5.7V6h3.3a2 2 0 0 1 2 2v3.2h-1.6a2.3 2.3 0 1 0 0 4.6H20V19a2 2 0 0 1-2 2h-3.4v-1.7a2.3 2.3 0 1 0-4.6 0V21H6.5a2 2 0 0 1-2-2v-3.5h1.8a2.3 2.3 0 1 0 0-4.6H4.5V8a2 2 0 0 1 2-2h3.7V4.2z" fill="currentColor"/></svg>
+                </span>
+                <span class="s3d-orb-val" id="s3d-leg2-val">5</span>
+              </button>
+            </div>
+
+            <!-- 底部主控制区：超大 3D 果冻点火按钮 + 极简 4 键玻璃底栏 -->
+            <div class="space3d-bottom-ui">
+              <h2 id="home-heading" class="visually-hidden">数学小飞船 3D 太空探索</h2>
+              <p id="home-progress-line" class="visually-hidden"></p>
+
+              <div class="s3d-launch-wrap">
+                <span class="s3d-launch-aura" aria-hidden="true"></span>
+                <button type="button" class="s3d-launch-btn" id="btn-voyage-launch">
+                  <span class="s3d-launch-sheen" aria-hidden="true"></span>
+                  <svg class="s3d-launch-rocket" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M14.2 3.2c2.9-.5 5.4-.1 6.3.8.9.9 1.3 3.4.8 6.3-.6 3.2-2.6 6-5.2 8.2l-1.3 1.1-3.1-3.1-2.6 2.6-3.2-3.2 2.6-2.6-3.1-3.1 1.1-1.3c2.2-2.6 5-4.6 7.7-5.7z" fill="currentColor"/>
+                    <circle cx="15.2" cy="8.8" r="2" fill="#ff7a1a"/>
+                    <path d="M5.2 15.6c-1.5.5-2.5 1.8-2.7 3.7 1.9-.2 3.2-1.2 3.7-2.7l-1-1z" fill="#fef08a"/>
+                  </svg>
+                  <span class="s3d-launch-text" id="voyage-launch-label">点火出发</span>
+                </button>
+              </div>
+
+              <nav class="s3d-dock" aria-label="快捷功能栏">
+                <button type="button" class="s3d-dock-btn" data-home-page="arith" aria-label="算术选关">
+                  <svg class="s3d-dock-ico" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M13.4 2.5L5.2 13h6.1l-1 8.5L18.8 11h-6.1l.7-8.5z" fill="currentColor"/>
+                  </svg>
+                  <span>算术</span>
+                </button>
+                <button type="button" class="s3d-dock-btn" data-home-page="comp" aria-label="综合思维选关">
+                  <svg class="s3d-dock-ico" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M10.2 3.5a2.3 2.3 0 0 1 4.5.7V6h3.3a2 2 0 0 1 2 2v3.2h-1.6a2.3 2.3 0 1 0 0 4.6H20V19a2 2 0 0 1-2 2h-3.4v-1.7a2.3 2.3 0 1 0-4.6 0V21H6.5a2 2 0 0 1-2-2v-3.5h1.8a2.3 2.3 0 1 0 0-4.6H4.5V8a2 2 0 0 1 2-2h3.7V4.2z" fill="currentColor"/>
+                  </svg>
+                  <span>综合</span>
+                </button>
+                <button type="button" class="s3d-dock-btn" data-tab="cabin" aria-label="太空舱与飞船">
+                  <svg class="s3d-dock-ico" viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="12" r="5.4" fill="currentColor"/>
+                    <ellipse cx="12" cy="12" rx="10.2" ry="3.4" transform="rotate(-24 12 12)" fill="none" stroke="currentColor" stroke-width="2.1"/>
+                  </svg>
+                  <span>飞船</span>
+                </button>
+                <button type="button" class="s3d-dock-btn" data-tab="learn" aria-label="数学秘籍">
+                  <svg class="s3d-dock-ico" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4.5 5.5A2.5 2.5 0 0 1 7 3h11.5a1 1 0 0 1 1 1v15.5a1 1 0 0 1-1 1H7a2.5 2.5 0 0 1-2.5-2.5v-12.5z" fill="currentColor" opacity="0.9"/>
+                    <path d="M12 6.8l1.1 2.4 2.6.4-1.9 1.8.5 2.6L12 12.7 9.7 14l.5-2.6-1.9-1.8 2.6-.4L12 6.8z" fill="#172554"/>
+                  </svg>
+                  <span>秘籍</span>
+                </button>
+              </nav>
+            </div>
           </div>
-          <p id="home-progress-line" class="visually-hidden"></p>
         </div>
 
         <!-- 第 2 页 A：算术自由选关页（一页全显示，零上下滑动） -->
@@ -2003,15 +2019,16 @@
     </div>
   </dialog>
 
-  <script defer src="math-engine.js?v=20261230q"></script>
-  <script defer src="svg-helpers.js?v=20261230q"></script>
-  <script defer src="exam-svg.js?v=20261230q"></script>
-  <script defer src="exam-engine.js?v=20261230q"></script>
-  <script defer src="coach-stage.js?v=20261230q"></script>
-  <script defer src="comprehensive-hub.js?v=20261230q"></script>
-  <script defer src="reminder.js?v=20261230q"></script>
-  <script defer src="api-client.js?v=20261230q"></script>
-  <script defer src="learn-hub.js?v=20261230q"></script>
-  <script defer src="app.js?v=20261230q"></script>
+  <script defer src="math-engine.js?v=20261230r"></script>
+  <script defer src="svg-helpers.js?v=20261230r"></script>
+  <script defer src="exam-svg.js?v=20261230r"></script>
+  <script defer src="exam-engine.js?v=20261230r"></script>
+  <script defer src="coach-stage.js?v=20261230r"></script>
+  <script defer src="comprehensive-hub.js?v=20261230r"></script>
+  <script defer src="reminder.js?v=20261230r"></script>
+  <script defer src="api-client.js?v=20261230r"></script>
+  <script defer src="learn-hub.js?v=20261230r"></script>
+  <script type="module" src="space-3d.js?v=20261230r"></script>
+  <script defer src="app.js?v=20261230r"></script>
 </body>
 </html>
