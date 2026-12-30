@@ -82,6 +82,8 @@ _rate_buckets: dict[str, list[float]] = {}
 _tutor_cache_lock = threading.Lock()
 _tutor_cache: dict[str, dict[str, Any]] = {}
 MAX_TUTOR_CACHE = 180
+_tts_inflight_lock = threading.Lock()
+_tts_inflight_events: dict[str, threading.Event] = {}
 _cached_key: str | None = None
 
 
@@ -287,6 +289,23 @@ def synthesize_teacher_tts(text: str, style: str = "read") -> bytes:
         except OSError:
             pass
 
+    # 同文本并发去重：若预热请求正在生成同一段音频，直接等待其落盘后秒回，避免重复调 Gemini 与双倍耗时
+    wait_event: threading.Event | None = None
+    with _tts_inflight_lock:
+        if cache_hash in _tts_inflight_events:
+            wait_event = _tts_inflight_events[cache_hash]
+        else:
+            _tts_inflight_events[cache_hash] = threading.Event()
+    if wait_event is not None:
+        wait_event.wait(timeout=18.0)
+        if cache_path.exists():
+            try:
+                return cache_path.read_bytes()
+            except OSError:
+                pass
+        with _tts_inflight_lock:
+            _tts_inflight_events[cache_hash] = threading.Event()
+
     style_prompts = {
         "read": "请用温柔、耐心、发音标准清晰、语速略慢的小学一年级女老师语气，直接朗读下面这段内容，不要增加任何多余的字：",
         "coach": "请用亲切温柔、带着鼓励笑意的小学一年级女老师语气，像给 6 岁小朋友讲小秘密一样清晰朗读下面这段讲解，不要增减文字：",
@@ -310,33 +329,38 @@ def synthesize_teacher_tts(text: str, style: str = "read") -> bytes:
     # 全场景优先走极速 Flash TTS（实测 2~4s 出声，远快于 Pro 的 13s+，并永久落盘缓存实现二次 <50ms 秒播）
     tts_chain = (TTS_FAST_MODEL, TTS_HIGH_MODEL)
     last_err: Exception | None = None
-    for model in tts_chain:
-        try:
-            resp = _gemini_post(model, payload, timeout=14)
-            cands = resp.get("candidates") or []
-            parts = (cands[0].get("content") or {}).get("parts") or [] if cands else []
-            for p in parts:
-                inline = p.get("inlineData")
-                if inline and inline.get("data"):
-                    raw_audio = base64.b64decode(inline["data"])
-                    mime = str(inline.get("mimeType") or "").lower()
-                    if "wav" in mime:
-                        wav_bytes = raw_audio
-                    else:
-                        rate_m = re.search(r"rate=(\d+)", mime)
-                        sr = int(rate_m.group(1)) if rate_m else 24000
-                        wav_bytes = _pcm16_to_wav(raw_audio, sample_rate=sr)
-                    try:
-                        cache_path.write_bytes(wav_bytes)
-                        _prune_tts_cache()
-                    except OSError:
-                        pass
-                    return wav_bytes
-        except Exception as exc:
-            last_err = exc
-            continue
-
-    raise RuntimeError(f"语音生成暂时不可用: {last_err}")
+    try:
+        for model in tts_chain:
+            try:
+                resp = _gemini_post(model, payload, timeout=14)
+                cands = resp.get("candidates") or []
+                parts = (cands[0].get("content") or {}).get("parts") or [] if cands else []
+                for p in parts:
+                    inline = p.get("inlineData")
+                    if inline and inline.get("data"):
+                        raw_audio = base64.b64decode(inline["data"])
+                        mime = str(inline.get("mimeType") or "").lower()
+                        if "wav" in mime:
+                            wav_bytes = raw_audio
+                        else:
+                            rate_m = re.search(r"rate=(\d+)", mime)
+                            sr = int(rate_m.group(1)) if rate_m else 24000
+                            wav_bytes = _pcm16_to_wav(raw_audio, sample_rate=sr)
+                        try:
+                            cache_path.write_bytes(wav_bytes)
+                            _prune_tts_cache()
+                        except OSError:
+                            pass
+                        return wav_bytes
+            except Exception as exc:
+                last_err = exc
+                continue
+        raise RuntimeError(f"语音生成暂时不可用: {last_err}")
+    finally:
+        with _tts_inflight_lock:
+            ev = _tts_inflight_events.pop(cache_hash, None)
+            if ev:
+                ev.set()
 
 
 def generate_kid_tutor(
