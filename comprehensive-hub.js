@@ -1208,7 +1208,9 @@
       fbEl.className = 'comp-feedback';
 
       const coachBox = $('#comp-coach-box');
-      coachBox.hidden = true;
+      if (coachBox) coachBox.hidden = false;
+      const helpDlg = $('#comp-help-dialog');
+      if (helpDlg && helpDlg.open) helpDlg.close();
       const aiReply = $('#comp-ai-reply');
       if (aiReply) aiReply.hidden = true;
       ctx.lastWrongLabel = '';
@@ -1226,10 +1228,13 @@
 
       if (ctx.autoSpeak) {
         speak(q.speakText || q.prompt);
+      } else if (global.ApiClient && typeof global.ApiClient.prefetchAiTts === 'function') {
+        // 静默预热当前题语音缓存，点「🔊 读题」时秒出声
+        global.ApiClient.prefetchAiTts(q.speakText || q.prompt, 'read');
       }
     }
 
-    function openCoach(autoExplodeCube = false) {
+    function openCoach(autoExplodeCube = false, openDialog = true) {
       const q = ctx.questions[ctx.idx];
       if (!q) return;
       ctx.usedCoach = true;
@@ -1254,20 +1259,32 @@
         `;
       }
 
-      const coachBox = $('#comp-coach-box');
       $('#comp-coach-title').textContent = `💡 ${q.coachTitle}`;
       $('#comp-coach-text').textContent = q.coachText;
       const cVis = $('#comp-coach-visual');
-      if (q.coachVisualHtml && !q.interactiveCubeVoxels) {
+      if (q.interactiveCubeVoxels) {
+        const explodedSvg = global.ExamSvg.renderCubePileInteractiveSVG(q.interactiveCubeVoxels, 20, {
+          explode: true,
+          showLayerCount: true,
+        });
+        cVis.innerHTML = explodedSvg;
+        cVis.hidden = false;
+      } else if (q.coachVisualHtml) {
         cVis.innerHTML = q.coachVisualHtml;
         cVis.hidden = false;
       } else {
         cVis.innerHTML = '';
         cVis.hidden = true;
       }
-      coachBox.hidden = false;
       refreshAiStripVisibility();
       $('#btn-comp-similar').hidden = false;
+
+      if (openDialog) {
+        const helpDlg = $('#comp-help-dialog');
+        if (helpDlg && !helpDlg.open) {
+          helpDlg.showModal();
+        }
+      }
     }
 
     function markCorrect(extraMsg = '') {
@@ -1295,9 +1312,8 @@
       $('#btn-comp-similar').hidden = false;
       const coachBtn = $('#btn-comp-coach');
       if (coachBtn) {
-        const coachOpen = !$('#comp-coach-box')?.hidden;
-        coachBtn.hidden = coachOpen;
-        if (!coachOpen) coachBtn.textContent = '💡 看图解思路';
+        coachBtn.hidden = false;
+        coachBtn.textContent = '💡 看图解';
       }
     }
 
@@ -1335,8 +1351,9 @@
         playSfx('wrong');
         const fbEl = $('#comp-feedback');
         fbEl.className = 'comp-feedback is-err';
-        fbEl.textContent = '🧭 位置差了一点哦！看看下面的反向方位翻译提示，再点一次！';
-        openCoach(false);
+        fbEl.textContent = `🧭 差一点！${q.coachTitle}，绿色虚线格就是目标哦！`;
+        // 九宫格直接在格子里高亮目标格，不弹遮挡弹窗，点「💡 不会，教教我」可看完整图解
+        openCoach(false, false);
       }
     }
 
@@ -1483,6 +1500,14 @@
     });
 
     $('#btn-comp-similar')?.addEventListener('click', () => {
+      const q = ctx.questions[ctx.idx];
+      playSfx('tap');
+      if (q) startSession(q.kindKey);
+    });
+
+    $('#btn-comp-help-similar')?.addEventListener('click', () => {
+      const helpDlg = $('#comp-help-dialog');
+      if (helpDlg && helpDlg.open) helpDlg.close();
       const q = ctx.questions[ctx.idx];
       playSfx('tap');
       if (q) startSession(q.kindKey);

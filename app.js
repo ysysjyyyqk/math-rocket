@@ -100,6 +100,8 @@
   attachLightDismissFallback(paperReviewDialogEl);
   const photoScanDialogEl = $('#photo-scan-dialog');
   attachLightDismissFallback(photoScanDialogEl);
+  const compHelpDialogEl = $('#comp-help-dialog');
+  attachLightDismissFallback(compHelpDialogEl);
 
   if (dialogEl) {
     dialogEl.addEventListener('close', () => {
@@ -138,16 +140,35 @@
   const PARENT_TABS = new Set(['parent-home', 'parent-ai', 'print', 'exam', 'diagnosis', 'reminder']);
   let lastParentTab = 'parent-home';
 
+  function renderHomeView() {
+    const todayProg = MathEngine.getTodayGoalProgress(state);
+    const stars = state.totalGoldStars || 0;
+    const learnedCnt = Array.isArray(state.learnedSecrets) ? state.learnedSecrets.length : 0;
+    const lineEl = $('#home-progress-line');
+    if (lineEl) {
+      lineEl.textContent = todayProg.done
+        ? `🎉 今日任务已完成（${todayProg.online} 题）· 累计 ${stars} ⭐ 纯金星！随时再挑战一项吧`
+        : `今日已练 ${todayProg.online} / ${todayProg.goal} 题 · 进入练习自动开启纯净专注模式 ✨`;
+    }
+    const secMeta = $('#home-secrets-meta');
+    if (secMeta) secMeta.textContent = `已掌握 ${learnedCnt} / 8 招 · 动画看懂告别掰手指`;
+    const cabMeta = $('#home-cabin-meta');
+    if (cabMeta) cabMeta.textContent = `累计 ${stars} ⭐ 纯金星 · 飞船换装与贴纸簿`;
+  }
+
   function switchTab(tabName) {
-    let target = tabName;
+    let target = tabName || 'home';
     if (target === 'parent') {
       target = lastParentTab || 'parent-home';
     }
     const isParent = PARENT_TABS.has(target);
     if (isParent) lastParentTab = target;
+    const isFocusView = target === 'practice' || target === 'comprehensive';
 
+    document.body.classList.toggle('view-home', target === 'home');
     document.body.classList.toggle('view-practice', target === 'practice');
     document.body.classList.toggle('view-comprehensive', target === 'comprehensive');
+    document.body.classList.toggle('is-focus-view', isFocusView);
     document.body.classList.toggle('is-parent-mode', isParent);
     document.body.classList.toggle('print-target-exam', target === 'exam');
     document.body.classList.toggle('print-target-ai', target === 'parent-ai');
@@ -163,11 +184,8 @@
     const goAiBtn = $('#btn-parent-go-ai');
     if (goAiBtn) goAiBtn.hidden = !isParent || target === 'parent-ai';
 
-    $$('.tab-btn').forEach((btn) => {
-      const active = isParent ? (btn.dataset.tab === 'parent') : (btn.dataset.tab === target);
-      btn.classList.toggle('is-active', active);
-      btn.setAttribute('aria-pressed', String(active));
-    });
+    const headerParentBtn = $('#btn-header-parent');
+    if (headerParentBtn) headerParentBtn.classList.toggle('is-active', isParent);
 
     $$('.psub-btn').forEach((btn) => {
       const active = isParent && btn.dataset.parentTab === target;
@@ -181,7 +199,9 @@
       panel.classList.toggle('is-active', active);
     });
 
-    if (target === 'cabin') {
+    if (target === 'home') {
+      renderHomeView();
+    } else if (target === 'cabin') {
       renderCabinView();
     } else if (target === 'parent-home') {
       renderParentHome();
@@ -3466,14 +3486,39 @@
   /* ==================== 绑定所有事件监听器 ==================== */
 
   function bindEvents() {
-    // 顶部 Tab 切换 + 家长区次导航
-    $$('.tab-btn').forEach((btn) => {
-      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    // 通用视图切换 + 首页启动菜单 + 家长区次导航
+    $$('[data-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ReminderKit.playSound('tap', state.soundEnabled);
+        switchTab(btn.dataset.tab);
+      });
+    });
+    $('#btn-brand-home')?.addEventListener('click', () => {
+      ReminderKit.playSound('tap', state.soundEnabled);
+      switchTab('home');
+    });
+    $$('[data-home-practice]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const stg = btn.dataset.homePractice || 'daily';
+        const sel = $('#quiz-stage-select');
+        if (sel) sel.value = stg;
+        ReminderKit.playSound('tap', state.soundEnabled);
+        switchTab('practice');
+        startQuizSession();
+      });
+    });
+    $$('[data-home-comp]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mod = btn.dataset.homeComp || 'all';
+        ReminderKit.playSound('tap', state.soundEnabled);
+        switchTab('comprehensive');
+        if (compHubApi) compHubApi.selectModule(mod);
+      });
     });
     $$('.psub-btn').forEach((btn) => {
       btn.addEventListener('click', () => switchTab(btn.dataset.parentTab));
     });
-    $('#btn-exit-parent')?.addEventListener('click', () => switchTab('practice'));
+    $('#btn-exit-parent')?.addEventListener('click', () => switchTab('home'));
     $('#btn-parent-review')?.addEventListener('click', openPaperReviewDialog);
     $('#btn-parent-flashcard')?.addEventListener('click', () => openFlashcardDialog($('#quiz-stage-select').value));
     $('#header-streak')?.addEventListener('click', () => switchTab('cabin'));
@@ -4072,7 +4117,7 @@
     $$('.theme-pill').forEach((btn) => {
       btn.addEventListener('click', () => applyKidTheme(btn.dataset.kidTheme));
     });
-    $('#btn-kid-focus').addEventListener('click', () => setKidFocusMode(!quiz.focusMode));
+    $('#btn-kid-focus')?.addEventListener('click', () => setKidFocusMode(!quiz.focusMode));
     $('#btn-kid-focus-m')?.addEventListener('click', () => setKidFocusMode(!quiz.focusMode));
     $('#btn-theme-cycle')?.addEventListener('click', () => {
       const order = ['sky', 'meadow', 'space'];
@@ -4434,6 +4479,7 @@
     renderReminderUI();
     renderCheckinWall();
     updatePaperTimerUI();
+    switchTab('home');
 
     if (ApiClient) {
       const cloudInfo = await ApiClient.initCloud();

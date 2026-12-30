@@ -14,37 +14,19 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
-  <link rel="stylesheet" href="styles.css?v=20261230f">
+  <link rel="stylesheet" href="styles.css?v=20261230g">
 </head>
-<body class="view-practice">
-  <!-- 顶部主导航栏（打印时自动隐藏；默认呈现极简儿童空间，成人工具收拢进家长区） -->
+<body class="view-home">
+  <!-- 极简顶栏（仅在首页菜单/秘籍/太空舱/家长模式显示；进入做题专注模式时自动完全隐藏！） -->
   <header class="app-header no-print">
     <div class="header-inner">
       <div class="brand">
-        <button type="button" class="brand-icon brand-icon--btn" id="btn-brand-planets" aria-label="进入我的太空舱" title="进入我的太空舱与飞船换装">🚀</button>
+        <button type="button" class="brand-icon brand-icon--btn" id="btn-brand-home" aria-label="返回首页菜单" title="返回首页菜单">🚀</button>
         <div class="brand-copy">
           <h1>数学小飞船</h1>
-          <p class="brand-sub">小学数学 · 算术与思维双提升</p>
+          <p class="brand-sub">小学数学 · 算术与思维专注训练</p>
         </div>
       </div>
-
-      <nav class="main-tabs" aria-label="功能模块切换">
-        <button type="button" class="tab-btn tab-btn--hero is-active" data-tab="practice" aria-pressed="true" aria-label="算术练习闯关">
-          <span aria-hidden="true">⚡</span> 算术
-        </button>
-        <button type="button" class="tab-btn tab-btn--comp" data-tab="comprehensive" aria-pressed="false" aria-label="综合思维练习闯关">
-          <span aria-hidden="true">🧩</span> 综合
-        </button>
-        <button type="button" class="tab-btn" data-tab="learn" aria-pressed="false">
-          <span aria-hidden="true">🧠</span> 秘籍
-        </button>
-        <button type="button" class="tab-btn" data-tab="cabin" aria-pressed="false">
-          <span aria-hidden="true">🪐</span> 太空舱
-        </button>
-        <button type="button" class="tab-btn tab-btn--parent" data-tab="parent" aria-pressed="false">
-          <span aria-hidden="true">👨‍👩‍👧</span> 家长
-        </button>
-      </nav>
 
       <div class="header-badges">
         <button type="button" class="pill-stat" id="btn-sound-toggle" aria-label="切换音效开关">
@@ -54,6 +36,10 @@
         <button type="button" class="pill-stat pill-streak" id="header-streak" title="查看连续打卡与星际贴纸簿">
           <span aria-hidden="true">🔥</span>
           <span>连续 <strong id="streak-days">0</strong> 天</span>
+        </button>
+        <button type="button" class="pill-stat pill-parent-entry" id="btn-header-parent" data-tab="parent" aria-label="进入家长工作台">
+          <span aria-hidden="true">👨‍👩‍👧</span>
+          <span>家长</span>
         </button>
       </div>
     </div>
@@ -76,7 +62,7 @@
           <span id="header-avatar" aria-hidden="true">☁️</span>
           <span id="header-sync-label">开启云同步</span>
         </button>
-        <button type="button" class="btn btn-sm btn-ghost" id="btn-exit-parent">← 孩子模式</button>
+        <button type="button" class="btn btn-sm btn-ghost" id="btn-exit-parent">← 首页菜单</button>
       </div>
     </div>
   </nav>
@@ -93,6 +79,97 @@
   </div>
 
   <main class="app-main">
+    <!-- ==================== 视图 H：极简首页启动菜单（点哪项直接进入专注模式） ==================== -->
+    <section class="tab-panel is-active" id="panel-home" aria-labelledby="home-heading">
+      <div class="home-launcher">
+        <div class="home-welcome">
+          <h2 id="home-heading">今天想练哪一项？点一下马上开始！</h2>
+          <p id="home-progress-line">进入练习会自动开启全屏专注模式，只有题目零打扰 ✨</p>
+        </div>
+
+        <div class="home-main-grid">
+          <!-- 1. 算术闯关 -->
+          <div class="card home-entry-card home-entry-card--arith">
+            <div class="he-top">
+              <div class="he-title-wrap">
+                <span class="he-icon" aria-hidden="true">⚡</span>
+                <div>
+                  <h3>算术闯关</h3>
+                  <small>口算提速 · 1~12 关循序渐进</small>
+                </div>
+              </div>
+              <button type="button" class="btn btn-primary" data-home-practice="daily">🚀 开始今日 5 分钟</button>
+            </div>
+
+            <div class="he-chips" role="group" aria-label="选择算术关卡直接进入">
+              <button type="button" class="he-chip" data-home-practice="within10">第1关 10以内</button>
+              <button type="button" class="he-chip" data-home-practice="make10">第2关 凑十</button>
+              <button type="button" class="he-chip is-hot" data-home-practice="carry20">第3关 20进位 ⭐</button>
+              <button type="button" class="he-chip" data-home-practice="borrow20">第4关 20退位</button>
+              <button type="button" class="he-chip" data-home-practice="mix20">第5关 20混合</button>
+              <button type="button" class="he-chip" data-home-practice="unknown20">第6关 括号填空</button>
+              <button type="button" class="he-chip" data-home-practice="carry100">第11关 两位数进位</button>
+              <button type="button" class="he-chip" data-home-practice="borrow100">第12关 两位数退位</button>
+              <button type="button" class="he-chip" data-home-practice="adaptive">🎯 薄弱特训</button>
+            </div>
+          </div>
+
+          <!-- 2. 综合思维 -->
+          <div class="card home-entry-card home-entry-card--comp">
+            <div class="he-top">
+              <div class="he-title-wrap">
+                <span class="he-icon" aria-hidden="true">🧩</span>
+                <div>
+                  <h3>综合思维闯关</h3>
+                  <small>一年级四大模块 · 互动图解 + 读题</small>
+                </div>
+              </div>
+              <button type="button" class="btn btn-accent" data-home-comp="all">🧩 开始综合模拟</button>
+            </div>
+
+            <div class="he-diff-row" role="group" aria-label="选择综合难度">
+              <span class="he-diff-lbl">难度：</span>
+              <button type="button" class="chip-btn" data-comp-diff="basic" aria-pressed="false">⭐ 轻松</button>
+              <button type="button" class="chip-btn is-active" data-comp-diff="standard" aria-pressed="true">⭐⭐ 同步</button>
+              <button type="button" class="chip-btn" data-comp-diff="advanced" aria-pressed="false">⭐⭐⭐ 拔高</button>
+            </div>
+
+            <div class="he-chips" role="group" aria-label="选择综合思维模块直接进入">
+              <button type="button" class="he-chip" data-home-comp="num">🔢 数感与钟表</button>
+              <button type="button" class="he-chip" data-home-comp="space">🧱 图形与空间</button>
+              <button type="button" class="he-chip" data-home-comp="logic">🔍 规律与推理</button>
+              <button type="button" class="he-chip" data-home-comp="apply">📖 图式与应用</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 底部辅助功能入口：秘籍 / 太空舱 / 家长 -->
+        <div class="home-sub-grid">
+          <button type="button" class="home-sub-card" data-tab="learn">
+            <span class="hs-icon" aria-hidden="true">🧠</span>
+            <div>
+              <strong>口算提速秘籍</strong>
+              <small id="home-secrets-meta">8 大必杀招 · 动画看懂告别掰手指</small>
+            </div>
+          </button>
+          <button type="button" class="home-sub-card" data-tab="cabin">
+            <span class="hs-icon" aria-hidden="true">🪐</span>
+            <div>
+              <strong>我的太空舱</strong>
+              <small id="home-cabin-meta">飞船换装 · 14 天星际贴纸簿</small>
+            </div>
+          </button>
+          <button type="button" class="home-sub-card home-sub-card--parent" data-tab="parent">
+            <span class="hs-icon" aria-hidden="true">👨‍👩‍👧</span>
+            <div>
+              <strong>家长工作台 &amp; AI 出卷</strong>
+              <small>一键打印 A4 卷 · AI 定制题 · 学情热力图</small>
+            </div>
+          </button>
+        </div>
+      </div>
+    </section>
+
     <!-- ==================== 视图 0：家长端「⚡ 快捷首页」（一选即中，零学习成本） ==================== -->
     <section class="tab-panel" id="panel-parent-home" hidden aria-labelledby="parent-home-heading">
       <div class="phome-container">
@@ -676,6 +753,7 @@
       <div class="learn-container">
         <div class="section-intro learn-hero-bar">
           <div>
+            <button type="button" class="btn btn-sm btn-ghost back-home-btn" data-tab="home">← 返回首页菜单</button>
             <h2 id="learn-heading">🧠 口算提速秘籍 · 8 大必杀招</h2>
             <p>学会这 8 招，告别掰手指！点选任意一招看动画，再用右边「当场试 3 题」点亮你的招式徽章！</p>
           </div>
@@ -711,13 +789,14 @@
       </div>
     </section>
 
-    <!-- ==================== 视图 3：极简儿童平板闯关（默认首页） ==================== -->
-    <section class="tab-panel is-active" id="panel-practice" aria-labelledby="practice-heading">
+    <!-- ==================== 视图 3：极简儿童专注口算闯关（全屏零干扰） ==================== -->
+    <section class="tab-panel" id="panel-practice" hidden aria-labelledby="practice-heading">
       <div class="practice-layout practice-layout--clean">
-        <!-- 儿童平板友好：纯粹大字闯关舞台（去掉干扰项，保留核心功能） -->
+        <!-- 专注舞台：去掉全局导航，仅留极简返回菜单与当前题目 -->
         <div class="card quiz-card" id="quiz-card" data-theme="sky">
           <div class="quiz-topbar">
             <div class="quiz-title-group">
+              <button type="button" class="btn btn-sm btn-secondary focus-back-btn" id="btn-practice-home" data-tab="home" aria-label="返回首页菜单">← 菜单</button>
               <h2 id="practice-heading" class="visually-hidden">小飞船口算闯关</h2>
               <select id="quiz-stage-select" class="quiz-stage-select-lg" aria-label="选择闯关阶段">
                 <option value="daily">🌟 今日 5 分钟任务（3复习+7新题）</option>
@@ -736,14 +815,11 @@
                 <option value="adaptive">🎯 举一反三 · 智能特训</option>
               </select>
               <button type="button" class="btn btn-sm btn-primary" id="btn-quiz-start">
-                <span class="label-full">换一组(10题)</span>
+                <span class="label-full">换一组</span>
                 <span class="label-compact" aria-hidden="true">🔄</span>
               </button>
               <button type="button" class="btn btn-sm btn-secondary portrait-only-btn" id="btn-theme-cycle" aria-label="切换护眼背景主题">
                 <span id="theme-cycle-icon" aria-hidden="true">☁️</span>
-              </button>
-              <button type="button" class="btn btn-sm btn-accent portrait-only-btn" id="btn-kid-focus-m" aria-label="全屏专注">
-                <span aria-hidden="true">📱</span>
               </button>
             </div>
 
@@ -751,9 +827,6 @@
               <button type="button" class="btn btn-sm btn-planet" id="btn-open-planets" title="进入太空舱换飞船、看贴纸簿">
                 <span id="planet-chip-icon" aria-hidden="true">🌙</span>
                 <span id="planet-chip-text">0⭐</span>
-              </button>
-              <button type="button" class="btn btn-sm btn-accent" id="btn-kid-focus" aria-pressed="false">
-                <span aria-hidden="true">📱</span> <span id="kid-focus-label">全屏专注</span>
               </button>
             </div>
           </div>
@@ -858,45 +931,33 @@
       </div>
     </section>
 
-    <!-- ==================== 视图 3C：儿童端「🧩 综合练习」在线互动闯关 ==================== -->
+    <!-- ==================== 视图 3C：儿童端「🧩 综合练习」全屏专注闯关 ==================== -->
     <section class="tab-panel" id="panel-comprehensive" hidden aria-labelledby="comp-heading">
       <div class="comp-container">
-        <div class="comp-header-bar">
-          <div class="comp-mod-tabs" role="group" aria-label="选择综合思维练习模块">
-            <button type="button" class="comp-mod-btn is-active" data-comp-mod="all" aria-pressed="true">🌟 综合模拟</button>
-            <button type="button" class="comp-mod-btn" data-comp-mod="num" aria-pressed="false">🔢 数感与钟表</button>
-            <button type="button" class="comp-mod-btn" data-comp-mod="space" aria-pressed="false">🧱 图形与空间</button>
-            <button type="button" class="comp-mod-btn" data-comp-mod="logic" aria-pressed="false">🔍 规律与推理</button>
-            <button type="button" class="comp-mod-btn" data-comp-mod="apply" aria-pressed="false">📖 图式与应用</button>
-          </div>
-          <div class="comp-sub-controls">
-            <div class="comp-diff-pills" role="group" aria-label="选择闯关难度">
-              <button type="button" class="chip-btn" data-comp-diff="basic" aria-pressed="false">⭐ 轻松</button>
-              <button type="button" class="chip-btn is-active" data-comp-diff="standard" aria-pressed="true">⭐⭐ 同步</button>
-              <button type="button" class="chip-btn" data-comp-diff="advanced" aria-pressed="false">⭐⭐⭐ 拔高</button>
-            </div>
-            <button type="button" class="chip-btn" id="btn-comp-autospeak" aria-pressed="false" title="开启后每题自动语音朗读，不认识字也能独立做">
-              🔊 <span id="comp-autospeak-lbl">自动读题关</span>
-            </button>
-            <button type="button" class="btn btn-sm btn-secondary" id="btn-comp-restart">🔄 换一组</button>
-          </div>
-        </div>
-
         <div class="card comp-arena-card">
           <h2 id="comp-heading" class="visually-hidden">一年级数学综合思维在线闯关</h2>
 
-          <div class="rocket-track-wrap">
-            <div class="quiz-status-row">
+          <!-- 极简单行专注顶条：左返回菜单 + 中题目进度与星星 + 右换一组/自动读 -->
+          <div class="comp-focus-bar">
+            <div class="comp-focus-left">
+              <button type="button" class="btn btn-sm btn-secondary focus-back-btn" id="btn-comp-home" data-tab="home" aria-label="返回首页菜单">← 菜单</button>
               <span class="status-chip">🧩 <strong id="comp-index-text">第 1 / 8 题</strong></span>
-              <span class="star-collector" id="comp-star-row" aria-label="本轮已获星星"></span>
+            </div>
+            <span class="star-collector" id="comp-star-row" aria-label="本轮已获星星"></span>
+            <div class="comp-focus-right">
               <span class="tag tag-blue" id="comp-q-badge">🧱 图形与空间</span>
+              <button type="button" class="chip-btn comp-mini-btn" id="btn-comp-autospeak" aria-pressed="false" title="开启后每题自动语音朗读">
+                🔊 <span id="comp-autospeak-lbl">自动读关</span>
+              </button>
+              <button type="button" class="btn btn-sm btn-secondary comp-mini-btn" id="btn-comp-restart" title="换一组新题" aria-label="换一组新题">🔄</button>
             </div>
-            <div class="quiz-progress-bar">
-              <div class="quiz-progress-fill" id="comp-progress-fill" style="--pct: 0%;">
-                <span class="progress-rocket" aria-hidden="true">🚀</span>
-              </div>
-              <span class="progress-goal-static" aria-hidden="true">🏆</span>
+          </div>
+
+          <div class="quiz-progress-bar comp-slim-progress">
+            <div class="quiz-progress-fill" id="comp-progress-fill" style="--pct: 0%;">
+              <span class="progress-rocket" aria-hidden="true">🚀</span>
             </div>
+            <span class="progress-goal-static" aria-hidden="true">🏆</span>
           </div>
 
           <div class="comp-question-stage">
@@ -911,45 +972,9 @@
             <div class="comp-options" id="comp-options"></div>
             <div class="comp-feedback" id="comp-feedback" aria-live="polite"></div>
 
-            <!-- 互动图解教练区（支持 3D 积木分层拆开、时钟高亮、反向方位翻译、排队小人图） -->
-            <div class="comp-coach-box" id="comp-coach-box" hidden aria-live="polite">
-              <div class="comp-coach-head">
-                <strong id="comp-coach-title">💡 互动图解小老师</strong>
-                <button type="button" class="btn btn-sm btn-secondary" id="btn-comp-coach-speak">🔊 听老师讲</button>
-              </div>
-              <div class="comp-coach-visual" id="comp-coach-visual" hidden></div>
-              <p class="comp-coach-text" id="comp-coach-text"></p>
-
-              <!-- 第二层：Gemini AI 魔法小老师（故事讲题 / 一步步引导 / 按住语音提问；离线时自动隐藏） -->
-              <div class="comp-ai-strip" id="comp-ai-strip" hidden>
-                <div class="comp-ai-top">
-                  <span class="comp-ai-label">🦄 还是有点迷糊？请 Gemini 魔法小老师帮忙：</span>
-                  <div class="comp-ai-themes" role="group" aria-label="选择故事主题">
-                    <button type="button" class="ai-theme-pill is-active" data-ai-theme="lego">🧱 乐高</button>
-                    <button type="button" class="ai-theme-pill" data-ai-theme="dino">🦕 恐龙</button>
-                    <button type="button" class="ai-theme-pill" data-ai-theme="space">🚀 太空</button>
-                    <button type="button" class="ai-theme-pill" data-ai-theme="cat">🐱 小猫</button>
-                  </div>
-                </div>
-                <div class="comp-ai-btns">
-                  <button type="button" class="btn btn-sm btn-primary" id="btn-comp-ai-story">📖 换个故事讲</button>
-                  <button type="button" class="btn btn-sm btn-accent" id="btn-comp-ai-socratic">🪜 一步步带我算</button>
-                  <button type="button" class="btn btn-sm btn-secondary" id="btn-comp-ai-voice">🎤 语音问老师</button>
-                </div>
-                <div class="comp-ai-reply" id="comp-ai-reply" hidden aria-live="polite">
-                  <div class="comp-ai-reply-head">
-                    <strong id="comp-ai-reply-title">🦄 魔法小老师</strong>
-                    <button type="button" class="btn btn-sm btn-ghost" id="btn-comp-ai-replay">🔊 再听一遍</button>
-                  </div>
-                  <p class="comp-ai-reply-text" id="comp-ai-reply-text"></p>
-                  <small class="comp-ai-reply-tip" id="comp-ai-reply-tip"></small>
-                </div>
-              </div>
-            </div>
-
             <div class="comp-action-bar">
               <button type="button" class="btn btn-hint" id="btn-comp-coach">💡 不会，教教我</button>
-              <button type="button" class="btn btn-secondary" id="btn-comp-similar" hidden>🔁 再练一道同款题</button>
+              <button type="button" class="btn btn-secondary" id="btn-comp-similar" hidden>🔁 再练同款</button>
               <button type="button" class="btn btn-primary" id="btn-comp-next" hidden>下一题 ➔</button>
             </div>
           </div>
@@ -957,9 +982,63 @@
       </div>
     </section>
 
+    <!-- 综合练习「💡 图解小老师 & Gemini 魔法讲解」独立浮层弹窗（绝不挤压题目、绝不错位！） -->
+    <dialog id="comp-help-dialog" closedby="any" aria-labelledby="comp-coach-title">
+      <div class="dialog-content comp-help-dialog-content">
+        <div class="dialog-head">
+          <h1 id="comp-coach-title">💡 互动图解小老师</h1>
+          <div class="comp-help-head-acts">
+            <button type="button" class="btn btn-sm btn-secondary" id="btn-comp-coach-speak">🔊 听老师讲</button>
+            <form method="dialog">
+              <button type="submit" value="close" class="icon-close-btn" aria-label="关闭图解">✕</button>
+            </form>
+          </div>
+        </div>
+        <div class="comp-coach-box" id="comp-coach-box" aria-live="polite">
+          <div class="comp-coach-visual" id="comp-coach-visual" hidden></div>
+          <p class="comp-coach-text" id="comp-coach-text"></p>
+
+          <!-- 第二层：Gemini AI 魔法小老师（故事讲题 / 一步步引导 / 语音提问；离线时自动隐藏） -->
+          <div class="comp-ai-strip" id="comp-ai-strip" hidden>
+            <div class="comp-ai-top">
+              <span class="comp-ai-label">🦄 还是有点迷糊？请 Gemini 魔法小老师帮忙：</span>
+              <div class="comp-ai-themes" role="group" aria-label="选择故事主题">
+                <button type="button" class="ai-theme-pill is-active" data-ai-theme="lego">🧱 乐高</button>
+                <button type="button" class="ai-theme-pill" data-ai-theme="dino">🦕 恐龙</button>
+                <button type="button" class="ai-theme-pill" data-ai-theme="space">🚀 太空</button>
+                <button type="button" class="ai-theme-pill" data-ai-theme="cat">🐱 小猫</button>
+              </div>
+            </div>
+            <div class="comp-ai-btns">
+              <button type="button" class="btn btn-sm btn-primary" id="btn-comp-ai-story">📖 换个故事讲</button>
+              <button type="button" class="btn btn-sm btn-accent" id="btn-comp-ai-socratic">🪜 一步步带我算</button>
+              <button type="button" class="btn btn-sm btn-secondary" id="btn-comp-ai-voice">🎤 语音问老师</button>
+            </div>
+            <div class="comp-ai-reply" id="comp-ai-reply" hidden aria-live="polite">
+              <div class="comp-ai-reply-head">
+                <strong id="comp-ai-reply-title">🦄 魔法小老师</strong>
+                <button type="button" class="btn btn-sm btn-ghost" id="btn-comp-ai-replay">🔊 再听一遍</button>
+              </div>
+              <p class="comp-ai-reply-text" id="comp-ai-reply-text"></p>
+              <small class="comp-ai-reply-tip" id="comp-ai-reply-tip"></small>
+            </div>
+          </div>
+        </div>
+        <div class="comp-help-footer">
+          <button type="button" class="btn btn-secondary" id="btn-comp-help-similar">🔁 再练一道同款题</button>
+          <form method="dialog">
+            <button type="submit" value="ok" class="btn btn-primary" autofocus>👌 我懂了，回去答题</button>
+          </form>
+        </div>
+      </div>
+    </dialog>
+
     <!-- ==================== 视图 3B：小朋友专属「🪐 我的太空舱」 ==================== -->
     <section class="tab-panel" id="panel-cabin" hidden aria-labelledby="cabin-heading">
       <div class="cabin-container">
+        <div class="subpage-back-row">
+          <button type="button" class="btn btn-sm btn-ghost back-home-btn" data-tab="home">← 返回首页菜单</button>
+        </div>
         <!-- 1. 飞船心情 + 今日 10 题充能状态卡 -->
         <div class="card cabin-hero-card" id="cabin-hero-card">
           <div class="cabin-ship-badge" id="cabin-ship-avatar" aria-hidden="true">🚀</div>
@@ -1638,14 +1717,14 @@
     </div>
   </div>
 
-  <script defer src="math-engine.js?v=20261230f"></script>
-  <script defer src="svg-helpers.js?v=20261230f"></script>
-  <script defer src="exam-svg.js?v=20261230f"></script>
-  <script defer src="exam-engine.js?v=20261230f"></script>
-  <script defer src="comprehensive-hub.js?v=20261230f"></script>
-  <script defer src="reminder.js?v=20261230f"></script>
-  <script defer src="api-client.js?v=20261230f"></script>
-  <script defer src="learn-hub.js?v=20261230f"></script>
-  <script defer src="app.js?v=20261230f"></script>
+  <script defer src="math-engine.js?v=20261230g"></script>
+  <script defer src="svg-helpers.js?v=20261230g"></script>
+  <script defer src="exam-svg.js?v=20261230g"></script>
+  <script defer src="exam-engine.js?v=20261230g"></script>
+  <script defer src="comprehensive-hub.js?v=20261230g"></script>
+  <script defer src="reminder.js?v=20261230g"></script>
+  <script defer src="api-client.js?v=20261230g"></script>
+  <script defer src="learn-hub.js?v=20261230g"></script>
+  <script defer src="app.js?v=20261230g"></script>
 </body>
 </html>

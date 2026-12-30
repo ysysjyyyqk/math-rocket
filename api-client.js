@@ -15,8 +15,6 @@
   let currentFamily = null;
   let activeStudentId = null;
   let flushing = false;
-  const ttsBlobCache = new Map();
-  const MAX_TTS_CLIENT_CACHE = 60;
 
   function getCachedFamilyCode() {
     try {
@@ -368,11 +366,16 @@
 
   /* ==================== Google Gemini AI 助教接口 ==================== */
 
-  async function fetchAiTtsBlobUrl(text, style = 'read', signal = undefined) {
+  const ttsBufferCache = new Map();
+  const MAX_TTS_CLIENT_CACHE = 48;
+
+  async function fetchAiTtsArrayBuffer(text, style = 'read', signal = undefined) {
     const clean = String(text || '').trim().slice(0, 280);
     if (!clean || !aiEnabled) return null;
     const key = `${style}|${clean}`;
-    if (ttsBlobCache.has(key)) return ttsBlobCache.get(key);
+    if (ttsBufferCache.has(key)) {
+      return ttsBufferCache.get(key).slice(0);
+    }
 
     const res = await fetch('/api/ai/tts', {
       method: 'POST',
@@ -382,16 +385,23 @@
       signal,
     });
     if (!res.ok) throw new Error(`TTS HTTP ${res.status}`);
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    ttsBlobCache.set(key, url);
-    if (ttsBlobCache.size > MAX_TTS_CLIENT_CACHE) {
-      const oldestKey = ttsBlobCache.keys().next().value;
-      const oldestUrl = ttsBlobCache.get(oldestKey);
-      ttsBlobCache.delete(oldestKey);
-      if (oldestUrl) URL.revokeObjectURL(oldestUrl);
+    const arrBuf = await res.arrayBuffer();
+    if (!arrBuf || arrBuf.byteLength < 64) throw new Error('TTS 音频为空');
+
+    ttsBufferCache.set(key, arrBuf.slice(0));
+    if (ttsBufferCache.size > MAX_TTS_CLIENT_CACHE) {
+      const oldestKey = ttsBufferCache.keys().next().value;
+      ttsBufferCache.delete(oldestKey);
     }
-    return url;
+    return arrBuf;
+  }
+
+  function prefetchAiTts(text, style = 'read') {
+    const clean = String(text || '').trim().slice(0, 280);
+    if (!clean || !aiEnabled) return;
+    const key = `${style}|${clean}`;
+    if (ttsBufferCache.has(key)) return;
+    fetchAiTtsArrayBuffer(clean, style).catch(() => {});
   }
 
   async function askAiTutor(payload) {
@@ -457,7 +467,8 @@
     resetStats,
     fetchDiagnosis,
     fetchAdaptiveSet,
-    fetchAiTtsBlobUrl,
+    fetchAiTtsArrayBuffer,
+    prefetchAiTts,
     askAiTutor,
     askAiVoiceQA,
     scanExamPhoto,

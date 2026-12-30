@@ -294,7 +294,9 @@ def main() -> int:
                 },
             )
             cdp.call("Page.navigate", {"url": base_url})
-            time.sleep(0.75)
+            time.sleep(0.65)
+            cdp.call("Runtime.evaluate", {"expression": "document.querySelector('[data-home-practice=\"carry20\"]')?.click()"})
+            time.sleep(0.2)
 
             if click_hint:
                 cdp.call("Runtime.evaluate", {"expression": "document.querySelector('#btn-quiz-hint').click()"})
@@ -351,8 +353,8 @@ def main() -> int:
                 {"features": [{"name": "prefers-color-scheme", "value": "light"}]},
             )
             cdp.call("Page.navigate", {"url": base_url})
-            time.sleep(0.65)
-            cdp.call("Runtime.evaluate", {"expression": "document.querySelector('[data-tab=\"comprehensive\"]').click()"})
+            time.sleep(0.6)
+            cdp.call("Runtime.evaluate", {"expression": "document.querySelector('[data-home-comp=\"all\"]')?.click()"})
             time.sleep(0.25)
 
             res = cdp.call("Runtime.evaluate", {"returnByValue": True, "expression": COMP_AUDIT_JS})
@@ -360,6 +362,15 @@ def main() -> int:
 
             shot = cdp.call("Page.captureScreenshot", {"format": "png"})
             (OUT_DIR / f"{name}.png").write_bytes(base64.b64decode(shot["data"]))
+
+            # 同时验证点击「💡 不会，教教我」后帮助浮层弹出且不导致页面溢出或背景错位
+            cdp.call("Runtime.evaluate", {"expression": "document.querySelector('#btn-comp-coach')?.click()"})
+            time.sleep(0.15)
+            help_res = cdp.call("Runtime.evaluate", {"returnByValue": True, "expression": "(() => ({ helpOpen: Boolean(document.querySelector('#comp-help-dialog')?.open), sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight }))()"})
+            hm = help_res["result"]["value"]
+            if name == "comp_mobile_844x390_landscape":
+                shot_h = cdp.call("Page.captureScreenshot", {"format": "png"})
+                (OUT_DIR / f"{name}_help.png").write_bytes(base64.b64decode(shot_h["data"]))
 
             errs: list[str] = []
             if m["sw"] > m["vw"]:
@@ -372,6 +383,10 @@ def main() -> int:
                 errs.append("选项或九宫格被底部裁切")
             if m["actionClipped"]:
                 errs.append("底部操作按钮被裁切")
+            if not hm["helpOpen"]:
+                errs.append("点击帮助未弹出独立浮层")
+            if hm["sh"] > m["vh"] or hm["sw"] > m["vw"]:
+                errs.append(f"打开帮助后页面溢出({hm['sw']}x{hm['sh']})")
             if cdp.console_errors:
                 errs.append(f"JS异常({'; '.join(cdp.console_errors)})")
 

@@ -79,12 +79,53 @@
   }
 
   let activeTtsAudio = null;
+  let activeTtsSource = null;
   let activeTtsAbort = null;
+  let activeSpeakTriggerBtn = null;
+
+  function clearSpeakBtnState() {
+    if (activeSpeakTriggerBtn) {
+      activeSpeakTriggerBtn.classList.remove('is-speaking', 'is-loading-tts');
+      activeSpeakTriggerBtn = null;
+    }
+  }
+
+  function unlockAudioForMobile() {
+    const ctx = ensureAudioCtx();
+    if (!ctx) return null;
+    try {
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+      // 在用户点击的同步调用栈内播放 1 帧静音缓冲，彻底解锁 iOS Safari / 移动端 Chrome 异步播放权限
+      const silentBuf = ctx.createBuffer(1, 1, 22050);
+      const src = ctx.createBufferSource();
+      src.buffer = silentBuf;
+      src.connect(ctx.destination);
+      src.start(0);
+    } catch {
+      // ignore
+    }
+    return ctx;
+  }
+
+  // 首次触摸/点击页面时静默解锁移动端 Web Audio，确保自动读题也能出声
+  ['touchstart', 'pointerdown', 'click'].forEach((evt) => {
+    window.addEventListener(evt, () => {
+      if (!audioCtx || audioCtx.state === 'suspended') {
+        unlockAudioForMobile();
+      }
+    }, { passive: true, once: true });
+  });
 
   function stopSpeaking() {
     if (activeTtsAbort) {
       try { activeTtsAbort.abort(); } catch { /* ignore */ }
       activeTtsAbort = null;
+    }
+    if (activeTtsSource) {
+      try { activeTtsSource.stop(0); } catch { /* ignore */ }
+      activeTtsSource = null;
     }
     if (activeTtsAudio) {
       try {
@@ -96,6 +137,7 @@
     if ('speechSynthesis' in window) {
       try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
     }
+    clearSpeakBtnState();
   }
 
   function speakLocalZh(text) {
@@ -109,39 +151,108 @@
       const voices = window.speechSynthesis.getVoices();
       const zhVoice = voices.find((v) => v.lang && v.lang.toLowerCase().includes('zh'));
       if (zhVoice) utter.voice = zhVoice;
+      utter.onend = clearSpeakBtnState;
+      utter.onerror = clearSpeakBtnState;
       window.speechSynthesis.speak(utter);
       return true;
     } catch {
+      clearSpeakBtnState();
       return false;
     }
   }
 
+  function playArrayBufferViaWebAudio(ctx, arrBuf, onEnded) {
+    return new Promise((resolve, reject) => {
+      const done = (decoded) => {
+        try {
+          if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+          const src = ctx.createBufferSource();
+          src.buffer = decoded;
+          src.connect(ctx.destination);
+          src.onended = () => {
+            if (activeTtsSource === src) activeTtsSource = null;
+            if (onEnded) onEnded();
+          };
+          activeTtsSource = src;
+          src.start(0);
+          resolve(true);
+        } catch (err) {
+          reject(err);
+        }
+      };
+      // 兼容 Safari 回调式与现代 Promise 式 decodeAudioData
+      const maybePromise = ctx.decodeAudioData(arrBuf.slice(0), done, reject);
+      if (maybePromise && typeof maybePromise.catch === 'function') {
+        maybePromise.catch(reject);
+      }
+    });
+  }
+
   /**
-   * 中文语音朗读（优先使用后端 Gemini 温柔女老师原生 TTS 并自动缓存；离线或异常无缝回退浏览器本地朗读）
+   * 中文语音朗读（手机端防静音：同步解锁 Web Audio → 优先极速 Gemini 女老师原生 TTS 并本地缓存 → 异常无缝回退浏览器语音）
    */
   function speakZh(text, opts = {}) {
     const clean = String(text || '').trim();
     if (!clean) return false;
     stopSpeaking();
 
+    const triggerBtn = opts.triggerEl || (document.activeElement && document.activeElement.tagName === 'BUTTON' ? document.activeElement : null);
+    if (triggerBtn) {
+      activeSpeakTriggerBtn = triggerBtn;
+      triggerBtn.classList.add('is-loading-tts');
+    }
+
+    // 必须在点击同步栈内立刻解锁 Web Audio，避免等待网络返回后被 iOS/Android 浏览器拦截静音！
+    const ctx = unlockAudioForMobile();
+
     const style = opts.style || 'read';
     const api = global.ApiClient;
-    if (api && typeof api.isAiAvailable === 'function' && api.isAiAvailable() && opts.forceLocal !== true) {
+    if (api && typeof api.isAiAvailable === 'function' && api.isAiAvailable() && typeof api.fetchAiTtsArrayBuffer === 'function' && opts.forceLocal !== true) {
       const controller = new AbortController();
       activeTtsAbort = controller;
-      api.fetchAiTtsBlobUrl(clean, style, controller.signal)
-        .then((blobUrl) => {
-          if (controller.signal.aborted || !blobUrl) return;
+      const timeoutId = setTimeout(() => {
+        if (!controller.signal.aborted) controller.abort();
+      }, 9500);
+
+      api.fetchAiTtsArrayBuffer(clean, style, controller.signal)
+        .then(async (arrBuf) => {
+          clearTimeout(timeoutId);
+          if (controller.signal.aborted || !arrBuf) return;
+          if (triggerBtn) {
+            triggerBtn.classList.remove('is-loading-tts');
+            triggerBtn.classList.add('is-speaking');
+          }
+          if (ctx) {
+            try {
+              await playArrayBufferViaWebAudio(ctx, arrBuf, clearSpeakBtnState);
+              return;
+            } catch {
+              // WebAudio 解码失败则降级 HTMLAudio
+            }
+          }
+          const blobUrl = URL.createObjectURL(new Blob([arrBuf], { type: 'audio/wav' }));
           const audio = new Audio(blobUrl);
           activeTtsAudio = audio;
+          audio.onended = () => {
+            URL.revokeObjectURL(blobUrl);
+            clearSpeakBtnState();
+          };
           audio.play().catch(() => {
+            URL.revokeObjectURL(blobUrl);
             if (!controller.signal.aborted) speakLocalZh(clean);
           });
         })
         .catch(() => {
+          clearTimeout(timeoutId);
+          if (triggerBtn) triggerBtn.classList.remove('is-loading-tts');
           if (!controller.signal.aborted) speakLocalZh(clean);
         });
       return true;
+    }
+
+    if (triggerBtn) {
+      triggerBtn.classList.remove('is-loading-tts');
+      triggerBtn.classList.add('is-speaking');
     }
     return speakLocalZh(clean);
   }

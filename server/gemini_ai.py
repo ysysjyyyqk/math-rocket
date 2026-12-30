@@ -304,16 +304,12 @@ def synthesize_teacher_tts(text: str, style: str = "read") -> bytes:
         },
     }
 
-    # AI 现场新编讲解（coach）走极速 TTS 减少叠加等待；固定读题/表扬走 Pro 高保真并永久缓存
-    tts_chain = (
-        (TTS_FAST_MODEL, TTS_FALLBACK_MODEL, TTS_HIGH_MODEL)
-        if style_key == "coach"
-        else (TTS_HIGH_MODEL, TTS_FALLBACK_MODEL, TTS_FAST_MODEL)
-    )
+    # 全场景优先走极速 Flash TTS（实测 2~4s 出声，远快于 Pro 的 13s+，并永久落盘缓存实现二次 <50ms 秒播）
+    tts_chain = (TTS_FAST_MODEL, TTS_HIGH_MODEL)
     last_err: Exception | None = None
     for model in tts_chain:
         try:
-            resp = _gemini_post(model, payload, timeout=22)
+            resp = _gemini_post(model, payload, timeout=14)
             cands = resp.get("candidates") or []
             parts = (cands[0].get("content") or {}).get("parts") or [] if cands else []
             for p in parts:
