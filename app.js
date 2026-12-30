@@ -276,16 +276,21 @@
       }
     }
 
-    const launchBtn = $('#btn-voyage-launch');
-    if (launchBtn) {
+    const launchLbl = $('#voyage-launch-label');
+    const tapHint = $('#vp-tap-hint');
+    if (launchLbl) {
       if (voyage.bothDone) {
-        launchBtn.textContent = '✨ 今日已降落！再加飞一趟';
+        launchLbl.textContent = '今日已降落！再加飞一趟';
       } else if (voyage.leg1Done) {
-        launchBtn.textContent = `🚀 继续飞第 2 站！（5 关 · ${voyage.theme.leg2Name}）`;
+        launchLbl.textContent = `点火飞第 2 站 · ${voyage.theme.leg2Name}`;
       } else {
-        launchBtn.textContent = `🚀 点火出发！（第 1 站 · 10 题充能）`;
+        launchLbl.textContent = '点火发射！第 1 站充能';
       }
     }
+    if (tapHint) {
+      tapHint.textContent = voyage.bothDone ? '🎉 点我再飞一趟!' : '👆 点火箭直接发射!';
+    }
+    if (card) card.classList.remove('is-launching');
 
     const lineEl = $('#home-progress-line');
     if (lineEl) {
@@ -299,20 +304,42 @@
     if (cabMeta) cabMeta.textContent = `太空舱 ${prog.stars}⭐`;
   }
 
-  function launchDailyVoyage(forceBonus = false) {
+  let voyageLaunchLock = false;
+  function launchDailyVoyage(forceBonus = false, withBlastAnim = true) {
+    if (voyageLaunchLock) return;
     const voyage = MathEngine.getDailyVoyageState(state);
-    ReminderKit.playSound('tap', state.soundEnabled);
-    // 若第 1 站已完成且第 2 站未完成（非强制加飞），直接跳进第 2 站 5 关思维探宝！
-    if (!forceBonus && voyage.leg1Done && !voyage.leg2Done && compHubApi) {
-      switchTab('comprehensive');
-      compHubApi.startDailyVoyage('standard', voyage.bonusModule);
-      return;
+    const goNow = () => {
+      voyageLaunchLock = false;
+      const card = $('#voyage-hero-card');
+      if (card) card.classList.remove('is-launching');
+      if (!forceBonus && voyage.leg1Done && !voyage.leg2Done && compHubApi) {
+        switchTab('comprehensive');
+        compHubApi.startDailyVoyage('standard', voyage.bonusModule);
+        return;
+      }
+      const sel = $('#quiz-stage-select');
+      if (sel) sel.value = 'daily';
+      switchTab('practice');
+      startQuizSession(null, { isVoyageLeg1: true });
+    };
+
+    const card = $('#voyage-hero-card');
+    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const inHome = document.body.classList.contains('view-home') && card && !$('#home-page-main')?.hidden;
+
+    if (withBlastAnim && inHome && !reduced) {
+      voyageLaunchLock = true;
+      ReminderKit.playSound('launch', state.soundEnabled);
+      const launchLbl = $('#voyage-launch-label');
+      if (launchLbl) launchLbl.textContent = '3、2、1 点火升空！！';
+      card.classList.remove('is-launching');
+      void card.offsetWidth;
+      card.classList.add('is-launching');
+      setTimeout(goNow, 660);
+    } else {
+      ReminderKit.playSound('launch', state.soundEnabled);
+      goNow();
     }
-    // 否则启动第 1 站：10 题均衡算术能源充能（完成后自动串联第 2 站！）
-    const sel = $('#quiz-stage-select');
-    if (sel) sel.value = 'daily';
-    switchTab('practice');
-    startQuizSession(null, { isVoyageLeg1: true });
   }
 
   function switchTab(tabName) {
@@ -3947,14 +3974,16 @@
     $('#btn-parent-flashcard')?.addEventListener('click', () => openFlashcardDialog($('#quiz-stage-select').value));
     $('#header-streak')?.addEventListener('click', () => switchTab('cabin'));
 
-    // 零选择「🚀 今日星际航程」主点火按钮 + 太空舱直达按钮 + 家长航道覆盖
-    $('#btn-voyage-launch')?.addEventListener('click', () => {
+    // 零选择「🚀 今日星际航程」主点火按钮 + 点击巨型火箭发射 + 太空舱直达 + 家长航道覆盖
+    const triggerHomeVoyage = () => {
       const v = MathEngine.getDailyVoyageState(state);
-      launchDailyVoyage(v.bothDone);
-    });
+      launchDailyVoyage(v.bothDone, true);
+    };
+    $('#btn-voyage-launch')?.addEventListener('click', triggerHomeVoyage);
+    $('#btn-voyage-rocket')?.addEventListener('click', triggerHomeVoyage);
     $('#btn-cabin-go-daily')?.addEventListener('click', () => {
       const v = MathEngine.getDailyVoyageState(state);
-      launchDailyVoyage(v.bothDone);
+      launchDailyVoyage(v.bothDone, false);
     });
     $('#select-parent-voyage-stage')?.addEventListener('change', (e) => {
       const val = e.target.value;

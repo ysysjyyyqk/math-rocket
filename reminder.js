@@ -71,6 +71,22 @@
     } else if (type === 'celebrate') {
       const notes = [523.25, 659.25, 783.99, 1046.5];
       notes.forEach((n, idx) => playTone(n, now + idx * 0.09, 0.28, 0.14, 'triangle'));
+    } else if (type === 'launch') {
+      // 火箭点火蓄力 + 冲天升空音效（清脆上升琶音 + 柔和火箭推进频扫）
+      const notes = [392.0, 523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((n, idx) => playTone(n, now + idx * 0.075, 0.22, 0.13, 'triangle'));
+      const sweep = ctx.createOscillator();
+      const sGain = ctx.createGain();
+      sweep.type = 'sine';
+      sweep.frequency.setValueAtTime(160, now);
+      sweep.frequency.exponentialRampToValueAtTime(760, now + 0.52);
+      sGain.gain.setValueAtTime(0.001, now);
+      sGain.gain.exponentialRampToValueAtTime(0.09, now + 0.12);
+      sGain.gain.exponentialRampToValueAtTime(0.001, now + 0.56);
+      sweep.connect(sGain);
+      sGain.connect(ctx.destination);
+      sweep.start(now);
+      sweep.stop(now + 0.58);
     } else if (type === 'bell') {
       playTone(880, now, 0.35, 0.14, 'sine');
       playTone(1174.66, now + 0.22, 0.45, 0.14, 'sine');
