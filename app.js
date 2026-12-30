@@ -189,7 +189,184 @@
   /* ==================== 顶部导航（小朋友空间 vs 家长区双视角） ==================== */
 
   const PARENT_TABS = new Set(['parent-home', 'parent-ai', 'print', 'exam', 'diagnosis', 'reminder']);
-  let lastParentTab = 'parent-home';
+  let activeParentTab = 'parent-home';
+  let parentCat = 'root';
+  let printWizardStep = 1;
+  let examWizardStep = 1;
+
+  const PARENT_CAT_TITLES = {
+    root: '家长工作台',
+    paper: '出卷打印',
+    ai: 'AI 定制',
+    diag: '学情错题',
+    tools: '计划工具',
+  };
+
+  function updateParentTopBar() {
+    const titleEl = $('#parent-nav-title');
+    const backBtn = $('#btn-parent-back');
+    const backLbl = $('#parent-back-label');
+    const exitBtn = $('#btn-exit-parent');
+    if (!titleEl) return;
+
+    const isRoot = activeParentTab === 'parent-home' && parentCat === 'root';
+    let title = '家长工作台';
+    let backText = '返回';
+    if (activeParentTab === 'parent-home') {
+      title = PARENT_CAT_TITLES[parentCat] || '家长工作台';
+      backText = '分类';
+    } else if (activeParentTab === 'print') {
+      title = '算术口算题单';
+      backText = printWizardStep > 1 ? '上一步' : '出卷打印';
+    } else if (activeParentTab === 'exam') {
+      title = '一年级综合试卷';
+      backText = examWizardStep > 1 ? '上一步' : '出卷打印';
+    } else if (activeParentTab === 'parent-ai') {
+      title = 'AI 教学助手';
+      backText = 'AI 定制';
+    } else if (activeParentTab === 'diagnosis') {
+      title = '学情与错题';
+      backText = '学情错题';
+    } else if (activeParentTab === 'reminder') {
+      title = '提醒与闹钟';
+      backText = '计划工具';
+    }
+
+    titleEl.textContent = title;
+    if (backBtn) backBtn.hidden = isRoot;
+    if (backLbl) backLbl.textContent = backText;
+    if (exitBtn) {
+      exitBtn.hidden = !isRoot;
+    }
+  }
+
+  function openParentCategory(catKey = 'root') {
+    const valid = ['root', 'paper', 'ai', 'diag', 'tools'];
+    parentCat = valid.includes(catKey) ? catKey : 'root';
+    valid.forEach((k) => {
+      const el = $(`#pcat-${k}`);
+      if (el) el.hidden = k !== parentCat;
+    });
+    updateParentTopBar();
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+
+  function setPrintStep(step = 1, regenOnPreview = true) {
+    const s = Math.max(1, Math.min(3, Number(step) || 1));
+    printWizardStep = s;
+    const wiz = $('#print-wizard');
+    if (wiz) wiz.dataset.step = String(s);
+    $$('#print-stepper .pwiz-step-btn').forEach((btn) => {
+      const n = Number(btn.dataset.printStep);
+      btn.classList.toggle('is-active', n === s);
+      btn.classList.toggle('is-done', n < s);
+      btn.setAttribute('aria-selected', String(n === s));
+    });
+    if (s === 3 && regenOnPreview) {
+      regeneratePrintSheet();
+    }
+    updateParentTopBar();
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+
+  function setExamStep(step = 1, regenOnPreview = true) {
+    const s = Math.max(1, Math.min(3, Number(step) || 1));
+    examWizardStep = s;
+    const wiz = $('#exam-wizard');
+    if (wiz) wiz.dataset.step = String(s);
+    $$('#exam-stepper .pwiz-step-btn').forEach((btn) => {
+      const n = Number(btn.dataset.examStep);
+      btn.classList.toggle('is-active', n === s);
+      btn.classList.toggle('is-done', n < s);
+      btn.setAttribute('aria-selected', String(n === s));
+    });
+    $$('#exam-mode-cards [data-exam-mode]').forEach((btn) => {
+      btn.classList.toggle('is-picked', btn.dataset.examMode === examConfig.mode);
+    });
+    if (s === 3 && regenOnPreview) {
+      regenerateExamPaper();
+    }
+    updateParentTopBar();
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+
+  function setDiagPane(paneKey = 'overview') {
+    const valid = ['overview', 'heatmap', 'adaptive'];
+    const p = valid.includes(paneKey) ? paneKey : 'overview';
+    const box = $('#diag-container');
+    if (box) box.dataset.diagPane = p;
+    $$('#diag-pane-tabs .pseg-btn').forEach((btn) => {
+      const active = btn.dataset.diagPane === p;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+
+  function setRemPane(paneKey = 'remind') {
+    const valid = ['remind', 'timer', 'wall'];
+    const p = valid.includes(paneKey) ? paneKey : 'remind';
+    const box = $('#rem-container');
+    if (box) box.dataset.remPane = p;
+    $$('#rem-pane-tabs .pseg-btn').forEach((btn) => {
+      const active = btn.dataset.remPane === p;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+
+  function setPaiPane(paneKey = 'chat') {
+    const p = paneKey === 'preview' ? 'preview' : 'chat';
+    const ws = $('#pai-workspace');
+    if (ws) ws.dataset.activePane = p;
+    $$('#pai-pane-tabs .pseg-btn').forEach((btn) => {
+      const active = btn.dataset.paiPane === p;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+  }
+
+  function handleParentBack() {
+    if (activeParentTab === 'print') {
+      if (printWizardStep > 1) {
+        setPrintStep(printWizardStep - 1, false);
+        return;
+      }
+      parentCat = 'paper';
+      switchTab('parent-home');
+      return;
+    }
+    if (activeParentTab === 'exam') {
+      if (examWizardStep > 1) {
+        setExamStep(examWizardStep - 1, false);
+        return;
+      }
+      parentCat = 'paper';
+      switchTab('parent-home');
+      return;
+    }
+    if (activeParentTab === 'parent-ai') {
+      parentCat = 'ai';
+      switchTab('parent-home');
+      return;
+    }
+    if (activeParentTab === 'diagnosis') {
+      parentCat = 'diag';
+      switchTab('parent-home');
+      return;
+    }
+    if (activeParentTab === 'reminder') {
+      parentCat = 'tools';
+      switchTab('parent-home');
+      return;
+    }
+    if (activeParentTab === 'parent-home' && parentCat !== 'root') {
+      openParentCategory('root');
+      return;
+    }
+    switchTab('home');
+  }
 
   let currentHomePage = 'main';
 
@@ -321,10 +498,11 @@
     if (window.ReminderKit) ReminderKit.stopSpeaking();
     let target = tabName || 'home';
     if (target === 'parent') {
-      target = lastParentTab || 'parent-home';
+      target = 'parent-home';
+      parentCat = 'root';
     }
     const isParent = PARENT_TABS.has(target);
-    if (isParent) lastParentTab = target;
+    if (isParent) activeParentTab = target;
     const isFocusView = target === 'practice' || target === 'comprehensive';
 
     document.body.classList.toggle('view-home', target === 'home');
@@ -343,17 +521,8 @@
     const parentNav = $('#parent-subnav');
     if (parentNav) parentNav.hidden = !isParent;
 
-    const goAiBtn = $('#btn-parent-go-ai');
-    if (goAiBtn) goAiBtn.hidden = !isParent || target === 'parent-ai';
-
     const headerParentBtn = $('#btn-header-parent');
     if (headerParentBtn) headerParentBtn.classList.toggle('is-active', isParent);
-
-    $$('.psub-btn').forEach((btn) => {
-      const active = isParent && btn.dataset.parentTab === target;
-      btn.classList.toggle('is-active', active);
-      btn.setAttribute('aria-pressed', String(active));
-    });
 
     $$('.tab-panel').forEach((panel) => {
       const active = panel.id === `panel-${target}`;
@@ -369,19 +538,27 @@
         renderCabinView();
       } else if (target === 'parent-home') {
         renderParentHome();
+        openParentCategory(parentCat);
       } else if (target === 'parent-ai') {
         ensureParentAiWelcome();
+        updateParentTopBar();
+      } else if (target === 'print') {
+        updateParentTopBar();
       } else if (target === 'exam') {
         if (!currentExamData) regenerateExamPaper();
         else renderExamPaper();
+        updateParentTopBar();
       } else if (target === 'diagnosis') {
         renderHeatmap();
         refreshDiagnosisView();
+        updateParentTopBar();
       } else if (target === 'reminder') {
         renderReminderUI();
         renderCheckinWall();
+        updateParentTopBar();
       }
     }
+    if (isParent) window.scrollTo({ top: 0, behavior: 'auto' });
   }
 
   function updateHeaderStats() {
@@ -756,8 +933,8 @@
     printConfig.copies = 1;
     syncPrintControlsFromConfig();
     regeneratePrintSheet();
-    regenerateExamPaper();
     switchTab('print');
+    setPrintStep(3, false);
   }
 
   function handlePrintAction() {
@@ -898,6 +1075,7 @@
     }
     regenerateExamPaper();
     switchTab('exam');
+    setExamStep(3, false);
   }
 
   /* ==================== 可爱动画等待遮罩控制器（Gemini 4 思考时展示） ==================== */
@@ -1191,18 +1369,18 @@
     const sumEl = $('#phome-status-summary');
     if (sumEl) {
       const child = state.childName ? `${state.childName}` : '小朋友';
-      sumEl.textContent = `${child}今日已完成 ${todayProg.online} 题 · 连续打卡 ${MathEngine.getStreakDays(state)} 天 · 已识别 ${weakList.length} 道需加强算式。点下方卡片即可 1 秒出卷！`;
+      sumEl.textContent = `${child}今日 ${todayProg.online} 题 · 连续 ${MathEngine.getStreakDays(state)} 天 · 待加强 ${weakList.length} 题`;
     }
     const dailyDesc = $('#phome-daily-arith-desc');
     if (dailyDesc) {
       const stgLabel = stageMeta.shortName || stageMeta.name || '20以内进位加';
-      dailyDesc.textContent = `按当前「${stgLabel}」+ 薄弱题，1 秒生成 18 题填空引导 A4 卷`;
+      dailyDesc.textContent = `按「${stgLabel}」直接出卷`;
     }
     const weakDesc = $('#phome-weak-desc');
     if (weakDesc) {
       weakDesc.textContent = weakList.length > 0
-        ? `已发现 ${weakList.length} 道慢题/错题（如 ${weakList.slice(0, 2).map((w) => w.id).join('、')}），一键生成举一反三巩固卷`
-        : '自动精选一年级高频进退位易错算式，生成针对性巩固题单';
+        ? `已识别 ${weakList.length} 道慢/错题`
+        : '精选高频易错算式';
     }
     const voyageSel = $('#select-parent-voyage-stage');
     if (voyageSel) {
@@ -1230,6 +1408,7 @@
       syncPrintSubOptions();
       regeneratePrintSheet();
       switchTab('print');
+      setPrintStep(3, false);
     } else if (actionKey === 'standard-exam') {
       examConfig.mode = 'full';
       examConfig.difficulty = 'standard';
@@ -1242,6 +1421,7 @@
       }
       regenerateExamPaper();
       switchTab('exam');
+      setExamStep(3, false);
     } else if (actionKey === 'weak-arith') {
       printConfig.stage = 'weak';
       printConfig.hintMode = 'branch-blank';
@@ -1251,8 +1431,10 @@
       syncPrintSubOptions();
       regeneratePrintSheet();
       switchTab('print');
+      setPrintStep(3, false);
     } else if (actionKey === 'open-diagnosis') {
       switchTab('diagnosis');
+      setDiagPane('overview');
     }
   }
 
@@ -1376,6 +1558,7 @@
       if (toggleAnsBtn) toggleAnsBtn.hidden = true;
       if (printBtn) printBtn.hidden = true;
       if (metaEl) metaEl.textContent = `🚗 亲子口头思维卡 · ${probs.length} 道题（免打印，随时随口问）`;
+      setPaiPane('preview');
       wrapper.innerHTML = `
         <div class="pai-oral-deck">
           <div class="pai-oral-head">
@@ -1413,6 +1596,7 @@
     const ansLbl = $('#pai-toggle-ans-lbl');
     if (ansLbl) ansLbl.textContent = parentAi.showAnswer ? '隐藏答案页' : '显示答案页';
     if (metaEl) metaEl.textContent = `A4 混合定制卷预览 · ${arithProbs.length} 道精准口算 + ${probs.length} 道 AI 情境题`;
+    if (probs.length > 0 || arithProbs.length > 0) setPaiPane('preview');
 
     const arithHtml = arithProbs.length > 0
       ? `
@@ -4164,12 +4348,106 @@
       refreshDiagnosisView();
     });
 
-    // 家长快捷首页与独立 AI 助手绑定
-    $('#btn-parent-go-ai')?.addEventListener('click', () => {
+    // 家长端：极简返回键 + 4大类别钻取 + 三步出卷向导 + 单主题分屏切换
+    $('#btn-parent-back')?.addEventListener('click', () => {
       ReminderKit.playSound('tap', state.soundEnabled);
-      switchTab('parent-ai');
+      handleParentBack();
     });
-    $('#btn-phome-timer')?.addEventListener('click', () => switchTab('reminder'));
+    $$('[data-pcat]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ReminderKit.playSound('tap', state.soundEnabled);
+        openParentCategory(btn.dataset.pcat);
+      });
+    });
+    $$('[data-open-wizard]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ReminderKit.playSound('tap', state.soundEnabled);
+        const w = btn.dataset.openWizard;
+        if (w === 'print') {
+          switchTab('print');
+          setPrintStep(1, false);
+        } else if (w === 'exam') {
+          switchTab('exam');
+          setExamStep(1, false);
+        }
+      });
+    });
+    $$('[data-open-diag]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ReminderKit.playSound('tap', state.soundEnabled);
+        switchTab('diagnosis');
+        setDiagPane(btn.dataset.openDiag);
+      });
+    });
+    $$('[data-open-rem]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ReminderKit.playSound('tap', state.soundEnabled);
+        switchTab('reminder');
+        setRemPane(btn.dataset.openRem);
+      });
+    });
+
+    // 算术题单 3 步向导导航
+    $$('[data-print-step]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ReminderKit.playSound('tap', state.soundEnabled);
+        setPrintStep(Number(btn.dataset.printStep));
+      });
+    });
+    $$('[data-print-next]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ReminderKit.playSound('tap', state.soundEnabled);
+        setPrintStep(Number(btn.dataset.printNext));
+      });
+    });
+    $('#btn-print-regen-top')?.addEventListener('click', regeneratePrintSheet);
+
+    // 综合出卷 3 步向导导航 + 范围卡片同步
+    $$('[data-exam-step]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ReminderKit.playSound('tap', state.soundEnabled);
+        setExamStep(Number(btn.dataset.examStep));
+      });
+    });
+    $$('[data-exam-next]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ReminderKit.playSound('tap', state.soundEnabled);
+        setExamStep(Number(btn.dataset.examNext));
+      });
+    });
+    $$('#exam-mode-cards [data-exam-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ReminderKit.playSound('tap', state.soundEnabled);
+        const m = btn.dataset.examMode || 'full';
+        examConfig.mode = m;
+        const sel = $('#exam-select-mode');
+        if (sel) sel.value = m;
+        const secCard = $('#exam-sec-card');
+        if (secCard) secCard.hidden = m !== 'full';
+        $$('#exam-mode-cards [data-exam-mode]').forEach((b) => b.classList.toggle('is-picked', b === btn));
+      });
+    });
+
+    // 学情 / 提醒 / AI 专注分屏切换
+    $$('#diag-pane-tabs .pseg-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ReminderKit.playSound('tap', state.soundEnabled);
+        setDiagPane(btn.dataset.diagPane);
+      });
+    });
+    $$('#rem-pane-tabs .pseg-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ReminderKit.playSound('tap', state.soundEnabled);
+        setRemPane(btn.dataset.remPane);
+      });
+    });
+    $$('#pai-pane-tabs .pseg-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ReminderKit.playSound('tap', state.soundEnabled);
+        setPaiPane(btn.dataset.paiPane);
+      });
+    });
+
     $$('[data-pquick]').forEach((btn) => {
       btn.addEventListener('click', () => {
         ReminderKit.playSound('tap', state.soundEnabled);
@@ -4419,7 +4697,10 @@
     $('#btn-print-now').addEventListener('click', handlePrintAction);
     $('#btn-print-top').addEventListener('click', handlePrintAction);
     $('#btn-jump-exam-from-print')?.addEventListener('click', () => switchTab('exam'));
-    $('#btn-jump-timer').addEventListener('click', () => switchTab('reminder'));
+    $('#btn-jump-timer').addEventListener('click', () => {
+      switchTab('reminder');
+      setRemPane('timer');
+    });
     $('#btn-open-flashcard-print')?.addEventListener('click', () => openFlashcardDialog(printConfig.stage));
     $('#btn-open-flashcard')?.addEventListener('click', () => openFlashcardDialog($('#quiz-stage-select').value));
     $('#btn-open-paper-review')?.addEventListener('click', openPaperReviewDialog);

@@ -14,7 +14,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
-  <link rel="stylesheet" href="styles.css?v=20261230r">
+  <link rel="stylesheet" href="styles.css?v=20261230s">
 </head>
 <body class="view-home is-home-3d">
   <!-- 极简顶栏（仅在首页菜单/秘籍/太空舱/家长模式显示；进入做题专注模式时自动完全隐藏！） -->
@@ -45,24 +45,23 @@
     </div>
   </header>
 
-  <!-- 家长/教师专属工作台次导航（仅进入「👨‍👩‍👧 家长」模式时显示，平时完全隐藏零干扰） -->
-  <nav class="parent-subnav no-print" id="parent-subnav" hidden aria-label="家长与教师工具切换">
-    <div class="parent-subnav-inner">
-      <div class="parent-subnav-tabs" role="group" aria-label="家长功能页">
-        <button type="button" class="psub-btn is-active" data-parent-tab="parent-home">⚡ 快捷首页</button>
-        <button type="button" class="psub-btn psub-btn--ai" data-parent-tab="parent-ai">🤖 AI 助手</button>
-        <button type="button" class="psub-btn" data-parent-tab="print">🖨️ 算术题单</button>
-        <button type="button" class="psub-btn" data-parent-tab="exam">📝 综合出卷</button>
-        <button type="button" class="psub-btn" data-parent-tab="diagnosis">📊 学情诊断</button>
-        <button type="button" class="psub-btn" data-parent-tab="reminder">⏰ 提醒与闹钟</button>
+  <!-- 家长端极简单行顶栏（仅进入家长模式时显示，取代冗余双顶栏与多按钮导航） -->
+  <nav class="parent-topbar no-print" id="parent-subnav" hidden aria-label="家长工作台导航">
+    <div class="parent-topbar-inner">
+      <div class="parent-topbar-left">
+        <button type="button" class="btn btn-sm btn-ghost ptb-back-btn" id="btn-parent-back" hidden aria-label="返回上一级">
+          ← <span id="parent-back-label">返回</span>
+        </button>
+        <button type="button" class="btn btn-sm btn-ghost ptb-home-btn" id="btn-exit-parent" aria-label="返回孩子首页">
+          ← 孩子首页
+        </button>
       </div>
-      <div class="parent-subnav-tools">
-        <button type="button" class="btn btn-sm btn-primary" id="btn-parent-go-ai" title="打开 AI 助手，一句话或一键模板定制试卷">🤖 问 AI 出卷</button>
+      <strong class="parent-topbar-title" id="parent-nav-title">家长工作台</strong>
+      <div class="parent-topbar-right">
         <button type="button" class="pill-stat pill-sync" id="btn-family-open" aria-label="家庭同步与孩子档案">
           <span id="header-avatar" aria-hidden="true">☁️</span>
-          <span id="header-sync-label">开启云同步</span>
+          <span id="header-sync-label">云同步</span>
         </button>
-        <button type="button" class="btn btn-sm btn-ghost" id="btn-exit-parent">← 首页菜单</button>
       </div>
     </div>
   </nav>
@@ -339,101 +338,203 @@
       </div>
     </section>
 
-    <!-- ==================== 视图 0：家长端「⚡ 快捷首页」（一选即中，零学习成本） ==================== -->
+    <!-- ==================== 视图 0：家长端「先选类别 → 一步步往下选」极简分类菜单 ==================== -->
     <section class="tab-panel" id="panel-parent-home" hidden aria-labelledby="parent-home-heading">
       <div class="phome-container">
-        <div class="phome-hero card">
-          <div class="phome-hero-copy">
-            <h2 id="parent-home-heading">👨‍👩‍👧 家长快捷工作台</h2>
-            <p id="phome-status-summary">无需复杂设置，点一下马上出卷、查薄弱点，或直接让 AI 帮你定制练习！</p>
+        <h2 id="parent-home-heading" class="visually-hidden">家长工作台</h2>
+
+        <!-- 第 0 级：先选大类（干净 4 大类别卡片，一眼看全，绝不堆砌） -->
+        <div class="pcat-view" id="pcat-root">
+          <div class="phome-status-pill" id="phome-status-summary">今日已练 0 题 · 连续 0 天</div>
+
+          <p class="pcat-lead">请选择您要做的事</p>
+
+          <div class="pcat-grid">
+            <button type="button" class="pcat-card pcat-card--orange" data-pcat="paper">
+              <span class="pcat-ico" aria-hidden="true">🖨️</span>
+              <strong class="pcat-title">出卷打印</strong>
+              <small class="pcat-sub">算术题单 · 综合试卷</small>
+            </button>
+
+            <button type="button" class="pcat-card pcat-card--blue" data-pcat="ai">
+              <span class="pcat-ico" aria-hidden="true">🤖</span>
+              <strong class="pcat-title">AI 定制</strong>
+              <small class="pcat-sub">一键模板 · 对话出题</small>
+            </button>
+
+            <button type="button" class="pcat-card pcat-card--green" data-pcat="diag">
+              <span class="pcat-ico" aria-hidden="true">📊</span>
+              <strong class="pcat-title">学情错题</strong>
+              <small class="pcat-sub">诊断 · 热力图 · 拍卷</small>
+            </button>
+
+            <button type="button" class="pcat-card pcat-card--violet" data-pcat="tools">
+              <span class="pcat-ico" aria-hidden="true">⚙️</span>
+              <strong class="pcat-title">计划工具</strong>
+              <small class="pcat-sub">今日关卡 · 提醒 · 闹钟</small>
+            </button>
           </div>
-          <form class="phome-ai-quickbar" id="phome-ai-quickform">
+        </div>
+
+        <!-- 分类 1：🖨️ 出卷打印 → 第 1 步：选试卷类型 -->
+        <div class="pcat-view" id="pcat-paper" hidden>
+          <div class="pcat-step-head">
+            <span class="pcat-step-badge">第 1 步</span>
+            <h3>您想打印哪一种试卷？</h3>
+          </div>
+
+          <div class="pcat-list">
+            <button type="button" class="pcat-row pcat-row--orange" data-open-wizard="print">
+              <span class="pcat-row-ico" aria-hidden="true">⚡</span>
+              <div class="pcat-row-copy">
+                <strong>算术口算题单</strong>
+                <small>1~12 关按进度选关 · 支持凑十框与竖式引导</small>
+              </div>
+              <span class="pcat-row-arrow" aria-hidden="true">›</span>
+            </button>
+
+            <button type="button" class="pcat-row pcat-row--blue" data-open-wizard="exam">
+              <span class="pcat-row-ico" aria-hidden="true">📝</span>
+              <div class="pcat-row-copy">
+                <strong>一年级综合试卷</strong>
+                <small>期末模拟 6 大题型 / 4 模块专项 · 附答案页</small>
+              </div>
+              <span class="pcat-row-arrow" aria-hidden="true">›</span>
+            </button>
+          </div>
+
+          <div class="pcat-quick-strip">
+            <p class="pcat-mini-label">赶时间？点一下跳过设置直接看卷</p>
+            <div class="pcat-quick-pair">
+              <button type="button" class="pcat-quick-btn" data-pquick="daily-arith">
+                <span>⚡ 今日推荐 18 题口算卷</span>
+                <small id="phome-daily-arith-desc">按当前进度直接生成</small>
+              </button>
+              <button type="button" class="pcat-quick-btn" data-pquick="weak-arith">
+                <span>🎯 薄弱错题巩固卷</span>
+                <small id="phome-weak-desc">自动抓取慢题与错题</small>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 分类 2：🤖 AI 定制 → 第 1 步：选模板或直接说 -->
+        <div class="pcat-view" id="pcat-ai" hidden>
+          <div class="pcat-step-head">
+            <span class="pcat-step-badge">第 1 步</span>
+            <h3>选一个 AI 模板，或直接说需求</h3>
+          </div>
+
+          <form class="pcat-ai-box card" id="phome-ai-quickform">
             <label for="phome-ai-input" class="visually-hidden">告诉 AI 助手你需要什么练习或试卷</label>
-            <input type="text" id="phome-ai-input" placeholder="告诉 AI 你想要什么卷，例如：20以内退位减+恐龙故事排队题，15分钟能做完…" maxlength="200">
-            <button type="submit" class="btn btn-primary">🤖 AI 立即生成</button>
+            <input type="text" id="phome-ai-input" placeholder="如：20以内退位减 + 恐龙排队应用题，15分钟做完…" maxlength="200">
+            <button type="submit" class="btn btn-primary">生成</button>
           </form>
-        </div>
 
-        <!-- 1. 一选即中：4 大高频快捷出卷/诊断卡 -->
-        <div class="phome-section">
-          <div class="phome-sec-head">
-            <h3>⚡ 常用一键直达（点一下直接出卷）</h3>
-            <span class="tag tag-orange">零配置秒出</span>
-          </div>
-          <div class="phome-quick-grid">
-            <button type="button" class="phome-card phome-card--orange" data-pquick="daily-arith">
-              <span class="phome-card-icon" aria-hidden="true">⚡</span>
-              <strong>今日 5 分钟口算卷</strong>
-              <small id="phome-daily-arith-desc">自动按当前关卡 + 薄弱题生成 18 题填空引导 A4 卷</small>
-            </button>
-            <button type="button" class="phome-card phome-card--blue" data-pquick="standard-exam">
-              <span class="phome-card-icon" aria-hidden="true">📝</span>
-              <strong>一年级标准综合卷</strong>
-              <small>一键生成完整 6 大板块 20 题 A4 双页卷（附答案解析）</small>
-            </button>
-            <button type="button" class="phome-card phome-card--green" data-pquick="weak-arith">
-              <span class="phome-card-icon" aria-hidden="true">🎯</span>
-              <strong>错题举一反三特训卷</strong>
-              <small id="phome-weak-desc">自动抓取慢题与错题，生成针对性巩固题单</small>
-            </button>
-            <button type="button" class="phome-card phome-card--amber" data-pquick="open-diagnosis">
-              <span class="phome-card-icon" aria-hidden="true">📊</span>
-              <strong>学情诊断与热力图</strong>
-              <small>一眼看清 36 题进退位熟练度、5 维错因与综合 4 模块短板</small>
-            </button>
-          </div>
-        </div>
-
-        <!-- 2. ✨ AI 一键出题模板（零打字，AI 规划 + 算法精准校验，不机械重复） -->
-        <div class="phome-section">
-          <div class="phome-sec-head">
-            <h3>✨ AI 一键定制模板（每次鲜活不重样 · 答案硬校验）</h3>
-            <span class="tag tag-blue">Gemini 4 驱动</span>
-          </div>
-          <div class="phome-ai-tpl-grid">
-            <button type="button" class="ai-tpl-card" data-ai-tpl="story_apply">
-              <span class="ai-tpl-ico" aria-hidden="true">🦕</span>
-              <div>
-                <strong>趣味故事应用题（6道）</strong>
-                <small>恐龙/乐高/太空生活情境 + 12 道口算热身，可打印可平板做</small>
+          <div class="pcat-list">
+            <button type="button" class="pcat-row pcat-row--blue" data-ai-tpl="story_apply">
+              <span class="pcat-row-ico" aria-hidden="true">🦕</span>
+              <div class="pcat-row-copy">
+                <strong>趣味故事应用题（6道 + 12口算）</strong>
+                <small>恐龙/乐高/太空情境，可打印可派给孩子平板练</small>
               </div>
+              <span class="pcat-row-arrow" aria-hidden="true">›</span>
             </button>
-            <button type="button" class="ai-tpl-card" data-ai-tpl="weak_boost">
-              <span class="ai-tpl-ico" aria-hidden="true">🎯</span>
-              <div>
+            <button type="button" class="pcat-row pcat-row--green" data-ai-tpl="weak_boost">
+              <span class="pcat-row-ico" aria-hidden="true">🎯</span>
+              <div class="pcat-row-copy">
                 <strong>按孩子薄弱点定制补差卷</strong>
-                <small>AI 读取当前热力图与错题雷达，混搭精准算术 + 变式应用题</small>
+                <small>读取当前热力图与错题，精准混搭算术 + 应用题</small>
               </div>
+              <span class="pcat-row-arrow" aria-hidden="true">›</span>
             </button>
-            <button type="button" class="ai-tpl-card" data-ai-tpl="exam_traps">
-              <span class="ai-tpl-ico" aria-hidden="true">🔥</span>
-              <div>
+            <button type="button" class="pcat-row pcat-row--orange" data-ai-tpl="exam_traps">
+              <span class="pcat-row-ico" aria-hidden="true">🔥</span>
+              <div class="pcat-row-copy">
                 <strong>考前 10 分钟易错排雷卷</strong>
-                <small>专攻排队 +1/−1、移多补少、逆向求原来、最大能填几高频坑</small>
+                <small>专攻排队、移多补少、逆向求原来、最大能填几</small>
               </div>
+              <span class="pcat-row-arrow" aria-hidden="true">›</span>
             </button>
-            <button type="button" class="ai-tpl-card" data-ai-tpl="one_to_many">
-              <span class="ai-tpl-ico" aria-hidden="true">🔁</span>
-              <div>
+            <button type="button" class="pcat-row pcat-row--violet" data-ai-tpl="one_to_many">
+              <span class="pcat-row-ico" aria-hidden="true">🔁</span>
+              <div class="pcat-row-copy">
                 <strong>一题多变 · 举一反三专项</strong>
-                <small>围绕同一核心数量关系变出 5 种问法，彻底打通审题关</small>
+                <small>同一数量关系变出 5 种问法，打通审题关</small>
               </div>
+              <span class="pcat-row-arrow" aria-hidden="true">›</span>
             </button>
-            <button type="button" class="ai-tpl-card" data-ai-tpl="oral_chat">
-              <span class="ai-tpl-ico" aria-hidden="true">🚗</span>
-              <div>
-                <strong>3 分钟亲子口头思维题</strong>
-                <small>免打印！饭桌/车上随口就能问的 6 道趣味题 + 家长引导话术</small>
+            <button type="button" class="pcat-row pcat-row--amber" data-ai-tpl="oral_chat">
+              <span class="pcat-row-ico" aria-hidden="true">🚗</span>
+              <div class="pcat-row-copy">
+                <strong>3 分钟亲子口头思维题（免打印）</strong>
+                <small>饭桌或车上随口问的 6 道趣味题 + 引导话术</small>
               </div>
+              <span class="pcat-row-arrow" aria-hidden="true">›</span>
             </button>
           </div>
         </div>
 
-        <!-- 2B. 今日星际航程遥控器（默认全自动，家长可按需临时指定主攻算术关） -->
-        <div class="phome-tools-bar card">
-          <span class="phome-tools-lbl">🚀 今日星际航程安排（10 题算术 + 5 题全能思维）</span>
-          <div class="phome-tools-btns">
-            <label for="select-parent-voyage-stage" class="visually-hidden">指定今日星际航程算术主攻关</label>
+        <!-- 分类 3：📊 学情错题 → 第 1 步：选查看板块或录入错题 -->
+        <div class="pcat-view" id="pcat-diag" hidden>
+          <div class="pcat-step-head">
+            <span class="pcat-step-badge">学情错题</span>
+            <h3>您想查看哪一块，还是录入错题？</h3>
+          </div>
+
+          <div class="pcat-list">
+            <button type="button" class="pcat-row pcat-row--blue" data-open-diag="overview">
+              <span class="pcat-row-ico" aria-hidden="true">📈</span>
+              <div class="pcat-row-copy">
+                <strong>学情概览与辅导结论</strong>
+                <small>答题准确率、综合 4 板块雷达与 AI 辅导建议</small>
+              </div>
+              <span class="pcat-row-arrow" aria-hidden="true">›</span>
+            </button>
+
+            <button type="button" class="pcat-row pcat-row--orange" data-open-diag="heatmap">
+              <span class="pcat-row-ico" aria-hidden="true">🔥</span>
+              <div class="pcat-row-copy">
+                <strong>36 题进退位熟练度热力图</strong>
+                <small>一眼看清卡壳算式，点击即可标红打印巩固卷</small>
+              </div>
+              <span class="pcat-row-arrow" aria-hidden="true">›</span>
+            </button>
+
+            <button type="button" class="pcat-row pcat-row--green" data-open-diag="adaptive">
+              <span class="pcat-row-ico" aria-hidden="true">🎯</span>
+              <div class="pcat-row-copy">
+                <strong>举一反三题组与错题明细</strong>
+                <small>查看近期错题犹豫记录，一键派发智能特训</small>
+              </div>
+              <span class="pcat-row-arrow" aria-hidden="true">›</span>
+            </button>
+          </div>
+
+          <div class="pcat-quick-strip">
+            <p class="pcat-mini-label">把纸质试卷错题录入系统</p>
+            <div class="pcat-quick-pair">
+              <button type="button" class="pcat-quick-btn" id="btn-parent-photo-scan">
+                <span>📸 AI 拍试卷识错题</span>
+                <small>拍照自动提取薄弱考点</small>
+              </button>
+              <button type="button" class="pcat-quick-btn" id="btn-parent-review">
+                <span>📝 手动勾选回录错题</span>
+                <small>对照纸质卷勾出错题</small>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 分类 4：⚙️ 计划工具 → 第 1 步：选工具或调整今日关卡 -->
+        <div class="pcat-view" id="pcat-tools" hidden>
+          <div class="pcat-step-head">
+            <span class="pcat-step-badge">计划工具</span>
+            <h3>调整每日关卡或打开配套工具</h3>
+          </div>
+
+          <div class="card pcat-voyage-card">
+            <label for="select-parent-voyage-stage" class="pcat-voyage-lbl">🚀 孩子首页「今日星际航程」主攻算术关</label>
             <select id="select-parent-voyage-stage" class="phome-voyage-select">
               <option value="auto">🤖 自动跟随孩子当前进度（推荐）</option>
               <option value="within10">第1关 · 10以内加减法</option>
@@ -450,42 +551,73 @@
               <option value="borrow100">第12关 · 两位数退位减</option>
             </select>
           </div>
-        </div>
 
-        <!-- 3. 配套小工具条 -->
-        <div class="phome-tools-bar card">
-          <span class="phome-tools-lbl">🧰 常用配套工具</span>
-          <div class="phome-tools-btns">
-            <button type="button" class="btn btn-sm btn-primary" id="btn-parent-photo-scan">📸 AI 拍试卷识错题</button>
-            <button type="button" class="btn btn-sm btn-accent" id="btn-parent-review">📝 纸质卷错题回录</button>
-            <button type="button" class="btn btn-sm btn-secondary" id="btn-parent-flashcard">🖥️ 课堂闪卡大屏</button>
-            <button type="button" class="btn btn-sm btn-secondary" id="btn-phome-timer">⏰ 纸质卷小闹钟</button>
+          <div class="pcat-list">
+            <button type="button" class="pcat-row pcat-row--blue" data-open-rem="remind">
+              <span class="pcat-row-ico" aria-hidden="true">⏰</span>
+              <div class="pcat-row-copy">
+                <strong>每日提醒与日历导出</strong>
+                <small>设置每天固定练习时间，可导出手机日历提醒</small>
+              </div>
+              <span class="pcat-row-arrow" aria-hidden="true">›</span>
+            </button>
+
+            <button type="button" class="pcat-row pcat-row--orange" id="btn-phome-timer" data-open-rem="timer">
+              <span class="pcat-row-ico" aria-hidden="true">⏱️</span>
+              <div class="pcat-row-copy">
+                <strong>纸质卷口算小闹钟</strong>
+                <small>2/3/5/8 分钟倒计时，做完直接盖章打卡</small>
+              </div>
+              <span class="pcat-row-arrow" aria-hidden="true">›</span>
+            </button>
+
+            <button type="button" class="pcat-row pcat-row--green" data-open-rem="wall">
+              <span class="pcat-row-ico" aria-hidden="true">📅</span>
+              <div class="pcat-row-copy">
+                <strong>14 天成长打卡墙与勋章</strong>
+                <small>查看近期打卡坚持记录与成长徽章</small>
+              </div>
+              <span class="pcat-row-arrow" aria-hidden="true">›</span>
+            </button>
+
+            <button type="button" class="pcat-row pcat-row--violet" id="btn-parent-flashcard">
+              <span class="pcat-row-ico" aria-hidden="true">🖥️</span>
+              <div class="pcat-row-copy">
+                <strong>课堂闪卡大屏</strong>
+                <small>全屏大字口算闪卡，适合亲子面对面抽考</small>
+              </div>
+              <span class="pcat-row-arrow" aria-hidden="true">›</span>
+            </button>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- ==================== 视图 0B：家长端独立「🤖 AI 助手」工作台 ==================== -->
+    <!-- ==================== 视图 0B：家长端独立「🤖 AI 助手」工作台（手机双页切换，零堆叠） ==================== -->
     <section class="tab-panel" id="panel-parent-ai" hidden aria-labelledby="parent-ai-heading">
-      <div class="pai-workspace">
+      <div class="pseg-bar no-print pai-mobile-tabs" id="pai-pane-tabs" role="tablist" aria-label="切换 AI 对话与成果预览">
+        <button type="button" class="pseg-btn is-active" role="tab" aria-selected="true" data-pai-pane="chat">💬 AI 对话</button>
+        <button type="button" class="pseg-btn" role="tab" aria-selected="false" data-pai-pane="preview">📄 成果预览</button>
+      </div>
+      <div class="pai-workspace" id="pai-workspace" data-active-pane="chat">
         <!-- 左侧：一键模板 + 对话交互流 -->
-        <div class="pai-chat-col no-print">
+        <div class="pai-chat-col no-print" data-pai-pane="chat">
           <div class="card pai-chat-card">
             <div class="pai-chat-head">
               <div>
-                <h2 id="parent-ai-heading">🤖 家长 AI 教学助手</h2>
-                <p>说一句话或点下方模板，AI 直接帮你定制 A4 混合卷（程序精准算术 + AI 鲜活应用题）或一键派给孩子平板练。</p>
+                <h2 id="parent-ai-heading">🤖 AI 教学助手</h2>
+                <p>点模板或发一句话，自动组卷并校验答案。</p>
               </div>
               <button type="button" class="btn btn-sm btn-ghost" id="btn-pai-clear" title="开启新的对话">🧹 新对话</button>
             </div>
 
             <!-- AI 一键模板快捷胶囊 -->
             <div class="pai-tpl-strip" role="group" aria-label="AI 一键出题模板">
-              <button type="button" class="chip-btn" data-ai-tpl="story_apply">🦕 趣味故事卷</button>
-              <button type="button" class="chip-btn" data-ai-tpl="weak_boost">🎯 薄弱补差卷</button>
-              <button type="button" class="chip-btn" data-ai-tpl="exam_traps">🔥 考前排雷卷</button>
-              <button type="button" class="chip-btn" data-ai-tpl="one_to_many">🔁 一题多变</button>
-              <button type="button" class="chip-btn" data-ai-tpl="oral_chat">🚗 口头思维题</button>
+              <button type="button" class="chip-btn" data-ai-tpl="story_apply">🦕 故事卷</button>
+              <button type="button" class="chip-btn" data-ai-tpl="weak_boost">🎯 补差卷</button>
+              <button type="button" class="chip-btn" data-ai-tpl="exam_traps">🔥 排雷卷</button>
+              <button type="button" class="chip-btn" data-ai-tpl="one_to_many">🔁 多变题</button>
+              <button type="button" class="chip-btn" data-ai-tpl="oral_chat">🚗 口头题</button>
             </div>
 
             <!-- 对话消息流 -->
@@ -493,36 +625,36 @@
 
             <!-- 底部输入表单 -->
             <form class="pai-input-bar" id="pai-chat-form">
-              <button type="button" class="btn btn-sm btn-secondary" id="btn-pai-photo" title="拍学校试卷/错题照片给 AI 识考点">📸 拍试卷</button>
+              <button type="button" class="btn btn-sm btn-secondary" id="btn-pai-photo" title="拍学校试卷/错题照片给 AI 识考点">📸</button>
               <label for="pai-chat-input" class="visually-hidden">给 AI 助手发送任务或要求</label>
-              <input type="text" id="pai-chat-input" placeholder="如：出一张含 20 以内退位减和乐高排队题的 15 分钟巩固卷…" maxlength="400" autocomplete="off">
+              <input type="text" id="pai-chat-input" placeholder="告诉 AI 你想要什么练习或试卷…" maxlength="400" autocomplete="off">
               <button type="submit" class="btn btn-primary" id="btn-pai-send">发送</button>
             </form>
           </div>
         </div>
 
         <!-- 右侧：AI 定制 A4 试卷 / 口头题卡片实时预览与打印区 -->
-        <div class="pai-preview-col">
+        <div class="pai-preview-col" data-pai-pane="preview">
           <div class="preview-toolbar no-print">
             <div class="preview-info">
               <span class="dot-live" aria-hidden="true"></span>
-              <span id="pai-preview-meta">AI 定制成果预览区（点左侧模板或发一句话即可生成）</span>
+              <span id="pai-preview-meta">AI 定制成果预览区</span>
             </div>
             <div class="preview-quick-actions">
-              <button type="button" class="btn btn-sm btn-accent" id="btn-pai-dispatch-kid" hidden>🚀 派给孩子平板练</button>
+              <button type="button" class="btn btn-sm btn-accent" id="btn-pai-dispatch-kid" hidden>🚀 派给孩子练</button>
               <button type="button" class="btn btn-sm btn-ghost" id="btn-pai-toggle-ans" hidden>👁️ <span id="pai-toggle-ans-lbl">隐藏答案</span></button>
-              <button type="button" class="btn btn-sm btn-primary" id="btn-pai-print" hidden>🖨️ 打印 / 存PDF</button>
+              <button type="button" class="btn btn-sm btn-primary" id="btn-pai-print" hidden>🖨️ 打印</button>
             </div>
           </div>
 
           <div id="ai-sheet-wrapper" class="print-sheet-wrapper ai-sheet-wrapper">
             <div class="card pai-empty-preview">
               <div class="pai-empty-icon" aria-hidden="true">✨</div>
-              <h3>AI 混合定制卷实时预览</h3>
-              <p>算术与几何图示由精准引擎生成，故事与生活应用题由 <strong>Gemini 4</strong> 现场原创并经算式硬校验，告别机械刷题、确保零错题！</p>
+              <h3>AI 定制卷预览区</h3>
+              <p>选择任意模板或发送一句话，生成结果会直接出现在这里。</p>
               <div class="pai-empty-ctas">
-                <button type="button" class="btn btn-primary" data-ai-tpl="story_apply">🦕 试一试：生成恐龙/乐高趣味卷</button>
-                <button type="button" class="btn btn-secondary" data-ai-tpl="weak_boost">🎯 按当前学情生成补差卷</button>
+                <button type="button" class="btn btn-primary" data-ai-tpl="story_apply">🦕 生成趣味故事卷</button>
+                <button type="button" class="btn btn-secondary" data-ai-tpl="weak_boost">🎯 生成薄弱补差卷</button>
               </div>
             </div>
           </div>
@@ -530,70 +662,79 @@
       </div>
     </section>
 
-    <!-- ==================== 视图 1：动态打印题单 ==================== -->
+    <!-- ==================== 视图 1：动态打印题单（3 步向导：选阶段 → 选提示 → 预览打印） ==================== -->
     <section class="tab-panel" id="panel-print" hidden aria-labelledby="print-heading">
       <h2 id="print-heading" class="visually-hidden">动态打印口算题单</h2>
-      <div class="print-workspace">
-        <!-- 左侧配置面板（打印时隐藏） -->
+
+      <div class="pwiz-stepper no-print" id="print-stepper" role="tablist" aria-label="口算题单配置步骤">
+        <button type="button" class="pwiz-step-btn is-active" data-print-step="1" role="tab" aria-selected="true"><span class="pwiz-num">1</span>选阶段</button>
+        <span class="pwiz-sep" aria-hidden="true"></span>
+        <button type="button" class="pwiz-step-btn" data-print-step="2" role="tab" aria-selected="false"><span class="pwiz-num">2</span>选提示</button>
+        <span class="pwiz-sep" aria-hidden="true"></span>
+        <button type="button" class="pwiz-step-btn" data-print-step="3" role="tab" aria-selected="false"><span class="pwiz-num">3</span>预览打印</button>
+      </div>
+
+      <div class="print-workspace pwiz-workspace" id="print-wizard" data-step="1">
+        <!-- 左侧配置面板（按步骤只展示当前一步！） -->
         <aside class="control-sidebar no-print" aria-label="题单生成配置">
-          <div class="card control-card">
+          <div class="card control-card pwiz-pane" data-step-pane="1">
             <div class="card-head">
-              <h3>1. 选择训练阶段（小学课标递进）</h3>
+              <h3>第 1 步 · 选择训练阶段</h3>
               <span class="tag tag-orange">1~12 关</span>
             </div>
 
             <div class="stage-grid" role="group" aria-label="训练阶段">
               <button type="button" class="stage-chip" data-stage="within10">
-                <strong>第1关 · 10以内加减法</strong>
-                <span>3+4、7−2，一年级地基，告别掰手指</span>
+                <strong>第1关 · 10以内加减</strong>
+                <span>3+4、7−2 一年级地基</span>
               </button>
               <button type="button" class="stage-chip" data-stage="make10">
                 <strong>第2关 · 凑十好朋友</strong>
-                <span>8+( )=10、10−6，为进位搭桥梁</span>
+                <span>8+( )=10、10−6</span>
               </button>
               <button type="button" class="stage-chip is-selected" data-stage="carry20">
-                <strong>第3关 · 20以内进位加 ⭐</strong>
-                <span>5+8、6+7 等单数相加（11~18）</span>
+                <strong>第3关 · 20以内进位 ⭐</strong>
+                <span>5+8、6+7 进位加</span>
               </button>
               <button type="button" class="stage-chip" data-stage="borrow20">
-                <strong>第4关 · 20以内退位减</strong>
-                <span>13−8、15−7（破十/平十/一图四式）</span>
+                <strong>第4关 · 20以内退位</strong>
+                <span>13−8、15−7 破十/平十</span>
               </button>
               <button type="button" class="stage-chip" data-stage="mix20">
-                <strong>第5关 · 20以内进退位混合</strong>
-                <span>加减互逆，20以内综合通关</span>
+                <strong>第5关 · 20进退混合</strong>
+                <span>加减互逆综合通关</span>
               </button>
               <button type="button" class="stage-chip" data-stage="unknown20">
-                <strong>第6关 · 20以内括号填空</strong>
-                <span>8+( )=13、( )−6=8，求未知数</span>
+                <strong>第6关 · 20括号填空</strong>
+                <span>8+( )=13、( )−6=8</span>
               </button>
               <button type="button" class="stage-chip" data-stage="chain20">
-                <strong>第7关 · 连加连减 / 混合</strong>
-                <span>8+5−4、14−6+5，练分步记忆</span>
+                <strong>第7关 · 连加连减</strong>
+                <span>8+5−4、14−6+5</span>
               </button>
               <button type="button" class="stage-chip" data-stage="compare20">
-                <strong>第8关 · 算式比大小（&gt; &lt; =）</strong>
-                <span>8+5 ○ 14、6+7 ○ 6+8，练数感观察</span>
+                <strong>第8关 · 算式比大小</strong>
+                <span>8+5 ○ 14（&gt; &lt; =）</span>
               </button>
               <button type="button" class="stage-chip" data-stage="within100_1d">
-                <strong>第9关 · 两位数±一位数进退</strong>
-                <span>28+5、43−8，20→100 必经台阶</span>
+                <strong>第9关 · 两位±一位</strong>
+                <span>28+5、43−8</span>
               </button>
               <button type="button" class="stage-chip" data-stage="within100_basic">
-                <strong>第10关 · 100以内不进退位</strong>
-                <span>23+15、48−13，个位十位对齐算</span>
+                <strong>第10关 · 百内不进退</strong>
+                <span>23+15、48−13</span>
               </button>
               <button type="button" class="stage-chip" data-stage="carry100">
-                <strong>第11关 · 两位数进位加</strong>
-                <span>15+19、28+17，满十进一（竖式）</span>
+                <strong>第11关 · 两位数进位</strong>
+                <span>15+19、28+17 竖式</span>
               </button>
               <button type="button" class="stage-chip" data-stage="borrow100">
-                <strong>第12关 · 两位数退位减</strong>
-                <span>34−19、52−27，退一当十（竖式）</span>
+                <strong>第12关 · 两位数退位</strong>
+                <span>34−19、52−27 竖式</span>
               </button>
               <button type="button" class="stage-chip stage-chip--weak" data-stage="weak">
                 <strong>🎯 举一反三 · 薄弱特训卷</strong>
-                <span id="weak-chip-desc">自动结合慢题/错题生成举一反三题单</span>
+                <span id="weak-chip-desc">自动结合慢题/错题生成</span>
               </button>
             </div>
 
@@ -604,7 +745,7 @@
                 <option value="all">全部36道核心进位题（2+9 ~ 9+9）</option>
                 <option value="9">专攻「9加几」（最容易，建立信心）</option>
                 <option value="8">专攻「8加几」（如 8+5、8+7）</option>
-                <option value="76">专攻「7加几 &amp; 6加几」（高频卡壳区：6+7、7+5）</option>
+                <option value="76">专攻「7加几 &amp; 6加几」（高频卡壳区）</option>
                 <option value="doubles">专攻「双胞胎 &amp; 邻居数」（6+6、6+7、7+8）</option>
               </select>
             </div>
@@ -615,7 +756,7 @@
               <select id="select-borrow-method">
                 <option value="break10">破十法（拆被减数：13→10+3，先算10−8）</option>
                 <option value="flat10">平十法（连减凑十：13−3=10，再减5）</option>
-                <option value="family">一图四式 · 加减一家亲（记1组数字写4道算式）</option>
+                <option value="family">一图四式 · 加减一家亲</option>
               </select>
             </div>
 
@@ -628,12 +769,16 @@
                 <option value="sub">只练10以内减法</option>
               </select>
             </div>
+
+            <div class="pwiz-footer">
+              <button type="button" class="btn btn-primary pwiz-next-btn" data-print-next="2">下一步：选辅助提示 ➔</button>
+            </div>
           </div>
 
-          <div class="card control-card">
+          <div class="card control-card pwiz-pane" data-step-pane="2">
             <div class="card-head">
-              <h3>2. 记忆辅助提示（脚手架）</h3>
-              <span class="tag tag-green">提速关键</span>
+              <h3>第 2 步 · 选择辅助提示与排版</h3>
+              <span class="tag tag-green">可直接使用默认</span>
             </div>
 
             <div class="hint-mode-list" role="radiogroup" aria-label="打印提示样式">
@@ -647,8 +792,8 @@
               <label class="radio-card is-checked">
                 <input type="radio" name="hint-mode" value="branch-blank" checked>
                 <div>
-                  <strong>枝形 / 竖式 · 填空引导（强烈推荐）</strong>
-                  <small>20以内印空白凑十框，100以内印标准竖式格！</small>
+                  <strong>枝形 / 竖式 · 填空引导（推荐）</strong>
+                  <small>20以内印空白凑十框，100以内印标准竖式格</small>
                 </div>
               </label>
               <label class="radio-card">
@@ -662,24 +807,13 @@
                 <input type="radio" name="hint-mode" value="none">
                 <div>
                   <strong>纯题冲刺卷（无提示测速）</strong>
-                  <small>标准考试排版，适合每天3~5分钟限时测速</small>
+                  <small>标准考试排版，适合每天 3~5 分钟限时测速</small>
                 </div>
               </label>
             </div>
-          </div>
-
-          <div class="card control-card">
-            <div class="action-bar">
-              <button type="button" class="btn btn-secondary" id="btn-regenerate">
-                <span aria-hidden="true">🔄</span> 换一批新题
-              </button>
-              <button type="button" class="btn btn-primary" id="btn-print-now">
-                <span aria-hidden="true">🖨️</span> 打印 / 存PDF
-              </button>
-            </div>
 
             <details class="advanced-fold">
-              <summary>⚙️ 更多排版与打印微调（题数 / 列数 / 答案页 / 黑白）</summary>
+              <summary>⚙️ 更多排版微调（题数 / 列数 / 连打份数 / 答案页）</summary>
               <div class="advanced-fold-body">
                 <div class="form-grid-2">
                   <div class="field">
@@ -706,7 +840,7 @@
 
                 <div class="form-grid-2">
                   <div class="field">
-                    <label for="select-sheet-copies">连续打印份数（一周连打）</label>
+                    <label for="select-sheet-copies">连续打印份数</label>
                     <select id="select-sheet-copies">
                       <option value="1" selected>1 份（今日单张）</option>
                       <option value="3">3 份（连续3天不重样）</option>
@@ -737,30 +871,33 @@
                     <span>省墨黑白打印模式</span>
                   </label>
                 </div>
-
-                <p class="fold-tip">打印时选 <strong>A4 纵向</strong>、勾选「背景图形」效果最清晰。印完后可点「📝 纸质错题回录」把错题同步进系统！</p>
               </div>
             </details>
+
+            <div class="pwiz-footer pwiz-footer--split">
+              <button type="button" class="btn btn-secondary" data-print-next="1">← 上一步</button>
+              <button type="button" class="btn btn-primary pwiz-next-btn" data-print-next="3">生成预览卷 ➔</button>
+            </div>
+            <div hidden>
+              <button type="button" id="btn-regenerate">换一批</button>
+              <button type="button" id="btn-print-now">打印</button>
+            </div>
           </div>
         </aside>
 
-        <!-- 右侧：实时 A4 打印纸预览区（打印时只打印这里！） -->
-        <div class="preview-stage">
+        <!-- 第 3 步：专注 A4 打印纸预览区（打印时只打印这里！） -->
+        <div class="preview-stage pwiz-pane" data-step-pane="3">
           <div class="preview-toolbar no-print">
             <div class="preview-info">
               <span class="dot-live" aria-hidden="true"></span>
               <span id="preview-meta-text">A4 实时预览 · 18 题</span>
             </div>
             <div class="preview-quick-actions">
-              <button type="button" class="btn btn-sm btn-secondary" id="btn-open-paper-review" title="批改完纸质卷后勾选错题回录到系统">
-                <span aria-hidden="true">📝</span> 错题回录
-              </button>
-              <button type="button" class="btn btn-sm btn-ghost" id="btn-jump-timer">
-                <span aria-hidden="true">⏱️</span> 计时
-              </button>
-              <button type="button" class="btn btn-sm btn-primary" id="btn-print-top">
-                <span aria-hidden="true">🖨️</span> 立即打印
-              </button>
+              <button type="button" class="btn btn-sm btn-ghost" data-print-next="2">← 调设置</button>
+              <button type="button" class="btn btn-sm btn-secondary" id="btn-print-regen-top">🔄 换题</button>
+              <button type="button" class="btn btn-sm btn-secondary" id="btn-open-paper-review" title="批改完纸质卷后勾选错题回录到系统">📝 回录</button>
+              <button type="button" class="btn btn-sm btn-ghost" id="btn-jump-timer">⏱️ 计时</button>
+              <button type="button" class="btn btn-sm btn-primary" id="btn-print-top">🖨️ 打印</button>
             </div>
           </div>
 
@@ -769,31 +906,81 @@
       </div>
     </section>
 
-    <!-- ==================== 视图 1B：一年级数学综合试卷一键出卷 ==================== -->
+    <!-- ==================== 视图 1B：一年级数学综合试卷（3 步向导：选范围 → 选难度 → 预览打印） ==================== -->
     <section class="tab-panel" id="panel-exam" hidden aria-labelledby="exam-heading">
       <h2 id="exam-heading" class="visually-hidden">一年级数学综合试卷一键出卷</h2>
-      <div class="print-workspace">
-        <!-- 左侧试卷配置面板（打印时自动隐藏） -->
+
+      <div class="pwiz-stepper no-print" id="exam-stepper" role="tablist" aria-label="综合试卷配置步骤">
+        <button type="button" class="pwiz-step-btn is-active" data-exam-step="1" role="tab" aria-selected="true"><span class="pwiz-num">1</span>选范围</button>
+        <span class="pwiz-sep" aria-hidden="true"></span>
+        <button type="button" class="pwiz-step-btn" data-exam-step="2" role="tab" aria-selected="false"><span class="pwiz-num">2</span>选难度</button>
+        <span class="pwiz-sep" aria-hidden="true"></span>
+        <button type="button" class="pwiz-step-btn" data-exam-step="3" role="tab" aria-selected="false"><span class="pwiz-num">3</span>预览打印</button>
+      </div>
+
+      <div class="print-workspace pwiz-workspace" id="exam-wizard" data-step="1">
+        <!-- 左侧试卷配置面板（按步骤只展示当前一步） -->
         <aside class="control-sidebar no-print" aria-label="综合试卷出卷配置">
-          <div class="card control-card">
+          <div class="card control-card pwiz-pane" data-step-pane="1">
             <div class="card-head">
-              <h3>1. 试卷类型（整卷 / 按模块专项）</h3>
-              <span class="tag tag-blue">一年级上</span>
+              <h3>第 1 步 · 选择试卷范围</h3>
+              <span class="tag tag-blue">一年级</span>
             </div>
 
-            <div class="field">
-              <label for="exam-select-mode">选择出卷范围</label>
-              <select id="exam-select-mode">
-                <option value="full" selected>📝 完整综合模拟卷（六大题型 20 题 · A4 双页）</option>
-                <option value="num">🔢 模块一 · 数感与钟表专项卷（写数/钟表/数轴/比多少/括号）</option>
-                <option value="space">🧱 模块二 · 图形与空间专项卷（积木/隐藏块/九宫格/平面图形）</option>
-                <option value="logic">🔍 模块三 · 规律与推理专项卷（周期/递增/点阵/天平轻重/反推）</option>
-                <option value="apply">📖 模块四 · 图式与应用专项卷（一图三式/大括号/排队/移多补少）</option>
-              </select>
+            <div class="exam-mode-cards" id="exam-mode-cards" role="group" aria-label="选择综合试卷范围">
+              <button type="button" class="pcat-row pcat-row--blue is-picked" data-exam-mode="full">
+                <span class="pcat-row-ico" aria-hidden="true">📝</span>
+                <div class="pcat-row-copy">
+                  <strong>完整综合模拟卷（推荐）</strong>
+                  <small>六大题型 20 题 · A4 双页期末模拟</small>
+                </div>
+              </button>
+              <button type="button" class="pcat-row" data-exam-mode="num">
+                <span class="pcat-row-ico" aria-hidden="true">🔢</span>
+                <div class="pcat-row-copy">
+                  <strong>数感与钟表专项卷</strong>
+                  <small>写数 · 钟表 · 数轴 · 比多少 · 括号</small>
+                </div>
+              </button>
+              <button type="button" class="pcat-row" data-exam-mode="space">
+                <span class="pcat-row-ico" aria-hidden="true">🧱</span>
+                <div class="pcat-row-copy">
+                  <strong>图形与空间专项卷</strong>
+                  <small>3D积木 · 隐藏块 · 九宫格 · 平面图形</small>
+                </div>
+              </button>
+              <button type="button" class="pcat-row" data-exam-mode="logic">
+                <span class="pcat-row-ico" aria-hidden="true">🔍</span>
+                <div class="pcat-row-copy">
+                  <strong>规律与推理专项卷</strong>
+                  <small>周期 · 递增 · 点阵 · 天平轻重</small>
+                </div>
+              </button>
+              <button type="button" class="pcat-row" data-exam-mode="apply">
+                <span class="pcat-row-ico" aria-hidden="true">📖</span>
+                <div class="pcat-row-copy">
+                  <strong>图式与应用专项卷</strong>
+                  <small>一图三式 · 大括号 · 排队 · 移多补少</small>
+                </div>
+              </button>
             </div>
 
-            <div class="card-head" style="margin-top: 0.45rem;">
-              <h3>2. 试卷难度梯度（一键可调）</h3>
+            <select id="exam-select-mode" hidden aria-hidden="true">
+              <option value="full" selected>完整综合模拟卷</option>
+              <option value="num">数感与钟表专项卷</option>
+              <option value="space">图形与空间专项卷</option>
+              <option value="logic">规律与推理专项卷</option>
+              <option value="apply">图式与应用专项卷</option>
+            </select>
+
+            <div class="pwiz-footer">
+              <button type="button" class="btn btn-primary pwiz-next-btn" data-exam-next="2">下一步：选难度等级 ➔</button>
+            </div>
+          </div>
+
+          <div class="card control-card pwiz-pane" data-step-pane="2">
+            <div class="card-head">
+              <h3>第 2 步 · 选择试卷难度</h3>
               <span class="tag tag-orange">4 档难度</span>
             </div>
 
@@ -804,83 +991,54 @@
                   <input type="radio" name="exam-difficulty" value="basic">
                   <div>
                     <strong>🌱 基础巩固</strong>
-                    <small>10~20以内不进退位为主，直观图形规律，打牢一年级地基</small>
+                    <small>10~20以内不进退位为主，直观图形规律</small>
                   </div>
                 </label>
                 <label class="radio-card is-checked">
                   <input type="radio" name="exam-difficulty" value="standard" checked>
                   <div>
-                    <strong>📘 标准同步（1:1 期末真题）</strong>
-                    <small>完整还原学校综合试卷结构：选一选、填一填、口算、操作、看图列式、解决问题</small>
+                    <strong>📘 标准同步（1:1 期末真题 · 推荐）</strong>
+                    <small>完整还原学校综合试卷结构与常见考点</small>
                   </div>
                 </label>
                 <label class="radio-card">
                   <input type="radio" name="exam-difficulty" value="advanced">
                   <div>
-                    <strong>🚀 思维进阶 · 适当提难 ⭐</strong>
-                    <small>升级 20 以内进退位、隐藏方块数数、反向方位、最大能填几、大括号列式与排队问题</small>
+                    <strong>🚀 思维进阶 · 适当提难</strong>
+                    <small>升级进退位、隐藏方块、最大能填几与排队</small>
                   </div>
                 </label>
                 <label class="radio-card">
                   <input type="radio" name="exam-difficulty" value="challenge">
                   <div>
                     <strong>🏆 培优挑战（压轴拔高）</strong>
-                    <small>3 层隐藏积木、二阶数列、最小/最大填几、平衡等式与排队重叠思维压轴</small>
+                    <small>3 层隐藏积木、二阶数列与平衡等式压轴</small>
                   </div>
                 </label>
               </div>
             </fieldset>
-          </div>
-
-          <div class="card control-card">
-            <div class="action-bar">
-              <button type="button" class="btn btn-secondary" id="btn-exam-regen">
-                <span aria-hidden="true">🎲</span> 一键换新卷
-              </button>
-              <button type="button" class="btn btn-primary" id="btn-exam-print">
-                <span aria-hidden="true">🖨️</span> 打印 / 存PDF
-              </button>
-            </div>
 
             <details class="advanced-fold">
-              <summary>⚙️ 自定义题型板块、卷头信息与省墨模式</summary>
+              <summary>⚙️ 自定义板块、卷头信息与省墨模式</summary>
               <div class="advanced-fold-body">
                 <div id="exam-sec-card">
-                  <p class="fold-subhead">包含题型板块（默认全卷 6 大板块 20 题）</p>
+                  <p class="fold-subhead">包含题型板块（默认全卷 6 大板块）</p>
                   <fieldset class="exam-fieldset">
                     <legend class="visually-hidden">选择试卷包含的题型板块</legend>
                     <div class="checkbox-stack exam-sec-checks">
-                      <label class="check-row">
-                        <input type="checkbox" id="chk-exam-sec1" checked>
-                        <span><strong>一、选一选</strong>（折纸·拼搭·区间·规律·剩余反推）</span>
-                      </label>
-                      <label class="check-row">
-                        <input type="checkbox" id="chk-exam-sec2" checked>
-                        <span><strong>二、填一填</strong>（写数·数轴·规律·比大小·立体·括号）</span>
-                      </label>
-                      <label class="check-row">
-                        <input type="checkbox" id="chk-exam-sec3" checked>
-                        <span><strong>三、口算大闯关</strong>（15 道分层综合口算）</span>
-                      </label>
-                      <label class="check-row">
-                        <input type="checkbox" id="chk-exam-sec4" checked>
-                        <span><strong>四、操作题</strong>（补画·数轴跳格·九宫格·点阵规律）</span>
-                      </label>
-                      <label class="check-row">
-                        <input type="checkbox" id="chk-exam-sec5" checked>
-                        <span><strong>五、看图列式</strong>（连加·连减·一图三式·大括号）</span>
-                      </label>
-                      <label class="check-row">
-                        <input type="checkbox" id="chk-exam-sec6" checked>
-                        <span><strong>六、解决问题</strong>（应用·3D积木减法·两问·两步混合）</span>
-                      </label>
+                      <label class="check-row"><input type="checkbox" id="chk-exam-sec1" checked><span><strong>一、选一选</strong></span></label>
+                      <label class="check-row"><input type="checkbox" id="chk-exam-sec2" checked><span><strong>二、填一填</strong></span></label>
+                      <label class="check-row"><input type="checkbox" id="chk-exam-sec3" checked><span><strong>三、口算大闯关</strong></span></label>
+                      <label class="check-row"><input type="checkbox" id="chk-exam-sec4" checked><span><strong>四、操作题</strong></span></label>
+                      <label class="check-row"><input type="checkbox" id="chk-exam-sec5" checked><span><strong>五、看图列式</strong></span></label>
+                      <label class="check-row"><input type="checkbox" id="chk-exam-sec6" checked><span><strong>六、解决问题</strong></span></label>
                     </div>
                   </fieldset>
                 </div>
 
                 <div class="field">
                   <label for="exam-input-title">试卷标题（留空按难度自动生成）</label>
-                  <input type="text" id="exam-input-title" placeholder="例如：2026-2027 学年第一学期一年级数学综合练习" maxlength="42">
+                  <input type="text" id="exam-input-title" placeholder="留空自动生成标准标题" maxlength="42">
                 </div>
 
                 <div class="form-grid-2">
@@ -895,43 +1053,36 @@
                 </div>
 
                 <div class="checkbox-stack">
-                  <label class="check-row">
-                    <input type="checkbox" id="chk-exam-answer" checked>
-                    <span>附带「家长参考答案与解析页」（含图示解答）</span>
-                  </label>
-                  <label class="check-row">
-                    <input type="checkbox" id="chk-exam-parent-note" checked>
-                    <span>卷尾印出「家长批改与薄弱点复盘栏」</span>
-                  </label>
-                  <label class="check-row">
-                    <input type="checkbox" id="chk-exam-mono">
-                    <span>省墨黑白打印模式（适合黑白激光打印机）</span>
-                  </label>
+                  <label class="check-row"><input type="checkbox" id="chk-exam-answer" checked><span>附带「家长参考答案与解析页」</span></label>
+                  <label class="check-row"><input type="checkbox" id="chk-exam-parent-note" checked><span>卷尾印出「家长批改与薄弱点复盘栏」</span></label>
+                  <label class="check-row"><input type="checkbox" id="chk-exam-mono"><span>省墨黑白打印模式</span></label>
                 </div>
-
-                <p class="fold-tip">全卷按学校考试排版为 <strong>A4 正反 2 页</strong>，勾选答案页后自动另起第 3 页方便单独留存批改。</p>
               </div>
             </details>
+
+            <div class="pwiz-footer pwiz-footer--split">
+              <button type="button" class="btn btn-secondary" data-exam-next="1">← 上一步</button>
+              <button type="button" class="btn btn-primary pwiz-next-btn" data-exam-next="3">生成试卷预览 ➔</button>
+            </div>
+            <div hidden>
+              <button type="button" id="btn-exam-regen">换新卷</button>
+              <button type="button" id="btn-exam-print">打印</button>
+            </div>
           </div>
         </aside>
 
-        <!-- 右侧：实时 A4 综合试卷预览区 -->
-        <div class="preview-stage">
+        <!-- 第 3 步：专注 A4 综合试卷预览区 -->
+        <div class="preview-stage pwiz-pane" data-step-pane="3">
           <div class="preview-toolbar no-print">
             <div class="preview-info">
               <span class="dot-live" aria-hidden="true"></span>
-              <span id="exam-preview-meta">A4 综合试卷实时预览 · 标准同步 · 20 题</span>
+              <span id="exam-preview-meta">A4 综合试卷实时预览</span>
             </div>
             <div class="preview-quick-actions">
-              <button type="button" class="btn btn-sm btn-secondary" id="btn-exam-regen-top">
-                <span aria-hidden="true">🎲</span> 换新卷
-              </button>
-              <button type="button" class="btn btn-sm btn-ghost" id="btn-exam-toggle-ans">
-                <span aria-hidden="true">👁️</span> <span id="exam-toggle-ans-label">隐藏答案页</span>
-              </button>
-              <button type="button" class="btn btn-sm btn-primary" id="btn-exam-print-top">
-                <span aria-hidden="true">🖨️</span> 立即打印
-              </button>
+              <button type="button" class="btn btn-sm btn-ghost" data-exam-next="2">← 调难度</button>
+              <button type="button" class="btn btn-sm btn-secondary" id="btn-exam-regen-top">🎲 换卷</button>
+              <button type="button" class="btn btn-sm btn-ghost" id="btn-exam-toggle-ans">👁️ <span id="exam-toggle-ans-label">隐藏答案</span></button>
+              <button type="button" class="btn btn-sm btn-primary" id="btn-exam-print-top">🖨️ 打印</button>
             </div>
           </div>
 
@@ -1429,266 +1580,265 @@
       </div>
     </section>
 
-    <!-- ==================== 视图 4：学情诊断 & 举一反三 & 热力图 ==================== -->
+    <!-- ==================== 视图 4：学情诊断（分主题 3 选 1 专注页，告别 7 卡长墙） ==================== -->
     <section class="tab-panel" id="panel-diagnosis" hidden aria-labelledby="diagnosis-heading">
-      <div class="diag-container">
-        <div class="section-intro">
-          <div>
-            <h2 id="diagnosis-heading">📊 学情诊断与「举一反三」智能特训</h2>
-            <p id="diag-subtitle">自动追踪每道题的思考反应时间、退格犹豫、提示依赖与错误模式，越用越懂孩子的薄弱点。</p>
-          </div>
-          <div class="diag-head-actions">
-            <button type="button" class="btn btn-primary" id="btn-diag-photo-scan">📸 AI 拍试卷识错题</button>
-            <button type="button" class="btn btn-accent" id="btn-diag-paper-review">📝 录入纸质卷错题</button>
-            <button type="button" class="btn btn-secondary" id="btn-diag-refresh">🔄 刷新诊断</button>
-            <button type="button" class="btn btn-secondary" id="btn-diag-open-sync">☁️ 家庭同步管理</button>
-          </div>
+      <div class="diag-container" id="diag-container" data-diag-pane="overview">
+        <h2 id="diagnosis-heading" class="visually-hidden">学情诊断与举一反三</h2>
+        <p id="diag-subtitle" class="visually-hidden"></p>
+
+        <div class="pseg-bar no-print" id="diag-pane-tabs" role="tablist" aria-label="切换学情诊断视图">
+          <button type="button" class="pseg-btn is-active" role="tab" aria-selected="true" data-diag-pane="overview">📈 概览结论</button>
+          <button type="button" class="pseg-btn" role="tab" aria-selected="false" data-diag-pane="heatmap">🔥 36题热力图</button>
+          <button type="button" class="pseg-btn" role="tab" aria-selected="false" data-diag-pane="adaptive">🎯 特训与明细</button>
         </div>
 
-        <!-- 尚未开启云同步时的温馨引导条 -->
-        <div class="card diag-cloud-cta" id="diag-cloud-cta" hidden>
+        <!-- 尚未开启云同步时的温馨引导条（仅概览页展示） -->
+        <div class="card diag-cloud-cta" id="diag-cloud-cta" data-diag-section="overview" hidden>
           <div class="cta-copy">
-            <h3>开启家庭同步码，平板做题 ↔ 电脑一键打印错题卷！</h3>
-            <p>免费生成一个 6 位家庭同步码，即可把小朋友在 iPad 的每道慢题、错题与举一反三画像永久存到你的云端数据库，跨设备实时同步。</p>
+            <h3>开启家庭同步码，平板做题 ↔ 电脑一键打印错题卷</h3>
+            <p>跨设备实时同步慢题、错题与举一反三画像。</p>
           </div>
-          <button type="button" class="btn btn-primary" id="btn-cta-enable-cloud">🚀 立即免费开启云同步</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-cta-enable-cloud">🚀 开启云同步</button>
         </div>
 
-        <!-- 4 张核心学情 KPI -->
-        <div class="diag-kpi-grid" id="diag-kpi-grid">
-          <div class="card kpi-card">
-            <span class="kpi-label">累计在线作答</span>
-            <strong class="kpi-value" id="kpi-total">0 题</strong>
-            <small class="kpi-sub" id="kpi-carry">进位核心已掌握 0 / 36</small>
-          </div>
-          <div class="card kpi-card">
-            <span class="kpi-label">一次答对率</span>
-            <strong class="kpi-value kpi-green" id="kpi-acc">--</strong>
-            <small class="kpi-sub">独立一次做对占比</small>
-          </div>
-          <div class="card kpi-card">
-            <span class="kpi-label">独立秒答率</span>
-            <strong class="kpi-value kpi-blue" id="kpi-fast">--</strong>
-            <small class="kpi-sub">≤3.6秒·无提示·无退格</small>
-          </div>
-          <div class="card kpi-card">
-            <span class="kpi-label">平均首键反应</span>
-            <strong class="kpi-value kpi-orange" id="kpi-first-sec">--</strong>
-            <small class="kpi-sub" id="kpi-weak-cnt">待攻克薄弱题 0 道</small>
-          </div>
-        </div>
-
-        <!-- 综合四大模块掌握雷达（直连一键专项打印） -->
-        <div class="card diag-comp-card">
-          <div class="card-head">
-            <h3>🧩 一年级综合四大模块能力雷达</h3>
-            <span class="tag tag-blue">在线综合闯关同步统计</span>
-          </div>
-          <div class="diag-comp-grid" id="diag-comp-grid"></div>
-        </div>
-
-        <!-- 智能诊断结论卡 + 5 大经典错因卡片 -->
-        <div class="card diag-insights-card">
-          <div class="card-head">
-            <h3>🧠 家长/教师专属学情结论</h3>
-            <div style="display:flex;align-items:center;gap:0.45rem;">
-              <button type="button" class="btn btn-sm btn-accent" id="btn-ai-weekly-advice" hidden>✨ AI 生成本周辅导建议</button>
-              <span class="tag tag-orange">5维错因归因</span>
+        <!-- 板块 1：概览结论 -->
+        <div class="diag-pane-group" data-diag-section="overview">
+          <div class="diag-kpi-grid" id="diag-kpi-grid">
+            <div class="card kpi-card">
+              <span class="kpi-label">累计在线作答</span>
+              <strong class="kpi-value" id="kpi-total">0 题</strong>
+              <small class="kpi-sub" id="kpi-carry">进位核心已掌握 0 / 36</small>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-label">一次答对率</span>
+              <strong class="kpi-value kpi-green" id="kpi-acc">--</strong>
+              <small class="kpi-sub">独立一次做对占比</small>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-label">独立秒答率</span>
+              <strong class="kpi-value kpi-blue" id="kpi-fast">--</strong>
+              <small class="kpi-sub">≤3.6秒·无提示·无退格</small>
+            </div>
+            <div class="card kpi-card">
+              <span class="kpi-label">平均首键反应</span>
+              <strong class="kpi-value kpi-orange" id="kpi-first-sec">--</strong>
+              <small class="kpi-sub" id="kpi-weak-cnt">待攻克薄弱题 0 道</small>
             </div>
           </div>
-          <div class="diag-ai-weekly-box" id="diag-ai-weekly-box" hidden aria-live="polite"></div>
-          <ul class="diag-insight-list" id="diag-insight-list">
-            <li>正在分析学习记录…</li>
-          </ul>
-          <div class="error-pattern-grid" id="diag-error-patterns" hidden></div>
+
+          <div class="card diag-comp-card">
+            <div class="card-head">
+              <h3>🧩 综合四大模块能力雷达</h3>
+              <button type="button" class="btn btn-sm btn-ghost" id="btn-diag-refresh">🔄 刷新</button>
+            </div>
+            <div class="diag-comp-grid" id="diag-comp-grid"></div>
+          </div>
+
+          <div class="card diag-insights-card">
+            <div class="card-head">
+              <h3>🧠 学情结论与辅导建议</h3>
+              <button type="button" class="btn btn-sm btn-accent" id="btn-ai-weekly-advice" hidden>✨ AI 辅导建议</button>
+            </div>
+            <div class="diag-ai-weekly-box" id="diag-ai-weekly-box" hidden aria-live="polite"></div>
+            <ul class="diag-insight-list" id="diag-insight-list">
+              <li>正在分析学习记录…</li>
+            </ul>
+            <div class="error-pattern-grid" id="diag-error-patterns" hidden></div>
+          </div>
+
+          <div class="diag-quick-bar">
+            <button type="button" class="btn btn-sm btn-primary" id="btn-diag-photo-scan">📸 AI 拍试卷识错题</button>
+            <button type="button" class="btn btn-sm btn-accent" id="btn-diag-paper-review">📝 录入纸质卷错题</button>
+            <button type="button" class="btn btn-sm btn-secondary" id="btn-diag-open-sync">☁️ 家庭同步</button>
+          </div>
         </div>
 
-        <div class="diag-main-grid">
-          <!-- 左：知识点薄弱度排行 -->
+        <!-- 板块 2：36 题进退位热力图 -->
+        <div class="diag-pane-group" data-diag-section="heatmap">
+          <div class="card heatmap-card" id="heatmap-card">
+            <div class="card-head">
+              <h3 id="heatmap-title">🔥 36道核心进位加法熟练度热力图</h3>
+              <div class="heatmap-mode-tabs" id="heatmap-mode-tabs" role="group" aria-label="切换进位加法或退位减法热力图">
+                <button type="button" class="chip-btn is-active" data-hm-mode="carry">🔥 进位加</button>
+                <button type="button" class="chip-btn" data-hm-mode="borrow">❄️ 退位减</button>
+              </div>
+            </div>
+            <p class="heatmap-desc" id="heatmap-desc">
+              <strong>点击任意格子</strong>可手动标红「重点加强 🔴」，再点下方按钮一键出打印卷。
+            </p>
+
+            <div class="heatmap-legend">
+              <span><i class="lg-dot lg-mastered"></i>熟练</span>
+              <span><i class="lg-dot lg-slow"></i>偏慢</span>
+              <span><i class="lg-dot lg-weak"></i>重点加强</span>
+              <span><i class="lg-dot lg-new"></i>未测</span>
+            </div>
+
+            <div class="heatmap-grid" id="heatmap-grid" role="grid" aria-label="20以内进位加法熟练度矩阵"></div>
+
+            <div class="heatmap-summary" id="heatmap-summary"></div>
+
+            <div class="heatmap-actions">
+              <button type="button" class="btn btn-primary" id="btn-print-weak-from-map">🖨️ 标红/偏慢题一键出打印卷</button>
+              <button type="button" class="btn btn-sm btn-ghost" id="btn-reset-stats">清空记录</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 板块 3：举一反三与错题明细 -->
+        <div class="diag-pane-group" data-diag-section="adaptive">
+          <div class="diag-main-grid">
+            <div class="card">
+              <div class="card-head">
+                <h3>知识点薄弱度排行</h3>
+                <span class="tag tag-blue">由弱到强</span>
+              </div>
+              <div class="skill-list" id="diag-skill-list">
+                <p class="empty-hint">让孩子做完 1 组 10 题，这里会自动列出最薄弱知识点。</p>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h3>🎯 举一反三智能题组</h3>
+                <span class="tag tag-green">4-3-2-1 配比</span>
+              </div>
+              <div class="adaptive-actions">
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-adaptive-regen">🔄 换一组</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btn-adaptive-quiz">⚡ 平板练</button>
+                <button type="button" class="btn btn-accent btn-sm" id="btn-adaptive-print">🖨️ 打印卷</button>
+              </div>
+              <div class="adaptive-preview-list" id="adaptive-preview-list"></div>
+            </div>
+          </div>
+
           <div class="card">
             <div class="card-head">
-              <h3>知识点掌握雷达（由弱到强）</h3>
-              <span class="tag tag-blue">找准根因</span>
+              <h3>📝 最近卡壳 / 错题作答明细</h3>
             </div>
-            <div class="skill-list" id="diag-skill-list">
-              <p class="empty-hint">让孩子在「平板闯关」做完 1 组 10 题，这里会自动列出最薄弱的知识点与指导建议。</p>
+            <div class="notable-table-wrap" role="region" aria-label="最近卡壳与错题明细" tabindex="0">
+              <table class="notable-table">
+                <thead>
+                  <tr>
+                    <th>算式</th>
+                    <th>结果</th>
+                    <th>思考 / 耗时</th>
+                    <th>退格与提示</th>
+                    <th>曾错填</th>
+                  </tr>
+                </thead>
+                <tbody id="diag-notable-tbody">
+                  <tr><td colspan="5" class="empty-td">暂无作答明细</td></tr>
+                </tbody>
+              </table>
             </div>
-          </div>
-
-          <!-- 右：举一反三智能组卷预览 -->
-          <div class="card">
-            <div class="card-head">
-              <h3>🎯 举一反三智能题组（4-3-2-1 配比）</h3>
-              <span class="tag tag-green">越用越精准</span>
-            </div>
-            <p class="card-desc">自动围绕孩子的薄弱原题，按 <strong>40% 薄弱原题 + 30% 交换律/互逆/同招/地基变式 + 20% 拓展 + 10% 信心保底</strong> 实时生成。</p>
-
-            <div class="adaptive-actions">
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-adaptive-regen">🔄 换一组题</button>
-              <button type="button" class="btn btn-primary btn-sm" id="btn-adaptive-quiz">⚡ 马上平板闯关</button>
-              <button type="button" class="btn btn-accent btn-sm" id="btn-adaptive-print">🖨️ 生成举一反三打印卷</button>
-            </div>
-
-            <div class="adaptive-preview-list" id="adaptive-preview-list"></div>
-          </div>
-        </div>
-
-        <!-- 家长/教师查看：36道核心进位加 & 36道核心退位减 双热力图 -->
-        <div class="card heatmap-card" id="heatmap-card">
-          <div class="card-head">
-            <h3 id="heatmap-title">🔥 36道核心进位加法熟练度热力图（5+8、6+7 等）</h3>
-            <div class="heatmap-mode-tabs" id="heatmap-mode-tabs" role="group" aria-label="切换进位加法或退位减法热力图">
-              <button type="button" class="chip-btn is-active" data-hm-mode="carry">🔥 进位加 36题</button>
-              <button type="button" class="chip-btn" data-hm-mode="borrow">❄️ 退位减 36题</button>
-            </div>
-          </div>
-          <p class="heatmap-desc" id="heatmap-desc">
-            覆盖全部「两个一位数相加得 11~18」的核心进位题。<strong>点击任意格子</strong>可手动标红「重点加强 🔴」，实时同步到云端并一键生成打印卷！
-          </p>
-
-          <div class="heatmap-legend">
-            <span><i class="lg-dot lg-mastered"></i>熟练（≤3.8秒）</span>
-            <span><i class="lg-dot lg-slow"></i>偏慢（&gt;3.8秒）</span>
-            <span><i class="lg-dot lg-weak"></i>易错/重点加强</span>
-            <span><i class="lg-dot lg-new"></i>未测</span>
-          </div>
-
-          <div class="heatmap-grid" id="heatmap-grid" role="grid" aria-label="20以内进位加法熟练度矩阵"></div>
-
-          <div class="heatmap-summary" id="heatmap-summary"></div>
-
-          <div class="heatmap-actions">
-            <button type="button" class="btn btn-primary" id="btn-print-weak-from-map">
-              <span aria-hidden="true">🖨️</span> 把标红/偏慢题一键生成打印卷
-            </button>
-            <button type="button" class="btn btn-sm btn-ghost" id="btn-reset-stats">
-              清空记录
-            </button>
-          </div>
-        </div>
-
-        <!-- 最近慢题/错题作答明细 -->
-        <div class="card">
-          <div class="card-head">
-            <h3>📝 最近卡壳 / 错题 / 犹豫作答明细</h3>
-            <span class="tag tag-orange">看清错因</span>
-          </div>
-          <div class="notable-table-wrap" role="region" aria-label="最近卡壳与错题明细" tabindex="0">
-            <table class="notable-table">
-              <thead>
-                <tr>
-                  <th>算式</th>
-                  <th>结果</th>
-                  <th>首键思考 / 总耗时</th>
-                  <th>退格与提示</th>
-                  <th>孩子曾错填</th>
-                </tr>
-              </thead>
-              <tbody id="diag-notable-tbody">
-                <tr><td colspan="5" class="empty-td">暂无作答明细</td></tr>
-              </tbody>
-            </table>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- ==================== 视图 5：学习提醒、纸质卷计时器 & 打卡墙 ==================== -->
+    <!-- ==================== 视图 5：计划与小工具（分主题 3 选 1 专注页） ==================== -->
     <section class="tab-panel" id="panel-reminder" hidden aria-labelledby="reminder-heading">
-      <div class="reminder-layout">
-        <!-- 1. 每日定时提醒配置 + 导出 .ics 日历 -->
-        <div class="card">
-          <div class="card-head">
-            <h2 id="reminder-heading">每日口算定时提醒</h2>
-            <span class="tag tag-blue">防遗忘打卡</span>
-          </div>
-          <p class="card-desc">每天固定 5 分钟比周末猛刷 1 小时有效得多！既可以开启浏览器提醒，也可以一键导入手机/电脑系统日历，关掉网页也照样准时响铃。</p>
-
-          <form class="reminder-form" id="reminder-form">
-            <div class="field-row-inline">
-              <label class="check-row check-row--bold">
-                <input type="checkbox" id="rem-enabled">
-                <span>开启网页每日定时提醒</span>
-              </label>
-              <span class="notif-badge" id="notif-permission-status">通知权限：未开启</span>
-            </div>
-
-            <div class="form-grid-2">
-              <div class="field">
-                <label for="rem-time">每日提醒时间</label>
-                <input type="time" id="rem-time" value="19:00">
-              </div>
-              <div class="field">
-                <label for="rem-message">温馨提醒语</label>
-                <input type="text" id="rem-message" value="宝贝，今天的5分钟口算小飞船起飞啦！" maxlength="50">
-              </div>
-            </div>
-
-            <fieldset class="weekday-fieldset">
-              <legend>重复星期</legend>
-              <div class="weekday-pills" id="weekday-pills">
-                <label class="day-pill"><input type="checkbox" value="1" checked><span>周一</span></label>
-                <label class="day-pill"><input type="checkbox" value="2" checked><span>周二</span></label>
-                <label class="day-pill"><input type="checkbox" value="3" checked><span>周三</span></label>
-                <label class="day-pill"><input type="checkbox" value="4" checked><span>周四</span></label>
-                <label class="day-pill"><input type="checkbox" value="5" checked><span>周五</span></label>
-                <label class="day-pill"><input type="checkbox" value="6" checked><span>周六</span></label>
-                <label class="day-pill"><input type="checkbox" value="0" checked><span>周日</span></label>
-              </div>
-            </fieldset>
-
-            <div class="reminder-btn-group">
-              <button type="submit" class="btn btn-primary">💾 保存提醒设置</button>
-              <button type="button" class="btn btn-secondary" id="btn-test-notif">🔔 发送测试提醒</button>
-              <button type="button" class="btn btn-accent" id="btn-download-ics">📅 导出手机/Mac日历提醒 (.ics)</button>
-            </div>
-          </form>
-
-          <div class="review-advice-box" id="review-advice-box">
-            <h3>📌 艾宾浩斯今日复习建议</h3>
-            <p id="review-advice-text">正在分析练习记录…</p>
-          </div>
+      <div class="rem-container" id="rem-container" data-rem-pane="remind">
+        <div class="pseg-bar no-print" id="rem-pane-tabs" role="tablist" aria-label="切换提醒、闹钟与打卡墙">
+          <button type="button" class="pseg-btn is-active" role="tab" aria-selected="true" data-rem-pane="remind">⏰ 每日提醒</button>
+          <button type="button" class="pseg-btn" role="tab" aria-selected="false" data-rem-pane="timer">⏱️ 口算闹钟</button>
+          <button type="button" class="pseg-btn" role="tab" aria-selected="false" data-rem-pane="wall">📅 打卡与勋章</button>
         </div>
 
-        <!-- 2. 纸质卷口算小闹钟（配合打印出的题单使用） -->
-        <div class="card timer-card">
-          <div class="card-head">
-            <h3>纸质卷「口算小闹钟」</h3>
-            <span class="tag tag-orange">打印配套</span>
-          </div>
-          <p class="card-desc">打印好题单后，点下面开始倒计时！到点柔和响铃，还能直接记录用时并给今天盖章打卡。</p>
+        <div class="reminder-layout reminder-layout--single">
+          <!-- 1. 每日定时提醒配置 + 导出 .ics 日历 -->
+          <div class="card" data-rem-section="remind">
+            <div class="card-head">
+              <h2 id="reminder-heading">每日口算定时提醒</h2>
+              <span class="tag tag-blue">防遗忘打卡</span>
+            </div>
 
-          <div class="timer-presets">
-            <button type="button" class="chip-btn" data-mins="2">2 分钟</button>
-            <button type="button" class="chip-btn is-active" data-mins="3">3 分钟（推荐）</button>
-            <button type="button" class="chip-btn" data-mins="5">5 分钟</button>
-            <button type="button" class="chip-btn" data-mins="8">8 分钟</button>
-          </div>
+            <form class="reminder-form" id="reminder-form">
+              <div class="field-row-inline">
+                <label class="check-row check-row--bold">
+                  <input type="checkbox" id="rem-enabled">
+                  <span>开启网页每日定时提醒</span>
+                </label>
+                <span class="notif-badge" id="notif-permission-status">通知权限：未开启</span>
+              </div>
 
-          <div class="timer-display-wrap">
-            <div class="timer-ring" id="timer-ring" style="--deg: 360deg;">
-              <div class="timer-digits" id="timer-digits">03:00</div>
-              <div class="timer-sub" id="timer-sub">准备好铅笔和题单了吗？</div>
+              <div class="form-grid-2">
+                <div class="field">
+                  <label for="rem-time">每日提醒时间</label>
+                  <input type="time" id="rem-time" value="19:00">
+                </div>
+                <div class="field">
+                  <label for="rem-message">温馨提醒语</label>
+                  <input type="text" id="rem-message" value="宝贝，今天的5分钟口算小飞船起飞啦！" maxlength="50">
+                </div>
+              </div>
+
+              <fieldset class="weekday-fieldset">
+                <legend>重复星期</legend>
+                <div class="weekday-pills" id="weekday-pills">
+                  <label class="day-pill"><input type="checkbox" value="1" checked><span>周一</span></label>
+                  <label class="day-pill"><input type="checkbox" value="2" checked><span>周二</span></label>
+                  <label class="day-pill"><input type="checkbox" value="3" checked><span>周三</span></label>
+                  <label class="day-pill"><input type="checkbox" value="4" checked><span>周四</span></label>
+                  <label class="day-pill"><input type="checkbox" value="5" checked><span>周五</span></label>
+                  <label class="day-pill"><input type="checkbox" value="6" checked><span>周六</span></label>
+                  <label class="day-pill"><input type="checkbox" value="0" checked><span>周日</span></label>
+                </div>
+              </fieldset>
+
+              <div class="reminder-btn-group">
+                <button type="submit" class="btn btn-primary">💾 保存设置</button>
+                <button type="button" class="btn btn-secondary" id="btn-test-notif">🔔 测试提醒</button>
+                <button type="button" class="btn btn-accent" id="btn-download-ics">📅 导出手机日历 (.ics)</button>
+              </div>
+            </form>
+
+            <div class="review-advice-box" id="review-advice-box">
+              <h3>📌 今日复习建议</h3>
+              <p id="review-advice-text">正在分析练习记录…</p>
             </div>
           </div>
 
-          <div class="timer-actions">
-            <button type="button" class="btn btn-primary" id="btn-timer-start">▶ 开始计时</button>
-            <button type="button" class="btn btn-secondary" id="btn-timer-reset">↺ 重置</button>
-            <button type="button" class="btn btn-accent" id="btn-paper-checkin">🏅 提前做完 · 打卡盖章</button>
+          <!-- 2. 纸质卷口算小闹钟 -->
+          <div class="card timer-card" data-rem-section="timer">
+            <div class="card-head">
+              <h3>纸质卷「口算小闹钟」</h3>
+              <span class="tag tag-orange">打印配套</span>
+            </div>
+
+            <div class="timer-presets">
+              <button type="button" class="chip-btn" data-mins="2">2 分钟</button>
+              <button type="button" class="chip-btn is-active" data-mins="3">3 分钟</button>
+              <button type="button" class="chip-btn" data-mins="5">5 分钟</button>
+              <button type="button" class="chip-btn" data-mins="8">8 分钟</button>
+            </div>
+
+            <div class="timer-display-wrap">
+              <div class="timer-ring" id="timer-ring" style="--deg: 360deg;">
+                <div class="timer-digits" id="timer-digits">03:00</div>
+                <div class="timer-sub" id="timer-sub">准备好铅笔和题单了吗？</div>
+              </div>
+            </div>
+
+            <div class="timer-actions">
+              <button type="button" class="btn btn-primary" id="btn-timer-start">▶ 开始计时</button>
+              <button type="button" class="btn btn-secondary" id="btn-timer-reset">↺ 重置</button>
+              <button type="button" class="btn btn-accent" id="btn-paper-checkin">🏅 做完打卡</button>
+            </div>
           </div>
-        </div>
 
-        <!-- 3. 最近14天打卡墙 & 成长勋章 -->
-        <div class="card checkin-card">
-          <div class="card-head">
-            <h3>14天成长打卡墙 &amp; 小勋章</h3>
-            <span class="tag tag-green" id="checkin-total-badge">累计 0 份卷</span>
+          <!-- 3. 最近14天打卡墙 & 成长勋章 -->
+          <div class="card checkin-card" data-rem-section="wall">
+            <div class="card-head">
+              <h3>14天成长打卡墙 &amp; 小勋章</h3>
+              <span class="tag tag-green" id="checkin-total-badge">累计 0 份卷</span>
+            </div>
+
+            <div class="checkin-grid" id="checkin-grid"></div>
+
+            <div class="badge-wall" id="badge-wall"></div>
           </div>
-
-          <div class="checkin-grid" id="checkin-grid"></div>
-
-          <div class="badge-wall" id="badge-wall"></div>
         </div>
       </div>
     </section>
@@ -2019,16 +2169,16 @@
     </div>
   </dialog>
 
-  <script defer src="math-engine.js?v=20261230r"></script>
-  <script defer src="svg-helpers.js?v=20261230r"></script>
-  <script defer src="exam-svg.js?v=20261230r"></script>
-  <script defer src="exam-engine.js?v=20261230r"></script>
-  <script defer src="coach-stage.js?v=20261230r"></script>
-  <script defer src="comprehensive-hub.js?v=20261230r"></script>
-  <script defer src="reminder.js?v=20261230r"></script>
-  <script defer src="api-client.js?v=20261230r"></script>
-  <script defer src="learn-hub.js?v=20261230r"></script>
-  <script type="module" src="space-3d.js?v=20261230r"></script>
-  <script defer src="app.js?v=20261230r"></script>
+  <script defer src="math-engine.js?v=20261230s"></script>
+  <script defer src="svg-helpers.js?v=20261230s"></script>
+  <script defer src="exam-svg.js?v=20261230s"></script>
+  <script defer src="exam-engine.js?v=20261230s"></script>
+  <script defer src="coach-stage.js?v=20261230s"></script>
+  <script defer src="comprehensive-hub.js?v=20261230s"></script>
+  <script defer src="reminder.js?v=20261230s"></script>
+  <script defer src="api-client.js?v=20261230s"></script>
+  <script defer src="learn-hub.js?v=20261230s"></script>
+  <script type="module" src="space-3d.js?v=20261230s"></script>
+  <script defer src="app.js?v=20261230s"></script>
 </body>
 </html>
