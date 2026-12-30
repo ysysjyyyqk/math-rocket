@@ -1546,8 +1546,8 @@ button:focus-visible {
 
 /* 在「闯关」视图下锁死整页高度为精确 100dvh，任何 16:9 / 16:10 / 4:3 横竖屏都不需要上下拖动 */
 body.view-practice {
-  block-size: 100dvh;
-  max-block-size: 100dvh;
+  block-size: var(--real-vh, 100dvh);
+  max-block-size: var(--real-vh, 100dvh);
   overflow: clip;
 }
 
@@ -8996,8 +8996,8 @@ dialog.ai-wait-dialog::backdrop {
 
 /* ==================== 一屏翻页启动菜单（#panel-home）：手机/平板横竖屏零上下滑动 ==================== */
 body.view-home {
-  block-size: 100dvh;
-  max-block-size: 100dvh;
+  block-size: var(--real-vh, 100dvh);
+  max-block-size: var(--real-vh, 100dvh);
   overflow: clip;
 }
 
@@ -9362,32 +9362,51 @@ body.view-comprehensive.is-focus-view .app-main {
   flex-shrink: 0;
 }
 
-/* 综合帮助 / 图解小老师独立浮层弹窗（绝不挤压题目、绝不错位） */
+/* 综合帮助 / 动画图解小老师独立浮层弹窗（按真机 visualViewport 实测动态算空间，横竖屏 100% 零滑动！） */
 #comp-help-dialog {
-  inline-size: min(94vw, 580px);
-  max-inline-size: min(94vw, 580px);
-  max-block-size: 90dvh;
+  inline-size: min(94vw, 540px);
+  max-inline-size: min(94vw, 540px);
+  max-block-size: calc(var(--real-vh, 100dvh) * 0.92);
+  overflow: hidden;
 }
 
 .comp-help-dialog-content {
   inline-size: 100%;
-  max-block-size: 88dvh;
+  max-block-size: calc(var(--real-vh, 100dvh) * 0.92);
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
-  padding: 0.95rem 1.1rem;
+  gap: 0.44rem;
+  padding: 0.68rem 0.85rem;
+  overflow: hidden;
+}
+
+#comp-help-dialog .dialog-head {
+  gap: 0.4rem;
+  align-items: center;
+  flex-shrink: 0;
 }
 
 #comp-help-dialog .dialog-head h1 {
-  font-size: clamp(0.96rem, 2.6vw, 1.12rem);
-  line-height: 1.35;
+  font-size: clamp(0.9rem, 2.7vw, 1.05rem);
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-inline-size: 0;
 }
 
 .comp-help-head-acts {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.35rem;
   flex-shrink: 0;
+}
+
+#comp-help-dialog .icon-close-btn {
+  inline-size: 32px;
+  block-size: 32px;
+  min-inline-size: 32px;
+  min-block-size: 32px;
 }
 
 #comp-help-dialog .comp-coach-box {
@@ -9396,6 +9415,8 @@ body.view-comprehensive.is-focus-view .app-main {
   flex: 1 1 auto;
   min-block-size: 0;
   margin: 0;
+  padding: 0.5rem 0.62rem;
+  gap: 0.36rem;
 }
 
 #comp-help-dialog .comp-coach-visual svg {
@@ -9404,12 +9425,53 @@ body.view-comprehensive.is-focus-view .app-main {
 }
 
 .comp-help-footer {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: auto 1fr;
   align-items: center;
-  justify-content: flex-end;
-  gap: 0.55rem;
+  gap: 0.48rem;
   flex-shrink: 0;
+}
+
+.comp-help-footer form {
+  display: flex;
+}
+
+.comp-help-footer .btn {
+  min-block-size: 38px;
+  padding: 0.32rem 0.78rem;
+  font-size: 0.9rem;
+  inline-size: 100%;
+}
+
+/* 矮屏/紧凑模式自动微收留白，确保画布始终清晰不挤出滚动条 */
+#comp-help-dialog.is-tight .comp-help-dialog-content {
+  gap: 0.32rem;
+  padding: 0.52rem 0.7rem;
+}
+
+#comp-help-dialog.is-tight .comp-coach-box {
+  padding: 0.4rem 0.52rem;
+}
+
+#comp-help-dialog.is-tight .coach-theater {
+  gap: 0.3rem;
+}
+
+#comp-help-dialog.is-tight .coach-step-caption {
+  font-size: 0.92rem;
+}
+
+#comp-help-dialog.is-tight .coach-step-choice {
+  padding: 0.28rem 0.45rem;
+  gap: 0.2rem;
+}
+
+#comp-help-dialog.is-tight .coach-choice-btn,
+#comp-help-dialog.is-tight .coach-step-nav .btn,
+#comp-help-dialog.is-tight .comp-help-footer .btn {
+  min-block-size: 34px;
+  padding: 0.22rem 0.6rem;
+  font-size: 0.84rem;
 }
 
 /* ==================== 🎬 分步动画图解剧场（7 套参数化动态教具 + AI 分镜） ==================== */
@@ -9447,14 +9509,14 @@ body.view-comprehensive.is-focus-view .app-main {
 .coach-theater {
   display: flex;
   flex-direction: column;
-  gap: 0.55rem;
+  gap: 0.4rem;
 }
 
 .coach-theater-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: 0.45rem;
 }
 
 .coach-step-badge {
@@ -9464,8 +9526,8 @@ body.view-comprehensive.is-focus-view .app-main {
   border: 1.5px solid #fdba74;
   color: #c2410c;
   border-radius: 999px;
-  padding: 0.16rem 0.65rem;
-  font-size: 0.78rem;
+  padding: 0.12rem 0.58rem;
+  font-size: 0.76rem;
   font-weight: 900;
   white-space: nowrap;
 }
@@ -9515,34 +9577,43 @@ body.view-comprehensive.is-focus-view .app-main {
 .coach-theater-body {
   display: flex;
   flex-direction: column;
-  gap: 0.55rem;
+  gap: 0.4rem;
 }
 
 .coach-stage-canvas {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-block-size: 144px;
-  max-block-size: 208px;
-  padding: 0.6rem 0.75rem;
+  block-size: clamp(112px, 24dvh, 180px);
+  padding: 0.4rem 0.55rem;
   background: linear-gradient(180deg, #f8fbff 0%, #fffdf7 100%);
   border: 1.5px solid #dbeafe;
-  border-radius: 16px;
+  border-radius: 14px;
   overflow: hidden;
+  flex-shrink: 0;
+}
+
+.coach-stage-canvas > svg,
+.coach-stage-canvas .cs-svg {
+  inline-size: auto;
+  block-size: auto;
+  max-inline-size: 100%;
+  max-block-size: 100%;
+  overflow: visible;
 }
 
 .coach-theater-caption-col {
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
+  gap: 0.36rem;
 }
 
 .coach-step-caption {
   margin: 0;
   text-align: center;
-  font-size: clamp(0.98rem, 3vw, 1.12rem);
+  font-size: clamp(0.94rem, 2.9vw, 1.08rem);
   font-weight: 800;
-  line-height: 1.4;
+  line-height: 1.32;
   color: #1e293b;
 }
 
@@ -9570,22 +9641,22 @@ body.view-comprehensive.is-focus-view .app-main {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.36rem;
+  gap: 0.28rem;
   background: #fffbeb;
   border: 1.5px dashed #fbbf24;
   border-radius: 12px;
-  padding: 0.45rem 0.6rem;
+  padding: 0.34rem 0.52rem;
 }
 
 .coach-choice-prompt {
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   font-weight: 800;
   color: #92400e;
 }
 
 .coach-choice-btns {
   display: flex;
-  gap: 0.5rem;
+  gap: 0.45rem;
   flex-wrap: wrap;
   justify-content: center;
 }
@@ -9595,8 +9666,9 @@ body.view-comprehensive.is-focus-view .app-main {
   border: 2px solid #f59e0b;
   color: #9a3412;
   font-weight: 900;
-  min-inline-size: 92px;
-  min-block-size: 36px;
+  min-inline-size: 86px;
+  min-block-size: 34px;
+  padding: 0.22rem 0.75rem;
   border-radius: 999px;
 }
 
@@ -9614,9 +9686,13 @@ body.view-comprehensive.is-focus-view .app-main {
 }
 
 .coach-choice-fb {
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 800;
-  min-block-size: 1.1em;
+  line-height: 1.25;
+}
+
+.coach-choice-fb:empty {
+  display: none;
 }
 
 .coach-choice-fb.is-ok { color: #047857; }
@@ -9625,11 +9701,12 @@ body.view-comprehensive.is-focus-view .app-main {
 .coach-step-nav {
   display: grid;
   grid-template-columns: 1fr 1.35fr;
-  gap: 0.5rem;
+  gap: 0.45rem;
 }
 
 .coach-step-nav .btn {
-  min-block-size: 38px;
+  min-block-size: 36px;
+  padding: 0.28rem 0.6rem;
   font-weight: 800;
 }
 
@@ -10041,34 +10118,26 @@ body.view-comprehensive.is-focus-view .app-main {
   to { opacity: 1; }
 }
 
-/* 手机横屏（如 844×390）：剧场切换为左右双栏，一屏零滚动看全动画与字幕！ */
-@media (max-height: 480px) {
-  .comp-help-dialog-content {
-    gap: 0.4rem;
-    padding: 0.65rem 0.9rem;
-  }
+/* 横向实测布局（由 fitCoachDialogLayout 按真实 visualViewport 动态切 data-layout="row"）：左右双栏零滚动！ */
+#comp-help-dialog[data-layout="row"] .comp-help-dialog-content {
+  gap: 0.34rem;
+  padding: 0.54rem 0.8rem;
+}
 
-  .coach-theater-body {
-    display: grid;
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-    align-items: center;
-    gap: 0.65rem;
-  }
+#comp-help-dialog[data-layout="row"] .coach-theater-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 0.6rem;
+}
 
-  .coach-stage-canvas {
-    min-block-size: 118px;
-    max-block-size: 158px;
-    padding: 0.35rem 0.5rem;
-  }
+#comp-help-dialog[data-layout="row"] .coach-step-caption {
+  text-align: left;
+  font-size: 0.92rem;
+}
 
-  .coach-step-caption {
-    text-align: left;
-    font-size: 0.94rem;
-  }
-
-  .comp-help-footer {
-    gap: 0.4rem;
-  }
+#comp-help-dialog[data-layout="row"] .comp-help-footer {
+  gap: 0.4rem;
 }
 
 @media (max-width: 640px) {
@@ -10669,8 +10738,8 @@ body.view-comprehensive.is-focus-view .app-main {
 /* ==================== 视图 3C：儿童端「🧩 综合练习」全分辨率一屏自适应 ==================== */
 
 body.view-comprehensive {
-  block-size: 100dvh;
-  max-block-size: 100dvh;
+  block-size: var(--real-vh, 100dvh);
+  max-block-size: var(--real-vh, 100dvh);
   overflow: clip;
 }
 

@@ -9,6 +9,23 @@
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
+  /* ==================== 实时真机可视区引擎（消除各手机浏览器顶底栏吃掉的高度差异） ==================== */
+  function syncRealViewport() {
+    const vv = window.visualViewport;
+    const vw = Math.round((vv && vv.width) || window.innerWidth || document.documentElement.clientWidth || 390);
+    const vh = Math.round((vv && vv.height) || window.innerHeight || document.documentElement.clientHeight || 660);
+    document.documentElement.style.setProperty('--real-vw', `${vw}px`);
+    document.documentElement.style.setProperty('--real-vh', `${vh}px`);
+    document.documentElement.dataset.orient = vw > vh ? 'landscape' : 'portrait';
+    window.dispatchEvent(new CustomEvent('mathrocket:viewport', { detail: { vw, vh } }));
+  }
+  syncRealViewport();
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', syncRealViewport);
+  }
+  window.addEventListener('resize', syncRealViewport);
+  window.addEventListener('orientationchange', () => setTimeout(syncRealViewport, 120));
+
   function escHtml(str) {
     return String(str ?? '')
       .replace(/&/g, '&amp;')
@@ -2316,11 +2333,6 @@
     quiz.firstErrorCode = '';
     quiz.firstWrongVal = null;
 
-    // 孩子在做题页时静默预热本题朗读语音，点「🔊 读题」几乎秒出声
-    if (document.body.classList.contains('view-practice') && ReminderKit.prefetchSpeech) {
-      ReminderKit.prefetchSpeech(formatSpokenQuestion(p), 'read');
-    }
-
     // 变号微提醒：当上一题与本题主符号相反时（+ ↔ −），让符号轻跳一下防粗心
     const currMainOp = (p.op === '+' || p.op === '-') ? p.op : '';
     const opFlipped = Boolean(quiz.lastOp && currMainOp && quiz.lastOp !== currMainOp);
@@ -4195,7 +4207,7 @@
     $('#btn-hint-close')?.addEventListener('click', () => {
       $('#quiz-hint-box').hidden = true;
     });
-    $('#btn-quiz-speak').addEventListener('click', speakCurrentQuestion);
+    $('#btn-quiz-speak')?.addEventListener('click', speakCurrentQuestion);
     $('#btn-quiz-start').addEventListener('click', () => startQuizSession());
     $('#quiz-stage-select').addEventListener('change', () => startQuizSession());
     $('#btn-quiz-hint').addEventListener('click', () => revealQuizHint());

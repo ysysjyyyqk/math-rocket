@@ -14,7 +14,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
-  <link rel="stylesheet" href="styles.css?v=20261230k">
+  <link rel="stylesheet" href="styles.css?v=20261230m">
 </head>
 <body class="view-home">
   <!-- 极简顶栏（仅在首页菜单/秘籍/太空舱/家长模式显示；进入做题专注模式时自动完全隐藏！） -->
@@ -896,9 +896,6 @@
                 <div class="quiz-feedback" id="quiz-feedback" aria-live="polite"></div>
 
                 <div class="quiz-hint-bar">
-                  <button type="button" class="btn speak-q-btn" id="btn-quiz-speak" aria-label="大声读出这道题">
-                    <span aria-hidden="true">🔊</span> 读题
-                  </button>
                   <button type="button" class="btn btn-hint" id="btn-quiz-hint">
                     <span aria-hidden="true">💡</span> 小提示
                   </button>
@@ -969,9 +966,6 @@
             <span class="star-collector" id="comp-star-row" aria-label="本轮已获星星"></span>
             <div class="comp-focus-right">
               <span class="tag tag-blue" id="comp-q-badge">🧱 图形与空间</span>
-              <button type="button" class="chip-btn comp-mini-btn" id="btn-comp-autospeak" aria-pressed="false" title="开启后每题自动语音朗读">
-                🔊 <span id="comp-autospeak-lbl">自动读关</span>
-              </button>
               <button type="button" class="btn btn-sm btn-secondary comp-mini-btn" id="btn-comp-restart" title="换一组新题" aria-label="换一组新题">🔄</button>
             </div>
           </div>
@@ -986,9 +980,6 @@
           <div class="comp-question-stage">
             <div class="comp-prompt-bar">
               <p class="comp-q-prompt" id="comp-q-prompt">正在准备题目…</p>
-              <button type="button" class="btn speak-q-btn" id="btn-comp-speak" aria-label="大声读出这道题">
-                <span aria-hidden="true">🔊</span> 读题
-              </button>
             </div>
 
             <div class="comp-q-visual" id="comp-q-visual"></div>
@@ -1005,20 +996,20 @@
       </div>
     </section>
 
-    <!-- 综合练习「🎬 分步动画小剧场 & AI 故事导演」独立浮层弹窗（每步≤16字+动效，绝不堆长文字！） -->
+    <!-- 综合练习「🎬 纯净分步动画图解」独立浮层弹窗（按实际可视区动态算空间，横竖屏零滑动！） -->
     <dialog id="comp-help-dialog" closedby="any" aria-labelledby="comp-coach-title">
       <div class="dialog-content comp-help-dialog-content">
         <div class="dialog-head">
           <h1 id="comp-coach-title">💡 动画图解小老师</h1>
           <div class="comp-help-head-acts">
-            <button type="button" class="btn btn-sm btn-secondary" id="btn-comp-coach-speak">🔊 听这步</button>
+            <button type="button" class="btn btn-sm btn-secondary" id="btn-comp-coach-speak" hidden>🔊 听这步</button>
             <form method="dialog">
               <button type="submit" value="close" class="icon-close-btn" aria-label="关闭图解">✕</button>
             </form>
           </div>
         </div>
 
-        <!-- 极简模式切换胶囊（默认 0 秒进入动画图解；离线时自动隐藏） -->
+        <!-- 预留模式切换条（AI 故事剧场与语音问按当前需求暂时隐藏，仅保留纯净动画图解） -->
         <div class="coach-mode-bar" id="coach-mode-bar" role="tablist" aria-label="切换帮助方式" hidden>
           <button type="button" class="coach-mode-btn is-active" role="tab" aria-selected="true" data-coach-tab="visual">🎬 动画图解</button>
           <button type="button" class="coach-mode-btn" role="tab" aria-selected="false" data-coach-tab="ai">🦄 AI 故事剧场</button>
@@ -1798,15 +1789,15 @@
     </div>
   </dialog>
 
-  <script defer src="math-engine.js?v=20261230k"></script>
-  <script defer src="svg-helpers.js?v=20261230k"></script>
-  <script defer src="exam-svg.js?v=20261230k"></script>
-  <script defer src="exam-engine.js?v=20261230k"></script>
-  <script defer src="coach-stage.js?v=20261230k"></script>
-  <script defer src="comprehensive-hub.js?v=20261230k"></script>
-  <script defer src="reminder.js?v=20261230k"></script>
-  <script defer src="api-client.js?v=20261230k"></script>
-  <script defer src="learn-hub.js?v=20261230k"></script>
-  <script defer src="app.js?v=20261230k"></script>
+  <script defer src="math-engine.js?v=20261230m"></script>
+  <script defer src="svg-helpers.js?v=20261230m"></script>
+  <script defer src="exam-svg.js?v=20261230m"></script>
+  <script defer src="exam-engine.js?v=20261230m"></script>
+  <script defer src="coach-stage.js?v=20261230m"></script>
+  <script defer src="comprehensive-hub.js?v=20261230m"></script>
+  <script defer src="reminder.js?v=20261230m"></script>
+  <script defer src="api-client.js?v=20261230m"></script>
+  <script defer src="learn-hub.js?v=20261230m"></script>
+  <script defer src="app.js?v=20261230m"></script>
 </body>
 </html>

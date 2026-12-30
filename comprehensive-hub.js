@@ -929,8 +929,83 @@
       return hit ? hit.label : '';
     }
 
+    // 儿童端帮助弹窗暂时只保留「🎬 纯净动画图解」（隐藏 AI 故事剧场与语音问）
+    const ENABLE_KID_AI_TABS = false;
+
+    function getRealViewport() {
+      const vv = window.visualViewport;
+      return {
+        vw: Math.round((vv && vv.width) || window.innerWidth || document.documentElement.clientWidth || 390),
+        vh: Math.round((vv && vv.height) || window.innerHeight || document.documentElement.clientHeight || 660),
+      };
+    }
+
+    /**
+     * 实测真机可视区域，动态决定「横向左右双栏 vs 竖向上下排版」并精确算出动效画布高度，
+     * 保证不同手机、不同浏览器顶底栏吃掉不同空间时，帮助弹窗每一步都 100% 一屏完整显示、零上下滑动！
+     */
+    function fitCoachDialogLayout() {
+      const dlg = $('#comp-help-dialog');
+      if (!dlg || !dlg.open) return;
+      const content = dlg.querySelector('.comp-help-dialog-content');
+      const coachBox = $('#comp-coach-box');
+      const canvas = $('#coach-stage-canvas');
+      if (!content || !coachBox || !canvas) return;
+
+      const { vw, vh } = getRealViewport();
+      // 横向宽屏或矮屏自动切换左右双栏；竖屏走紧凑上下单栏
+      const isRow = vw >= 500 && (vh <= 520 || vw / Math.max(vh, 1) >= 1.24);
+      dlg.dataset.layout = isRow ? 'row' : 'col';
+      dlg.classList.toggle('is-tight', vh <= 580);
+
+      // 按当前浏览器实测可用视口精确锁定弹窗上限（预留安全边距）
+      const maxDlgH = Math.max(280, Math.floor(vh * 0.92));
+      const maxDlgW = Math.min(Math.floor(vw * 0.94), isRow ? 620 : 520);
+      dlg.style.maxBlockSize = `${maxDlgH}px`;
+      dlg.style.inlineSize = `${maxDlgW}px`;
+      dlg.style.maxInlineSize = `${maxDlgW}px`;
+      content.style.maxBlockSize = `${maxDlgH}px`;
+
+      // 先给画布一个合理初值，再通过真实测量精确扣减非画布元素所占高度
+      const initialH = isRow
+        ? Math.max(108, Math.min(188, maxDlgH - 132))
+        : Math.max(96, Math.min(190, Math.floor(maxDlgH * 0.34)));
+      canvas.style.blockSize = `${initialH}px`;
+
+      const adjustOnce = () => {
+        const boxOver = Math.ceil(coachBox.scrollHeight - coachBox.clientHeight);
+        const dlgOver = Math.ceil(content.scrollHeight - content.clientHeight);
+        const over = Math.max(boxOver, dlgOver);
+        if (over > 0) {
+          const curH = canvas.getBoundingClientRect().height || initialH;
+          const nextH = Math.max(76, Math.floor(curH - over - 4));
+          canvas.style.blockSize = `${nextH}px`;
+          if (nextH <= 112) dlg.classList.add('is-tight');
+        } else if (!isRow) {
+          // 如果还有富余空间（如大手机/平板），温和放大画布让图解更舒展，但不超过 210px 且绝不溢出
+          const spare = Math.floor(maxDlgH - content.scrollHeight);
+          if (spare > 28) {
+            const curH = canvas.getBoundingClientRect().height || initialH;
+            const growH = Math.min(210, Math.floor(curH + Math.min(spare - 16, 48)));
+            if (growH > curH + 4) canvas.style.blockSize = `${growH}px`;
+          }
+        }
+      };
+
+      adjustOnce();
+      // 二次校验：切换 is-tight 或微互动提示出现后再复核一次，确保溢出严格归零
+      const finalOver = Math.max(
+        Math.ceil(coachBox.scrollHeight - coachBox.clientHeight),
+        Math.ceil(content.scrollHeight - content.clientHeight)
+      );
+      if (finalOver > 0) {
+        const curH = canvas.getBoundingClientRect().height || initialH;
+        canvas.style.blockSize = `${Math.max(68, Math.floor(curH - finalOver - 2))}px`;
+      }
+    }
+
     function refreshAiStripVisibility() {
-      const enabled = Boolean(global.ApiClient && global.ApiClient.isAiAvailable());
+      const enabled = ENABLE_KID_AI_TABS && Boolean(global.ApiClient && global.ApiClient.isAiAvailable());
       const modeBar = $('#coach-mode-bar');
       if (modeBar) modeBar.hidden = !enabled;
       if (!enabled && ctx.coachTab !== 'visual') {
@@ -948,7 +1023,7 @@
     }
 
     function syncCoachTabPanes() {
-      const enabled = Boolean(global.ApiClient && global.ApiClient.isAiAvailable());
+      const enabled = ENABLE_KID_AI_TABS && Boolean(global.ApiClient && global.ApiClient.isAiAvailable());
       const strip = $('#comp-ai-strip');
       const theater = $('#coach-theater');
       const voicePane = $('#comp-voice-pane');
@@ -1024,8 +1099,11 @@
       }
 
       // 关系/陷阱题专属微互动小考（轻点 1 下立刻触发奖励动效）
+      const theaterEl = $('#coach-theater');
+      const hasChoice = Boolean(step.choice && Array.isArray(step.choice.options));
+      if (theaterEl) theaterEl.classList.toggle('has-choice', hasChoice);
       if (choiceWrap) {
-        if (step.choice && Array.isArray(step.choice.options)) {
+        if (hasChoice) {
           choiceWrap.hidden = false;
           $('#coach-choice-prompt').textContent = step.choice.prompt || '';
           const fb = $('#coach-choice-fb');
@@ -1045,6 +1123,7 @@
                 btnsWrap.querySelectorAll('button').forEach((b) => { b.disabled = true; });
                 fb.textContent = step.choice.okMsg || '答对啦 ✨';
                 fb.className = 'coach-choice-fb is-ok';
+                fitCoachDialogLayout();
                 if (ctx.coachStepIdx < steps.length - 1) {
                   clearTimeout(ctx.choiceAutoTimer);
                   ctx.choiceAutoTimer = setTimeout(() => {
@@ -1058,6 +1137,7 @@
                 btn.disabled = true;
                 fb.textContent = step.choice.wrongMsg || '再想一下下哦～';
                 fb.className = 'coach-choice-fb is-err';
+                fitCoachDialogLayout();
               }
             });
           });
@@ -1074,6 +1154,10 @@
         nextBtn.classList.toggle('btn-primary', !isLast);
         nextBtn.classList.toggle('btn-secondary', isLast);
       }
+
+      // 每切换一步立刻同步按当前真机可视区重算画布与排版（零闪烁、零滚动）！
+      fitCoachDialogLayout();
+      requestAnimationFrame(fitCoachDialogLayout);
     }
 
     function speakCurrentCoachStep(triggerEl = null) {
@@ -1451,13 +1535,6 @@
         coachBtn.hidden = false;
         coachBtn.textContent = '💡 不会，教教我';
       }
-
-      if (ctx.autoSpeak) {
-        speak(q.speakText || q.prompt);
-      } else if (global.ReminderKit && typeof global.ReminderKit.prefetchSpeech === 'function') {
-        // 静默预热当前题语音缓存，点「🔊 读题」时秒出声
-        global.ReminderKit.prefetchSpeech(q.speakText || q.prompt, 'read');
-      }
     }
 
     function openCoach(autoExplodeCube = false, openDialog = true) {
@@ -1503,12 +1580,8 @@
         if (helpDlg && !helpDlg.open) {
           helpDlg.showModal();
         }
-        // 弹窗打开时静默预热每一步短短 15~22 字的语音，点「🔊 听这步」秒出声！
-        if (global.ReminderKit && typeof global.ReminderKit.prefetchSpeech === 'function') {
-          ctx.coachSteps.forEach((st) => {
-            if (st.speak) global.ReminderKit.prefetchSpeech(st.speak, 'coach');
-          });
-        }
+        fitCoachDialogLayout();
+        requestAnimationFrame(fitCoachDialogLayout);
       }
     }
 
@@ -1799,6 +1872,10 @@
       startSession();
     });
 
+    window.addEventListener('mathrocket:viewport', () => {
+      fitCoachDialogLayout();
+    });
+
     startSession();
 
     hubInstance = {
@@ -1881,5 +1958,8 @@
 
   global.ComprehensiveHub = {
     init,
+    practiceKind(modKey, kindKey) {
+      if (hubInstance) hubInstance.practiceKind(modKey, kindKey);
+    },
   };
 })(window);

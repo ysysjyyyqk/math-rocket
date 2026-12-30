@@ -157,8 +157,10 @@
       return `<svg class="cs-svg" viewBox="0 0 320 116" aria-hidden="true">
         <line x1="36" y1="74" x2="284" y2="74" stroke="#cbd5e1" stroke-width="3" stroke-linecap="round"/>
         ${nums.map((v, i) => `
-          <circle cx="${xs[i]}" cy="74" r="${v === ans ? 16 : 13}" fill="${v === ans ? '#10b981' : (v === eqNum ? '#fecaca' : '#f1f5f9')}" stroke="${v === ans ? '#047857' : (v === eqNum ? '#ef4444' : '#94a3b8')}" stroke-width="2" class="${v === ans ? 'cs-hero-jump' : ''}"/>
-          <text x="${xs[i]}" y="79" text-anchor="middle" fill="${v === ans ? '#fff' : '#1e293b'}" font-size="14" font-weight="900">${v}</text>
+          <g class="${v === ans ? 'cs-hero-jump' : ''}">
+            <circle cx="${xs[i]}" cy="74" r="${v === ans ? 16 : 13}" fill="${v === ans ? '#10b981' : (v === eqNum ? '#fecaca' : '#f1f5f9')}" stroke="${v === ans ? '#047857' : (v === eqNum ? '#ef4444' : '#94a3b8')}" stroke-width="2"/>
+            <text x="${xs[i]}" y="79" text-anchor="middle" fill="${v === ans ? '#fff' : '#1e293b'}" font-size="14" font-weight="900">${v}</text>
+          </g>
         `).join('')}
         <path d="M192,56 Q160,18 132,52" fill="none" stroke="#ea580c" stroke-width="3" stroke-linecap="round" class="cs-draw"/>
         <polygon points="128,55 139,53 132,44" fill="#ea580c" class="cs-pop" style="--d:0.35s"/>

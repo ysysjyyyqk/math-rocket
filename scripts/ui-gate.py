@@ -363,14 +363,51 @@ def main() -> int:
             shot = cdp.call("Page.captureScreenshot", {"format": "png"})
             (OUT_DIR / f"{name}.png").write_bytes(base64.b64decode(shot["data"]))
 
-            # 同时验证点击「💡 不会，教教我」后帮助浮层弹出且不导致页面溢出或背景错位
-            cdp.call("Runtime.evaluate", {"expression": "document.querySelector('#btn-comp-coach')?.click()"})
+            # 同时验证点击「💡 不会，教教我」后帮助浮层弹出、每一步（含带微互动小考的 maxFillBlank）均零内部滚动、零裁切！
+            cdp.call("Runtime.evaluate", {"expression": "window.ComprehensiveHub?.practiceKind?.('num', 'maxFillBlank')"})
             time.sleep(0.15)
-            help_res = cdp.call("Runtime.evaluate", {"returnByValue": True, "expression": "(() => ({ helpOpen: Boolean(document.querySelector('#comp-help-dialog')?.open), sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight }))()"})
-            hm = help_res["result"]["value"]
-            if name == "comp_mobile_844x390_landscape":
+            cdp.call("Runtime.evaluate", {"expression": "document.querySelector('#btn-comp-coach')?.click()"})
+            time.sleep(0.2)
+            help_audit_js = """
+            (() => {
+              const dlg = document.querySelector('#comp-help-dialog');
+              const content = dlg?.querySelector('.comp-help-dialog-content');
+              const box = document.querySelector('#comp-coach-box');
+              const steps = [];
+              const dots = document.querySelectorAll('#coach-step-dots .coach-dot').length || 1;
+              for (let i = 0; i < dots; i++) {
+                if (i > 0) document.querySelector('#btn-coach-next')?.click();
+                const dr = dlg?.getBoundingClientRect();
+                steps.push({
+                  step: i + 1,
+                  boxOver: box ? Math.ceil(box.scrollHeight - box.clientHeight) : 0,
+                  contentOver: content ? Math.ceil(content.scrollHeight - content.clientHeight) : 0,
+                  dlgBottom: dr ? Math.round(dr.bottom) : 0,
+                  dlgRight: dr ? Math.round(dr.right) : 0,
+                });
+              }
+              return {
+                helpOpen: Boolean(dlg?.open),
+                modeBarHidden: Boolean(document.querySelector('#coach-mode-bar')?.hidden),
+                sw: document.documentElement.scrollWidth,
+                sh: document.documentElement.scrollHeight,
+                maxBoxOver: Math.max(...steps.map(s => s.boxOver)),
+                maxContentOver: Math.max(...steps.map(s => s.contentOver)),
+                maxDlgBottom: Math.max(...steps.map(s => s.dlgBottom)),
+                steps,
+              };
+            })()
+            """
+            # 先测第 1 步，再点到第 2 步（带微互动小考！）截图，再校验所有步骤零溢出
+            cdp.call("Runtime.evaluate", {"expression": "document.querySelector('#btn-coach-next')?.click()"})
+            time.sleep(0.22)
+            if name in ("comp_mobile_844x390_landscape", "comp_mobile_390x580_short", "comp_mobile_360x520_tiny"):
                 shot_h = cdp.call("Page.captureScreenshot", {"format": "png"})
                 (OUT_DIR / f"{name}_help.png").write_bytes(base64.b64decode(shot_h["data"]))
+            cdp.call("Runtime.evaluate", {"expression": "document.querySelector('#btn-coach-prev')?.click()"})
+            time.sleep(0.15)
+            help_res = cdp.call("Runtime.evaluate", {"returnByValue": True, "expression": help_audit_js})
+            hm = help_res["result"]["value"]
 
             errs: list[str] = []
             if m["sw"] > m["vw"]:
@@ -385,6 +422,12 @@ def main() -> int:
                 errs.append("底部操作按钮被裁切")
             if not hm["helpOpen"]:
                 errs.append("点击帮助未弹出独立浮层")
+            if not hm["modeBarHidden"]:
+                errs.append("AI/语音模式栏未隐藏")
+            if hm["maxBoxOver"] > 1 or hm["maxContentOver"] > 1:
+                errs.append(f"帮助弹窗内部需要滚动(boxOver={hm['maxBoxOver']}px,contentOver={hm['maxContentOver']}px)")
+            if hm["maxDlgBottom"] > m["vh"] + 1:
+                errs.append(f"帮助弹窗底部超出视口({hm['maxDlgBottom']}>{m['vh']})")
             if hm["sh"] > m["vh"] or hm["sw"] > m["vw"]:
                 errs.append(f"打开帮助后页面溢出({hm['sw']}x{hm['sh']})")
             if cdp.console_errors:
