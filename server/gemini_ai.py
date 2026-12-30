@@ -458,26 +458,33 @@ def generate_kid_tutor(
     coach_text: str,
     wrong_answer: str = "",
 ) -> dict[str, Any]:
-    theme_names = {
-        "dino": "小恐龙乐园",
-        "lego": "乐高积木城堡",
-        "space": "太空小飞船",
-        "cat": "软萌小猫咪",
+    theme_meta = {
+        "dino": ("小恐龙乐园", "🦕"),
+        "lego": ("乐高积木城堡", "🧱"),
+        "space": ("太空小飞船", "🚀"),
+        "cat": ("软萌小猫咪", "🐱"),
     }
-    theme_label = theme_names.get(theme, "乐高积木城堡")
+    theme_label, theme_emoji = theme_meta.get(theme, ("乐高积木城堡", "🧱"))
 
     if mode == "socratic":
         task_instruction = (
-            "你是一位超有耐心的小学一年级女老师。小朋友卡住了，请不要直接把最终答案全说破，"
-            "而是结合已给的准确解题思路，用 2 句超级通俗的口语（总字数 45~85 字），"
-            f"融入「{theme_label}」的小比喻，先夸一句，再提出 1 个极其简单、孩子一眼就能答出的引导小问题，"
-            "帮孩子自己想出答案！"
+            "你是一位超会用动画分镜讲数学的小学一年级女老师。小朋友卡住了，千万不要长篇大论，"
+            f"请把解题过程拆成【恰好 3 步】极简动画分镜，融入「{theme_label}」比喻：\n"
+            "- 第 1 步：点破看图/审题第一步（不剧透答案）；\n"
+            "- 第 2 步：提出 1 个 6 岁孩子一眼能答出的小问题引导思考（不剧透最终答案）；\n"
+            "- 第 3 步：给出鼓励和检查诀窍（仍保留让孩子自己点选项的成就感）。\n"
+            "硬要求：每步 caption 必须 ≤ 16 个中文字（超大屏幕一眼扫完），speak 必须 ≤ 26 个中文字（口语温柔）。"
         )
     else:
         task_instruction = (
-            "你是一位超温柔的小学一年级女老师。请严格以【标准答案】和【正确思路】为准（绝不能算错或改变数字！），"
-            f"用「{theme_label}」的生动小故事和实物类比，把这道题讲给 6 岁一年级小朋友听。"
-            "要求：分 2~3 句短话，总字数 55~100 字，口语自然、没有生僻词，如果是 3D 积木或方位题要特别用生活画面讲透空间感。"
+            "你是一位超会用动画连环画讲数学的小学一年级女老师。请严格以【标准答案】和【正确思路】为准"
+            "（绝不能算错或改变数字！），用「" + theme_label + "」小场景把解法拆成【恰好 3 步】极简分镜：\n"
+            "- 第 1 步：把题目画面变成可爱场景；\n"
+            "- 第 2 步：演示最关键的一步动作（如拆开、对齐、加一/减一、合起来）；\n"
+            "- 第 3 步：亮出清晰结论。\n"
+            "硬要求：绝不堆砌长段落！每步 caption 严格 ≤ 16 个中文字，speak 严格 ≤ 28 个中文字。"
+            "若是加减数量小故事（数字 ≤ 16），可在对应步骤填写 items_a、items_b 和 op（\"+\"|\"-\"|\"move\"|\"compare\"|\"none\"），"
+            "其余空间/钟表/规律题把 op 设为 \"none\" 即可。"
         )
 
     user_msg = (
@@ -486,11 +493,17 @@ def generate_kid_tutor(
         f"【标准答案（绝对准确，不可改动）】{correct_answer}\n"
         f"【核心思路】{coach_text}\n"
         + (f"【孩子刚才误选了】{wrong_answer}\n" if wrong_answer else "")
-        + "\n请只返回 JSON：{\"title\":\"8~14字可爱小标题\",\"reply\":\"温柔口语讲解正文\",\"tip\":\"一句15字以内的顺口溜或鼓励\"}"
+        + "\n请只返回严格 JSON："
+        "{\"title\":\"8~14字标题\",\"theme_emoji\":\"" + theme_emoji + "\","
+        "\"steps\":["
+        "{\"badge\":\"第1步\",\"caption\":\"≤16字屏幕短字幕\",\"speak\":\"≤26字口语朗读\",\"formula\":\"可选简短算式或空串\",\"items_a\":0,\"items_b\":0,\"op\":\"none\"},"
+        "{\"badge\":\"第2步\",\"caption\":\"...\",\"speak\":\"...\",\"formula\":\"\",\"items_a\":0,\"items_b\":0,\"op\":\"none\"},"
+        "{\"badge\":\"第3步\",\"caption\":\"...\",\"speak\":\"...\",\"formula\":\"\",\"items_a\":0,\"items_b\":0,\"op\":\"none\"}"
+        "],\"tip\":\"≤14字顺口溜\"}"
     )
 
     cache_key = hashlib.sha256(
-        f"{mode}|{theme}|{kind_key}|{prompt[:80]}|{correct_answer}|{wrong_answer}".encode("utf-8")
+        f"v2sb|{mode}|{theme}|{kind_key}|{prompt[:80]}|{correct_answer}|{wrong_answer}".encode("utf-8")
     ).hexdigest()[:24]
     with _tutor_cache_lock:
         hit = _tutor_cache.get(cache_key)
@@ -501,7 +514,7 @@ def generate_kid_tutor(
         "contents": [{"parts": [{"text": user_msg}]}],
         "generationConfig": {
             "responseMimeType": "application/json",
-            "temperature": 0.65,
+            "temperature": 0.6,
             "maxOutputTokens": 1024,
         },
     }
@@ -512,13 +525,72 @@ def generate_kid_tutor(
         timeout=20,
     )
     data = _parse_json_safe(_extract_text(resp))
-    reply = str(data.get("reply") or "").strip() or coach_text
-    title = str(data.get("title") or "").strip() or ("🪜 一步步想一想" if mode == "socratic" else "🦄 魔法老师讲故事")
+    title = str(data.get("title") or "").strip() or ("🪜 一步步想一想" if mode == "socratic" else "🦄 魔法老师小剧场")
     tip = str(data.get("tip") or "").strip() or "慢慢想，你一定可以的！"
-    result = {"title": title, "reply": reply, "tip": tip, "mode": mode, "theme": theme}
-    # 返回前就在后台并行生成每句讲解语音，前端拿到文字的同时老师已经在“清嗓子”
-    result["tts_chunks"] = split_tts_chunks(f"{reply} {tip}".strip())
-    prewarm_tts_chunks(result["tts_chunks"], "coach")
+    raw_steps = data.get("steps") if isinstance(data.get("steps"), list) else []
+
+    steps: list[dict[str, Any]] = []
+    for idx, st in enumerate(raw_steps[:4]):
+        if not isinstance(st, dict):
+            continue
+        cap = re.sub(r"\s+", " ", str(st.get("caption") or "").strip())[:24]
+        spk = re.sub(r"\s+", " ", str(st.get("speak") or cap).strip())[:48]
+        if not cap and not spk:
+            continue
+        op_val = str(st.get("op") or "none").strip()
+        if op_val not in ("+", "-", "move", "compare", "none"):
+            op_val = "none"
+        try:
+            ia = max(0, min(20, int(st.get("items_a") or 0)))
+        except Exception:
+            ia = 0
+        try:
+            ib = max(0, min(20, int(st.get("items_b") or 0)))
+        except Exception:
+            ib = 0
+        steps.append(
+            {
+                "badge": str(st.get("badge") or f"第 {idx + 1} 步")[:10],
+                "caption": cap or spk[:18],
+                "speak": spk or cap,
+                "formula": str(st.get("formula") or "").strip()[:24],
+                "items_a": ia,
+                "items_b": ib,
+                "op": op_val,
+                "emoji": theme_emoji,
+            }
+        )
+
+    if not steps:
+        fallback_chunks = split_tts_chunks(str(data.get("reply") or coach_text or tip))[:3]
+        for idx, ch in enumerate(fallback_chunks):
+            steps.append(
+                {
+                    "badge": f"第 {idx + 1} 步",
+                    "caption": ch[:20],
+                    "speak": ch,
+                    "formula": "",
+                    "items_a": 0,
+                    "items_b": 0,
+                    "op": "none",
+                    "emoji": theme_emoji,
+                }
+            )
+
+    reply = " ".join(s["speak"] for s in steps).strip() or coach_text
+    # 每步台词只有 15~26 字，按步并行预热后，点开第 1 步几乎秒出声！
+    tts_chunks = [s["speak"] for s in steps if s.get("speak")]
+    result = {
+        "title": title,
+        "theme_emoji": theme_emoji,
+        "steps": steps,
+        "reply": reply,
+        "tip": tip,
+        "mode": mode,
+        "theme": theme,
+        "tts_chunks": tts_chunks,
+    }
+    prewarm_tts_chunks(tts_chunks, "coach")
     with _tutor_cache_lock:
         if len(_tutor_cache) >= MAX_TUTOR_CACHE:
             _tutor_cache.pop(next(iter(_tutor_cache)))

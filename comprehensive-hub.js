@@ -87,6 +87,7 @@
           visualHtml: svg.renderClockSVG(h, 0, { size: 136 }),
           options: opts,
           coachVisualHtml: svg.renderClockSVG(h, 0, { size: 136, highlightGuide: true }),
+          coachSpec: { tpl: 'clock', mode: 'oclock', h, nextH },
           coachTitle: '看钟表小口诀：短针是时针，长针是分针！',
           coachText: `长长的蓝色分针正指着 12，短短的红色时针正指着 ${h}，所以现在正好是 ${h} 时！`,
         };
@@ -109,6 +110,7 @@
           visualHtml: svg.renderClockSVG(h, 30, { size: 136 }),
           options: opts,
           coachVisualHtml: svg.renderClockSVG(h, 30, { size: 136, highlightGuide: true }),
+          coachSpec: { tpl: 'clock', mode: 'half', h, nextH },
           coachTitle: '半时别看错：看短针“刚刚走过谁”！',
           coachText: `长长的分针指着 6 就是“半时”；短短的红色时针刚走过 ${h}、还没到 ${nextH}，所以是 ${h} 时半！`,
         };
@@ -131,6 +133,7 @@
           visualHtml: svg.renderClockSVG(h, 55, { size: 136 }),
           options: opts,
           coachVisualHtml: svg.renderClockSVG(h, 55, { size: 136, highlightGuide: true }),
+          coachSpec: { tpl: 'clock', mode: 'almost', h, nextH },
           coachTitle: '差一点到 12 是“快几时了”！',
           coachText: `长针快走到 12（还没超过 12），短针快指到 ${nextH}，所以是“快 ${nextH} 时了”！`,
         };
@@ -153,6 +156,7 @@
         visualHtml: svg.renderClockSVG(h, 0, { size: 136 }),
         options: opts,
         coachVisualHtml: svg.renderClockSVG(nextH, 0, { size: 136, highlightGuide: true }),
+        coachSpec: { tpl: 'clock', mode: 'plus1', h, nextH },
         coachTitle: '过 1 小时，时针顺时针多走 1 大格！',
         coachText: `现在钟面上是 ${h} 时，再过 1 小时就是 ${h} + 1 = ${nextH} 时！`,
       };
@@ -186,6 +190,7 @@
         speakText: useAbacus ? '看计数器上的珠子，它表示的数是几？' : '数一数，一共有多少根小棒？',
         visualHtml: useAbacus ? `<div class="comp-scale-art">${svg.renderAbacusSVG(n)}</div>` : `<div class="comp-scale-art">${svg.renderSticksSVG(n)}</div>`,
         options: opts,
+        coachSpec: { tpl: 'placeval', useAbacus, n, tens, ones },
         coachTitle: useAbacus ? '记住：个位没有珠子，一定要写 0 占位！' : '一捆小棒正好是 10 根，不用一根根数！',
         coachText: useAbacus
           ? `十位上有 ${tens} 颗珠子表示 ${tens * 10}，个位上有 ${ones} 颗珠子表示 ${ones}，合起来写作 ${n}！`
@@ -219,6 +224,7 @@
         visualHtml: svg.renderCompareRowsSVG({ ...pair, topCount: a, botCount: b, showMatchLines: false }),
         options: makeDistinctNumOptions(diffVal, 1, 9, '个'),
         coachVisualHtml: svg.renderCompareRowsSVG({ ...pair, topCount: a, botCount: b, showMatchLines: true }),
+        coachSpec: { tpl: 'compare', topName: pair.topName, botName: pair.botName, a, b, diffVal, askAdd },
         coachTitle: '一一对应连连看，多出来的装进框！',
         coachText: `用虚线把上下对齐配对，${pair.topName}有 ${a} 个，${pair.botName}有 ${b} 个，多出来框里的部分就是 ${Math.max(a, b)} − ${Math.min(a, b)} = ${diffVal} 个！`,
       };
@@ -238,6 +244,7 @@
         speakText: `括号加 ${a} 小于 ${lim}，括号里最大能填几？`,
         visualHtml: `<div class="comp-big-eq"><span class="comp-eq-blank">?</span> + ${a} &lt; ${lim}</div>`,
         options: makeDistinctNumOptions(ans, 0, 15),
+        coachSpec: { tpl: 'maxfill', a, lim, ans },
         coachTitle: '两步秒杀「最大能填几」：先变等号，再减 1！',
         coachText: `第 1 步先想「几 + ${a} = ${lim}」？是 ${lim - a}；第 2 步因为左边要【小于】${lim}，所以最大只能比 ${lim - a} 少 1，就是 ${lim - a} − 1 = ${ans}！`,
       };
@@ -265,6 +272,7 @@
         options: makeDistinctNumOptions(ans, Math.max(3, ans - 2), ans + 2, '个'),
         interactiveCubeVoxels: pile.voxels,
         coachVisualHtml: svg.renderCubePileInteractiveSVG(pile.voxels, 20, { explode: true, showLayerCount: true }),
+        coachSpec: { tpl: 'voxel', mode: 'count', voxels: pile.voxels, desc: pile.desc, count: ans },
         coachTitle: '积木数数秘籍：分层数，上层下面一定压着一块！',
         coachText: `${pile.desc}。点开上面的「分层拆开看」，红橙色标着“藏!”的就是平时容易漏掉的底层支撑方块！`,
       };
@@ -286,6 +294,7 @@
         options: makeDistinctNumOptions(need, 1, 5, '个'),
         interactiveCubeVoxels: pile.voxels,
         coachVisualHtml: svg.renderCubePileInteractiveSVG(pile.voxels, 20, { explode: true, showLayerCount: true }),
+        coachSpec: { tpl: 'voxel', mode: 'missing', voxels: pile.voxels, desc: pile.desc, count: pile.count, need },
         coachTitle: '拼大正方体口诀：底层 4 块 + 上层 4 块 = 一共 8 块！',
         coachText: `图中现在已经有 ${pile.count} 块（${pile.desc}），离拼满 8 块还差 8 − ${pile.count} = ${need} 块！`,
       };
@@ -353,6 +362,17 @@
         targetSym: sc.targetSym,
         targetCell: sc.targetCell,
         refCell: sc.refCell,
+        coachSpec: {
+          tpl: 'gridpath',
+          given: sc.given,
+          refCell: sc.refCell,
+          refSym: sc.refSym,
+          targetCell: sc.targetCell,
+          targetSym: sc.targetSym,
+          arrowDir: sc.arrowDir,
+          useReverse,
+          reverseHint: sc.reverseTranslate.replace('反过来说：', '').slice(0, 16),
+        },
         coachTitle: useReverse ? '读懂反向方位小魔法：交换主角和方向！' : '找准参考图形，再看上下左右！',
         coachText: useReverse
           ? `${sc.reverseTranslate} 先找到 ${sc.refSym}，再点亮它旁边闪烁的绿色格子！`
@@ -378,6 +398,7 @@
           speakText: '把这张沿虚线折出4格的长方形纸围起来，可以围成什么形状？',
           visualHtml: `<div class="comp-scale-art">${svg.renderPaperFoldDiagram('fold4')}</div>`,
           options: opts,
+          coachSpec: { tpl: 'solidfeat', mode: 'fold4' },
           coachTitle: '数一数有几个长方形面！',
           coachText: '折痕把纸分成 4 个平平的长方形侧面，围起来有 4 条直直的棱，所以是竖立的长方体！',
         };
@@ -397,6 +418,7 @@
           speakText: '把一张纸不折棱角、平滑地卷成一圈，会变成什么形状？',
           visualHtml: `<div class="comp-scale-art">${svg.renderPaperFoldDiagram('roll0')}</div>`,
           options: opts,
+          coachSpec: { tpl: 'solidfeat', mode: 'roll0' },
           coachTitle: '没有折痕就没有尖尖的棱！',
           coachText: '平滑卷起来形成弯弯的曲面，上下两头都是圆圆的，这就是圆柱！',
         };
@@ -416,6 +438,7 @@
           speakText: '想在纸上印出一个圆圆的圆形，应该选下面哪个立体图形？',
           visualHtml: svg.renderFlatShapeSVG('circle', 48),
           options: opts,
+          coachSpec: { tpl: 'solidfeat', mode: 'stamp-circle' },
           coachTitle: '球虽然圆，但没有平平的底面印不出来哦！',
           coachText: '只有圆柱上下两头有平平的圆形底面，沾上印泥一按就能印出完美的圆形！',
         };
@@ -434,6 +457,7 @@
         speakText: '下面哪一组积木搭得最稳，不容易滚倒？',
         visualHtml: '',
         options: opts,
+        coachSpec: { tpl: 'solidfeat', mode: 'stable' },
         coachTitle: '平平的面贴平平的面才最稳！',
         coachText: '球到处乱滚，横着放的圆柱也会咕噜噜滚走；只有长方体和正方体的平面贴合最稳！',
       };
@@ -459,6 +483,7 @@
         speakText: `数一数这幅${comp.name}图里，一共有几个${target.name}？`,
         visualHtml: comp.svg,
         options: makeDistinctNumOptions(ans, 1, 5, '个'),
+        coachSpec: { tpl: 'spotlight', theme, name: comp.name, targetKey: target.key, targetName: target.name, ans },
         coachTitle: '按从上到下的顺序指着数，不重不漏！',
         coachText: `仔细看${comp.name}里的蓝色三角形、绿色长方形、黄色正方形和红色圆形，数出来${target.name}正好有 ${ans} 个！`,
       };
@@ -499,6 +524,7 @@
         visualHtml: `<div class="comp-seq-row">${seq.map((t) => svg.renderSolidSVG(t, 36)).join('')}<span class="comp-seq-q">?</span></div>`,
         options: opts,
         coachVisualHtml: groupedCoach,
+        coachSpec: { tpl: 'seq', seq, unit, names, ansType, ask2nd },
         coachTitle: '找规律绝招：把重复出现的一组框起来！',
         coachText: `每 ${unit.length} 个为一组（${unit.map((t) => names[t]).join('、')}）不断重复，按组往下接，答案是 ${names[ansType]}！`,
       };
@@ -541,6 +567,7 @@
         visualHtml: '',
         options: opts,
         coachVisualHtml: coachBar,
+        coachSpec: { tpl: 'eqbar', kids, nums, thing: it.thing, unit: it.unit, isRemainMode, askMost, targetVal, winner },
         coachTitle: '画 3 根同样长的条条，一眼就看懂！',
         coachText: isRemainMode
           ? `原本同样多，剩下的越${askMost ? '少' : '多'}说明吃得越${askMost ? '多' : '少'}！${winner}只剩 ${targetVal} ${it.unit}，所以是 ${winner}！`
@@ -566,6 +593,7 @@
         speakText: prompt,
         visualHtml: `<div class="comp-scale-pair">${s1}${s2}</div>`,
         options: opts,
+        coachSpec: { tpl: 'scale', items, askLight, ans },
         coachTitle: '跷跷板口诀：沉下去的重，翘起来的轻！',
         coachText: `左边图看出 ${items[0]} 比 ${items[1]} 重，右边图看出 ${items[1]} 比 ${items[2]} 重。排排队：${items[0]} > ${items[1]} > ${items[2]}，所以最${askLight ? '轻' : '重'}的是 ${ans}！`,
       };
@@ -590,6 +618,7 @@
         visualHtml: svg.renderDotPatternSVG(pat, false),
         options: makeDistinctNumOptions(meta.ans, Math.max(4, meta.ans - 3), meta.ans + 3, '个'),
         coachVisualHtml: svg.renderDotPatternSVG(pat, true),
+        coachSpec: { tpl: 'dotpat', pat, ans: meta.ans, rule: meta.rule },
         coachTitle: '看每次多了几个点！',
         coachText: meta.rule,
       };
@@ -620,6 +649,7 @@
         speakText: prompt,
         visualHtml: `<div class="comp-scale-art">${svg.renderBracePictSVG({ mode, left, right, total, unit: '个', pictType: 'apple' })}</div>`,
         options: opts,
+        coachSpec: { tpl: 'brace', mode, left, right, total },
         coachTitle: '大括号绝招：问号在上用减法，问号在下用加法！',
         coachText: mode === 'find-part'
           ? `大括号下面已经告诉我们一共有 ${total} 个，问号藏在上面的盒子里（求部分），用减法：${total} − ${right} = ${left}！`
@@ -653,6 +683,7 @@
           speakText: prompt,
           visualHtml: `<div class="comp-scale-art">${svg.renderGroupPictSVG([a, b], pick(['star', 'flower', 'apple']))}</div>`,
           options: opts,
+          coachSpec: { tpl: 'threeeq', a, b, sum, askMissing: true },
           coachTitle: '老师划重点：一图三式只写 1 道加法 + 2 道减法！',
           coachText: `因为 ${a}+${b} 和 ${b}+${a} 意思一样，一图三式不再重复写第二道加法，而是写两道减法：${sum}−${a}=${b} 和 ${sum}−${b}=${a}！`,
         };
@@ -675,6 +706,7 @@
         speakText: prompt,
         visualHtml: `<div class="comp-scale-art">${svg.renderGroupPictSVG([a, b], pick(['star', 'flower', 'apple']))}</div>`,
         options: opts,
+        coachSpec: { tpl: 'threeeq', a, b, sum, askMissing: false },
         coachTitle: '记牢：1 道加法 + 2 道减法 = 一图三式！',
         coachText: `两道加法意思完全相同，所以一图三式只要 1 道加法（${a}+${b}=${sum}）配 2 道意义不同的减法（${sum}−${a}=${b}、${sum}−${b}=${a}）！`,
       };
@@ -704,6 +736,7 @@
           visualHtml: '',
           options: makeDistinctNumOptions(ans, Math.max(4, ans - 2), ans + 2, '人'),
           coachVisualHtml: svg.renderQueueVisualSVG({ mode: 'front-back', a, b, kidName: kid }),
+          coachSpec: { tpl: 'queue', mode: 'front-back', a, b, kid, ans },
           coachTitle: '画小人图一眼秒懂：别忘了加上自己（+1）！',
           coachText: `前面有 ${a} 人，后面有 ${b} 人，还要加上中间的${kid}自己这 1 人：${a} + ${b} + 1 = ${ans} 人！`,
         };
@@ -724,6 +757,7 @@
           visualHtml: '',
           options: makeDistinctNumOptions(ans, Math.max(4, ans - 2), ans + 2, '人'),
           coachVisualHtml: svg.renderQueueVisualSVG({ mode: 'overlap', a, b, kidName: kid }),
+          coachSpec: { tpl: 'queue', mode: 'overlap', a, b, kid, ans },
           coachTitle: '画图看重叠：自己被数了 2 次，要减 1！',
           coachText: `从前数到${kid}有 ${a} 人，从后数到${kid}有 ${b} 人，${kid}（★）被重复数了一次，所以 ${a} + ${b} − 1 = ${ans} 人！`,
         };
@@ -743,6 +777,7 @@
         visualHtml: '',
         options: makeDistinctNumOptions(ans, 1, 8, '名'),
         coachVisualHtml: svg.renderQueueVisualSVG({ mode: 'between', a, b, kidName: kid }),
+        coachSpec: { tpl: 'queue', mode: 'between', a, b, kid, ans },
         coachTitle: '“之间”不算两头，画出编号直接数！',
         coachText: `第 ${a} 和第 ${b} 两头都不算，中间夹着第 ${a + 1} 到第 ${b - 1}，用减法算：${b} − ${a} − 1 = ${ans} 名！`,
       };
@@ -767,6 +802,7 @@
         options: makeDistinctNumOptions(ans, Math.max(2, ans - 2), ans + 2, '个'),
         interactiveCubeVoxels: pile.voxels,
         coachVisualHtml: svg.renderCubePileInteractiveSVG(pile.voxels, 19, { explode: true, showLayerCount: true }),
+        coachSpec: { tpl: 'voxel', mode: 'wordsub', voxels: pile.voxels, desc: pile.desc, used, total, ans },
         coachTitle: '先分层数清用了几块，再做减法！',
         coachText: `第 1 步数积木：${pile.desc}（用了 ${used} 块）；第 2 步算剩下：${total} − ${used} = ${ans} 个！`,
       };
@@ -789,6 +825,7 @@
           speakText: prompt,
           visualHtml: '',
           options: makeDistinctNumOptions(give, 1, give * 2 + 1, '颗'),
+          coachSpec: { tpl: 'move-or-rev', mode: 'move', n1, n2, big, small, give },
           coachTitle: '移多补少秘籍：先算多几颗，再分【一半】！',
           coachText: `${n1}比${n2}多 ${big} − ${small} = ${give * 2} 颗，千万别全给出去哦！把多出的 ${give * 2} 颗分一半（${give} 颗）给${n2}，两人就都是 ${small + give} 颗啦！`,
         };
@@ -807,6 +844,7 @@
         speakText: prompt,
         visualHtml: '',
         options: makeDistinctNumOptions(orig, Math.max(4, orig - 3), orig + 3, '张'),
+        coachSpec: { tpl: 'move-or-rev', mode: 'reverse', n1, n2, gave, left, orig },
         coachTitle: '看到“送走、还剩”先看问题：求【原来】要合起来！',
         coachText: `原来的贴纸分成了两部分：送出去的 ${gave} 张 + 自己剩下的 ${left} 张。把两部分合起来用加法：${gave} + ${left} = ${orig} 张！`,
       };
@@ -875,6 +913,13 @@
       answered: false,
       cubeExploded: false,
       gridPlacedCell: '',
+      coachTab: 'visual', // 'visual' | 'ai' | 'voice'
+      coachSteps: [],
+      coachStepIdx: 0,
+      aiStorySteps: null,
+      aiStoryTitle: '',
+      aiStoryTip: '',
+      choiceAutoTimer: null,
     };
 
     function getCorrectAnswerSummary(q) {
@@ -885,10 +930,161 @@
     }
 
     function refreshAiStripVisibility() {
-      const strip = $('#comp-ai-strip');
-      if (!strip) return;
       const enabled = Boolean(global.ApiClient && global.ApiClient.isAiAvailable());
-      strip.hidden = !enabled;
+      const modeBar = $('#coach-mode-bar');
+      if (modeBar) modeBar.hidden = !enabled;
+      if (!enabled && ctx.coachTab !== 'visual') {
+        setCoachTab('visual');
+      } else {
+        syncCoachTabPanes();
+      }
+    }
+
+    function getActiveCoachSteps() {
+      if (ctx.coachTab === 'ai' && Array.isArray(ctx.aiStorySteps) && ctx.aiStorySteps.length > 0) {
+        return ctx.aiStorySteps;
+      }
+      return ctx.coachSteps || [];
+    }
+
+    function syncCoachTabPanes() {
+      const enabled = Boolean(global.ApiClient && global.ApiClient.isAiAvailable());
+      const strip = $('#comp-ai-strip');
+      const theater = $('#coach-theater');
+      const voicePane = $('#comp-voice-pane');
+      const isAi = enabled && ctx.coachTab === 'ai';
+      const isVoice = enabled && ctx.coachTab === 'voice';
+      if (strip) strip.hidden = !isAi;
+      if (voicePane) voicePane.hidden = !isVoice;
+      if (theater) {
+        // AI 模式下，拿到分镜前依然保持显示本题的动画剧场（不留空白），拿到分镜后无缝切为 AI 分镜！
+        theater.hidden = isVoice;
+      }
+      $$('[data-coach-tab]').forEach((btn) => {
+        const active = btn.dataset.coachTab === ctx.coachTab;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-selected', String(active));
+      });
+    }
+
+    function setCoachTab(tabName) {
+      clearTimeout(ctx.choiceAutoTimer);
+      ctx.coachTab = tabName || 'visual';
+      ctx.coachStepIdx = 0;
+      const q = ctx.questions[ctx.idx];
+      const titleEl = $('#comp-coach-title');
+      if (titleEl) {
+        if (ctx.coachTab === 'ai' && ctx.aiStoryTitle) {
+          titleEl.textContent = ctx.aiStoryTitle;
+        } else if (ctx.coachTab === 'voice') {
+          titleEl.textContent = '🎤 语音问魔法小老师';
+        } else if (q) {
+          titleEl.textContent = `💡 ${q.coachTitle}`;
+        }
+      }
+      syncCoachTabPanes();
+      if (ctx.coachTab !== 'voice') {
+        renderCoachStep();
+      }
+    }
+
+    function renderCoachStep() {
+      clearTimeout(ctx.choiceAutoTimer);
+      const steps = getActiveCoachSteps();
+      if (!steps.length) return;
+      ctx.coachStepIdx = Math.max(0, Math.min(ctx.coachStepIdx, steps.length - 1));
+      const step = steps[ctx.coachStepIdx];
+
+      const badgeEl = $('#coach-step-badge');
+      const dotsEl = $('#coach-step-dots');
+      const canvasEl = $('#coach-stage-canvas');
+      const capEl = $('#coach-step-caption');
+      const tipEl = $('#coach-step-tip');
+      const choiceWrap = $('#coach-step-choice');
+      const prevBtn = $('#btn-coach-prev');
+      const nextBtn = $('#btn-coach-next');
+
+      if (badgeEl) badgeEl.textContent = `${step.badge || `第 ${ctx.coachStepIdx + 1} 步`}（${ctx.coachStepIdx + 1}/${steps.length}）`;
+      if (dotsEl) {
+        dotsEl.innerHTML = steps.map((_, i) =>
+          `<button type="button" class="coach-dot ${i === ctx.coachStepIdx ? 'is-active' : (i < ctx.coachStepIdx ? 'is-done' : '')}" data-step-jump="${i}" aria-label="跳到第 ${i + 1} 步"></button>`
+        ).join('');
+      }
+      if (canvasEl) {
+        // 先清空再写入，确保每一次切步/点重播都重新触发 CSS @keyframes 动效！
+        canvasEl.innerHTML = '';
+        void canvasEl.offsetWidth;
+        canvasEl.innerHTML = step.stageHtml || '';
+      }
+      if (capEl) capEl.innerHTML = step.caption || '';
+      if (tipEl) {
+        const showTip = ctx.coachTab === 'ai' && ctx.aiStoryTip && ctx.coachStepIdx === steps.length - 1;
+        tipEl.hidden = !showTip;
+        if (showTip) tipEl.textContent = `✨ 口诀：${ctx.aiStoryTip}`;
+      }
+
+      // 关系/陷阱题专属微互动小考（轻点 1 下立刻触发奖励动效）
+      if (choiceWrap) {
+        if (step.choice && Array.isArray(step.choice.options)) {
+          choiceWrap.hidden = false;
+          $('#coach-choice-prompt').textContent = step.choice.prompt || '';
+          const fb = $('#coach-choice-fb');
+          fb.textContent = '';
+          fb.className = 'coach-choice-fb';
+          const btnsWrap = $('#coach-choice-btns');
+          btnsWrap.innerHTML = step.choice.options.map((opt, idx) =>
+            `<button type="button" class="btn btn-sm coach-choice-btn" data-copt-idx="${idx}">${opt.label}</button>`
+          ).join('');
+          btnsWrap.querySelectorAll('.coach-choice-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const opt = step.choice.options[Number(btn.dataset.coptIdx)];
+              if (!opt) return;
+              if (opt.ok) {
+                playSfx('match');
+                btn.classList.add('is-ok');
+                btnsWrap.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+                fb.textContent = step.choice.okMsg || '答对啦 ✨';
+                fb.className = 'coach-choice-fb is-ok';
+                if (ctx.coachStepIdx < steps.length - 1) {
+                  clearTimeout(ctx.choiceAutoTimer);
+                  ctx.choiceAutoTimer = setTimeout(() => {
+                    ctx.coachStepIdx += 1;
+                    renderCoachStep();
+                  }, 750);
+                }
+              } else {
+                playSfx('wrong');
+                btn.classList.add('is-err');
+                btn.disabled = true;
+                fb.textContent = step.choice.wrongMsg || '再想一下下哦～';
+                fb.className = 'coach-choice-fb is-err';
+              }
+            });
+          });
+        } else {
+          choiceWrap.hidden = true;
+        }
+      }
+
+      const isFirst = ctx.coachStepIdx === 0;
+      const isLast = ctx.coachStepIdx === steps.length - 1;
+      if (prevBtn) prevBtn.disabled = isFirst;
+      if (nextBtn) {
+        nextBtn.textContent = isLast ? '↺ 从第1步重看' : '下一步 ▶';
+        nextBtn.classList.toggle('btn-primary', !isLast);
+        nextBtn.classList.toggle('btn-secondary', isLast);
+      }
+    }
+
+    function speakCurrentCoachStep(triggerEl = null) {
+      const steps = getActiveCoachSteps();
+      const step = steps[ctx.coachStepIdx];
+      if (step && step.speak) {
+        speak(step.speak, 'coach', triggerEl, [step.speak]);
+        return;
+      }
+      const q = ctx.questions[ctx.idx];
+      if (q) speak(`${q.coachTitle}。${q.coachText}`, 'coach', triggerEl);
     }
 
     function stopRecordingCleanup() {
@@ -911,25 +1107,19 @@
       const q = ctx.questions[ctx.idx];
       if (!api || !api.isAiAvailable() || !q || ctx.aiBusy) return;
       ctx.aiBusy = true;
-      const box = $('#comp-ai-reply');
-      const titleEl = $('#comp-ai-reply-title');
-      const textEl = $('#comp-ai-reply-text');
-      const tipEl = $('#comp-ai-reply-tip');
       const storyBtn = $('#btn-comp-ai-story');
       const socBtn = $('#btn-comp-ai-socratic');
-      const replayBtn = $('#btn-comp-ai-replay');
 
-      // 同步解锁移动端音频通道（后续 AI 回复将自动朗读）
+      // 同步解锁移动端音频通道（拿到分镜后自动读第 1 步短句）
       if (global.ReminderKit && typeof global.ReminderKit.unlockAudio === 'function') {
         global.ReminderKit.unlockAudio(true);
       }
 
-      // 弹出 Top-Layer 小飞船动画（浮在帮助弹窗之上！）+ 弹窗内部同步显示加载状态
+      // 弹出 Top-Layer 小飞船动画（浮在帮助弹窗之上！）
       let cancelled = false;
       if (global.AiWaitOverlay) {
         global.AiWaitOverlay.show(mode === 'socratic' ? 'socratic' : 'story', () => {
           cancelled = true;
-          box.classList.remove('is-loading');
           if (storyBtn) storyBtn.disabled = false;
           if (socBtn) socBtn.disabled = false;
           ctx.aiBusy = false;
@@ -937,12 +1127,6 @@
       }
       if (storyBtn) storyBtn.disabled = true;
       if (socBtn) socBtn.disabled = true;
-      if (replayBtn) replayBtn.hidden = true;
-      box.hidden = false;
-      box.classList.add('is-loading');
-      titleEl.textContent = mode === 'socratic' ? '🪜 魔法小老师正在想引导问题…' : '🦄 魔法小老师正在编好玩的故事…';
-      textEl.textContent = '小飞船加速生成中，2~3 秒就好啦 ✨';
-      tipEl.textContent = '';
 
       try {
         const res = await api.askAiTutor({
@@ -956,22 +1140,24 @@
           wrong_answer: ctx.lastWrongLabel || '',
         });
         if (cancelled) return;
-        box.classList.remove('is-loading');
-        if (replayBtn) replayBtn.hidden = false;
-        titleEl.textContent = res.title || '🦄 魔法小老师';
-        textEl.textContent = res.reply || q.coachText;
-        tipEl.textContent = res.tip ? `✨ ${res.tip}` : '';
-        ctx.lastAiReplyText = `${res.reply || ''} ${res.tip || ''}`.trim();
+        // 升级为 3 步分镜剧场渲染（不再吐长段文字！）
+        const sbSteps = global.CoachStage
+          ? global.CoachStage.buildAiStoryboardSteps(res, q)
+          : [{ badge: '第 1 步', caption: res.reply || q.coachText, speak: res.reply || q.coachText, stageHtml: '' }];
+        ctx.aiStorySteps = sbSteps;
+        ctx.aiStoryTitle = res.title || (mode === 'socratic' ? '🪜 一步步想一想' : '🦄 魔法老师小剧场');
+        ctx.aiStoryTip = res.tip || '';
+        ctx.lastAiReplyText = res.reply || q.coachText;
         ctx.lastAiChunks = Array.isArray(res.tts_chunks) ? res.tts_chunks : null;
-        box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        speak(ctx.lastAiReplyText, 'coach', replayBtn, ctx.lastAiChunks);
+        setCoachTab('ai');
+        // 只读第 1 步的 15~25 字短句（服务端已并行预热，秒出声、不拖沓！）
+        const firstSpeak = sbSteps[0] && sbSteps[0].speak;
+        if (firstSpeak) {
+          speak(firstSpeak, 'coach', $('#btn-comp-coach-speak'), [firstSpeak]);
+        }
       } catch {
         if (!cancelled) {
-          box.classList.remove('is-loading');
-          if (replayBtn) replayBtn.hidden = true;
-          titleEl.textContent = '💡 魔法老师小纸条';
-          textEl.textContent = q.coachText;
-          tipEl.textContent = '网络有点忙，先看上面的动画图解一样超清楚哦！';
+          setCoachTab('visual');
         }
       } finally {
         if (global.AiWaitOverlay) global.AiWaitOverlay.hide();
@@ -1301,22 +1487,15 @@
 
       $('#comp-coach-title').textContent = `💡 ${q.coachTitle}`;
       $('#comp-coach-text').textContent = q.coachText;
-      const cVis = $('#comp-coach-visual');
-      if (q.interactiveCubeVoxels) {
-        const explodedSvg = global.ExamSvg.renderCubePileInteractiveSVG(q.interactiveCubeVoxels, 20, {
-          explode: true,
-          showLayerCount: true,
-        });
-        cVis.innerHTML = explodedSvg;
-        cVis.hidden = false;
-      } else if (q.coachVisualHtml) {
-        cVis.innerHTML = q.coachVisualHtml;
-        cVis.hidden = false;
-      } else {
-        cVis.innerHTML = '';
-        cVis.hidden = true;
-      }
+      ctx.aiStorySteps = null;
+      ctx.aiStoryTitle = '';
+      ctx.aiStoryTip = '';
+      ctx.coachSteps = global.CoachStage ? global.CoachStage.buildSteps(q) : [];
+      ctx.coachTab = 'visual';
+      ctx.coachStepIdx = 0;
+
       refreshAiStripVisibility();
+      setCoachTab('visual');
       $('#btn-comp-similar').hidden = false;
 
       if (openDialog) {
@@ -1324,9 +1503,11 @@
         if (helpDlg && !helpDlg.open) {
           helpDlg.showModal();
         }
-        // 弹窗打开时顺手预热「听老师讲」全部句子语音，点一下秒出声
+        // 弹窗打开时静默预热每一步短短 15~22 字的语音，点「🔊 听这步」秒出声！
         if (global.ReminderKit && typeof global.ReminderKit.prefetchSpeech === 'function') {
-          global.ReminderKit.prefetchSpeech(`${q.coachTitle}。${q.coachText}`, 'coach');
+          ctx.coachSteps.forEach((st) => {
+            if (st.speak) global.ReminderKit.prefetchSpeech(st.speak, 'coach');
+          });
         }
       }
     }
@@ -1516,8 +1697,50 @@
     });
 
     $('#btn-comp-coach-speak')?.addEventListener('click', (e) => {
-      const q = ctx.questions[ctx.idx];
-      if (q) speak(`${q.coachTitle}。${q.coachText}`, 'coach', e.currentTarget);
+      speakCurrentCoachStep(e.currentTarget);
+    });
+
+    $$('[data-coach-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        playSfx('tap');
+        if (global.ReminderKit) global.ReminderKit.stopSpeaking();
+        setCoachTab(btn.dataset.coachTab || 'visual');
+      });
+    });
+
+    $('#btn-coach-prev')?.addEventListener('click', () => {
+      playSfx('tap-back');
+      if (global.ReminderKit) global.ReminderKit.stopSpeaking();
+      if (ctx.coachStepIdx > 0) {
+        ctx.coachStepIdx -= 1;
+        renderCoachStep();
+      }
+    });
+
+    $('#btn-coach-next')?.addEventListener('click', () => {
+      playSfx('tap');
+      if (global.ReminderKit) global.ReminderKit.stopSpeaking();
+      const steps = getActiveCoachSteps();
+      if (ctx.coachStepIdx < steps.length - 1) {
+        ctx.coachStepIdx += 1;
+      } else {
+        ctx.coachStepIdx = 0;
+      }
+      renderCoachStep();
+    });
+
+    $('#btn-coach-replay')?.addEventListener('click', () => {
+      playSfx('tap');
+      renderCoachStep();
+    });
+
+    $('#coach-step-dots')?.addEventListener('click', (e) => {
+      const dot = e.target.closest('[data-step-jump]');
+      if (!dot) return;
+      playSfx('tap');
+      if (global.ReminderKit) global.ReminderKit.stopSpeaking();
+      ctx.coachStepIdx = Number(dot.dataset.stepJump) || 0;
+      renderCoachStep();
     });
 
     $$('[data-ai-theme]').forEach((btn) => {

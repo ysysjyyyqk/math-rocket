@@ -3,20 +3,21 @@
    策略：核心静态资源预缓存 + 联网优先更新（断网回退缓存），/api/* 走纯网络不缓存
    ========================================================================== */
 
-const CACHE_NAME = 'math-rocket-static-v20261230j';
+const CACHE_NAME = 'math-rocket-static-v20261230k';
 const CORE_ASSETS = [
   '/',
   '/index.html',
-  '/styles.css?v=20261230j',
-  '/math-engine.js?v=20261230j',
-  '/svg-helpers.js?v=20261230j',
-  '/exam-svg.js?v=20261230j',
-  '/exam-engine.js?v=20261230j',
-  '/comprehensive-hub.js?v=20261230j',
-  '/reminder.js?v=20261230j',
-  '/api-client.js?v=20261230j',
-  '/learn-hub.js?v=20261230j',
-  '/app.js?v=20261230j',
+  '/styles.css?v=20261230k',
+  '/math-engine.js?v=20261230k',
+  '/svg-helpers.js?v=20261230k',
+  '/exam-svg.js?v=20261230k',
+  '/exam-engine.js?v=20261230k',
+  '/coach-stage.js?v=20261230k',
+  '/comprehensive-hub.js?v=20261230k',
+  '/reminder.js?v=20261230k',
+  '/api-client.js?v=20261230k',
+  '/learn-hub.js?v=20261230k',
+  '/app.js?v=20261230k',
   '/manifest.json',
   '/icon.svg',
   '/icon-180.png',

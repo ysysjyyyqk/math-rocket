@@ -14,7 +14,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
-  <link rel="stylesheet" href="styles.css?v=20261230j">
+  <link rel="stylesheet" href="styles.css?v=20261230k">
 </head>
 <body class="view-home">
   <!-- 极简顶栏（仅在首页菜单/秘籍/太空舱/家长模式显示；进入做题专注模式时自动完全隐藏！） -->
@@ -1005,38 +1005,76 @@
       </div>
     </section>
 
-    <!-- 综合练习「💡 图解小老师 & Gemini 魔法讲解」独立浮层弹窗（绝不挤压题目、绝不错位！） -->
+    <!-- 综合练习「🎬 分步动画小剧场 & AI 故事导演」独立浮层弹窗（每步≤16字+动效，绝不堆长文字！） -->
     <dialog id="comp-help-dialog" closedby="any" aria-labelledby="comp-coach-title">
       <div class="dialog-content comp-help-dialog-content">
         <div class="dialog-head">
-          <h1 id="comp-coach-title">💡 互动图解小老师</h1>
+          <h1 id="comp-coach-title">💡 动画图解小老师</h1>
           <div class="comp-help-head-acts">
-            <button type="button" class="btn btn-sm btn-secondary" id="btn-comp-coach-speak">🔊 听老师讲</button>
+            <button type="button" class="btn btn-sm btn-secondary" id="btn-comp-coach-speak">🔊 听这步</button>
             <form method="dialog">
               <button type="submit" value="close" class="icon-close-btn" aria-label="关闭图解">✕</button>
             </form>
           </div>
         </div>
-        <div class="comp-coach-box" id="comp-coach-box" aria-live="polite">
-          <div class="comp-coach-visual" id="comp-coach-visual" hidden></div>
-          <p class="comp-coach-text" id="comp-coach-text"></p>
 
-          <!-- 第二层：Gemini AI 魔法小老师（故事讲题 / 一步步引导 / 语音提问；离线时自动隐藏） -->
+        <!-- 极简模式切换胶囊（默认 0 秒进入动画图解；离线时自动隐藏） -->
+        <div class="coach-mode-bar" id="coach-mode-bar" role="tablist" aria-label="切换帮助方式" hidden>
+          <button type="button" class="coach-mode-btn is-active" role="tab" aria-selected="true" data-coach-tab="visual">🎬 动画图解</button>
+          <button type="button" class="coach-mode-btn" role="tab" aria-selected="false" data-coach-tab="ai">🦄 AI 故事剧场</button>
+          <button type="button" class="coach-mode-btn" role="tab" aria-selected="false" data-coach-tab="voice">🎤 语音问</button>
+        </div>
+
+        <div class="comp-coach-box" id="comp-coach-box" aria-live="polite">
+          <!-- AI 故事剧场主题启动栏（仅切到「🦄 AI 故事剧场」时显示，保持默认界面极致清爽） -->
           <div class="comp-ai-strip" id="comp-ai-strip" hidden>
             <div class="comp-ai-top">
-              <span class="comp-ai-label">🦄 还是有点迷糊？请 Gemini 魔法小老师帮忙：</span>
               <div class="comp-ai-themes" role="group" aria-label="选择故事主题">
                 <button type="button" class="ai-theme-pill is-active" data-ai-theme="lego">🧱 乐高</button>
                 <button type="button" class="ai-theme-pill" data-ai-theme="dino">🦕 恐龙</button>
                 <button type="button" class="ai-theme-pill" data-ai-theme="space">🚀 太空</button>
                 <button type="button" class="ai-theme-pill" data-ai-theme="cat">🐱 小猫</button>
               </div>
+              <div class="comp-ai-btns">
+                <button type="button" class="btn btn-sm btn-primary" id="btn-comp-ai-story">📖 换故事演</button>
+                <button type="button" class="btn btn-sm btn-accent" id="btn-comp-ai-socratic">🪜 一步步带</button>
+              </div>
             </div>
-            <div class="comp-ai-btns">
-              <button type="button" class="btn btn-sm btn-primary" id="btn-comp-ai-story">📖 换个故事讲</button>
-              <button type="button" class="btn btn-sm btn-accent" id="btn-comp-ai-socratic">🪜 一步步带我算</button>
-              <button type="button" class="btn btn-sm btn-secondary" id="btn-comp-ai-voice">🎤 语音问老师</button>
+          </div>
+
+          <!-- 通用分步动画剧场（本地 7 套动态教具 & AI 3步分镜共用！） -->
+          <div class="coach-theater" id="coach-theater">
+            <div class="coach-theater-bar">
+              <span class="coach-step-badge" id="coach-step-badge">第 1 步</span>
+              <div class="coach-step-dots" id="coach-step-dots" role="group" aria-label="步骤进度"></div>
+              <button type="button" class="btn btn-sm btn-ghost coach-replay-btn" id="btn-coach-replay" title="重播本步动画">🔁 重播</button>
             </div>
+
+            <div class="coach-theater-body">
+              <div class="coach-stage-canvas" id="coach-stage-canvas"></div>
+              <div class="coach-theater-caption-col">
+                <p class="coach-step-caption" id="coach-step-caption"></p>
+                <p class="coach-step-tip" id="coach-step-tip" hidden></p>
+
+                <!-- 关系/陷阱题专属微互动小考（轻点 1 下立刻触发奖励动效！） -->
+                <div class="coach-step-choice" id="coach-step-choice" hidden>
+                  <span class="coach-choice-prompt" id="coach-choice-prompt"></span>
+                  <div class="coach-choice-btns" id="coach-choice-btns"></div>
+                  <span class="coach-choice-fb" id="coach-choice-fb" aria-live="polite"></span>
+                </div>
+
+                <div class="coach-step-nav" id="coach-step-nav">
+                  <button type="button" class="btn btn-sm btn-secondary" id="btn-coach-prev">◀ 上一步</button>
+                  <button type="button" class="btn btn-sm btn-primary" id="btn-coach-next">下一步 ▶</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 语音问答区（仅切到「🎤 语音问」时显示） -->
+          <div class="comp-voice-pane" id="comp-voice-pane" hidden>
+            <p class="comp-voice-intro">有什么没听懂？直接点下面按钮问魔法小老师吧 👇</p>
+            <button type="button" class="btn btn-primary comp-voice-big-btn" id="btn-comp-ai-voice">🎤 按一下，语音问老师</button>
             <div class="comp-ai-reply" id="comp-ai-reply" hidden aria-live="polite">
               <div class="comp-ai-reply-head">
                 <strong id="comp-ai-reply-title">🦄 魔法小老师</strong>
@@ -1046,11 +1084,16 @@
               <small class="comp-ai-reply-tip" id="comp-ai-reply-tip"></small>
             </div>
           </div>
+
+          <!-- 无障碍/兼容隐藏字段 -->
+          <div class="comp-coach-visual" id="comp-coach-visual" hidden></div>
+          <p class="comp-coach-text visually-hidden" id="comp-coach-text"></p>
         </div>
+
         <div class="comp-help-footer">
-          <button type="button" class="btn btn-secondary" id="btn-comp-help-similar">🔁 再练一道同款题</button>
+          <button type="button" class="btn btn-secondary" id="btn-comp-help-similar">🔁 再练同款</button>
           <form method="dialog">
-            <button type="submit" value="ok" class="btn btn-primary" autofocus>👌 我懂了，回去答题</button>
+            <button type="submit" value="ok" class="btn btn-primary" autofocus>👌 我懂了，去答题</button>
           </form>
         </div>
       </div>
@@ -1755,14 +1798,15 @@
     </div>
   </dialog>
 
-  <script defer src="math-engine.js?v=20261230j"></script>
-  <script defer src="svg-helpers.js?v=20261230j"></script>
-  <script defer src="exam-svg.js?v=20261230j"></script>
-  <script defer src="exam-engine.js?v=20261230j"></script>
-  <script defer src="comprehensive-hub.js?v=20261230j"></script>
-  <script defer src="reminder.js?v=20261230j"></script>
-  <script defer src="api-client.js?v=20261230j"></script>
-  <script defer src="learn-hub.js?v=20261230j"></script>
-  <script defer src="app.js?v=20261230j"></script>
+  <script defer src="math-engine.js?v=20261230k"></script>
+  <script defer src="svg-helpers.js?v=20261230k"></script>
+  <script defer src="exam-svg.js?v=20261230k"></script>
+  <script defer src="exam-engine.js?v=20261230k"></script>
+  <script defer src="coach-stage.js?v=20261230k"></script>
+  <script defer src="comprehensive-hub.js?v=20261230k"></script>
+  <script defer src="reminder.js?v=20261230k"></script>
+  <script defer src="api-client.js?v=20261230k"></script>
+  <script defer src="learn-hub.js?v=20261230k"></script>
+  <script defer src="app.js?v=20261230k"></script>
 </body>
 </html>
