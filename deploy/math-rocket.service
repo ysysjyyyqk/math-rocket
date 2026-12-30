@@ -9,6 +9,8 @@ User=worldmonitor
 Group=worldmonitor
 WorkingDirectory=/srv/math-rocket
 Environment="MATH_ROCKET_DB_PATH=/srv/math-rocket-data/math_rocket.db"
+Environment="MATH_ROCKET_TTS_CACHE=/srv/math-rocket-data/tts_cache"
+EnvironmentFile=-/srv/math-rocket-data/gemini.env
 ExecStart=/srv/math-rocket-venv/bin/uvicorn server.main:app --host 127.0.0.1 --port 8090 --workers 1
 Restart=always
 RestartSec=3

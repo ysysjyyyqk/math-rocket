@@ -78,10 +78,27 @@
     }
   }
 
-  /**
-   * 中文语音朗读口诀（使用浏览器内置 Web Speech API）
-   */
-  function speakZh(text) {
+  let activeTtsAudio = null;
+  let activeTtsAbort = null;
+
+  function stopSpeaking() {
+    if (activeTtsAbort) {
+      try { activeTtsAbort.abort(); } catch { /* ignore */ }
+      activeTtsAbort = null;
+    }
+    if (activeTtsAudio) {
+      try {
+        activeTtsAudio.pause();
+        activeTtsAudio.currentTime = 0;
+      } catch { /* ignore */ }
+      activeTtsAudio = null;
+    }
+    if ('speechSynthesis' in window) {
+      try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
+    }
+  }
+
+  function speakLocalZh(text) {
     if (!('speechSynthesis' in window)) return false;
     try {
       window.speechSynthesis.cancel();
@@ -97,6 +114,36 @@
     } catch {
       return false;
     }
+  }
+
+  /**
+   * 中文语音朗读（优先使用后端 Gemini 温柔女老师原生 TTS 并自动缓存；离线或异常无缝回退浏览器本地朗读）
+   */
+  function speakZh(text, opts = {}) {
+    const clean = String(text || '').trim();
+    if (!clean) return false;
+    stopSpeaking();
+
+    const style = opts.style || 'read';
+    const api = global.ApiClient;
+    if (api && typeof api.isAiAvailable === 'function' && api.isAiAvailable() && opts.forceLocal !== true) {
+      const controller = new AbortController();
+      activeTtsAbort = controller;
+      api.fetchAiTtsBlobUrl(clean, style, controller.signal)
+        .then((blobUrl) => {
+          if (controller.signal.aborted || !blobUrl) return;
+          const audio = new Audio(blobUrl);
+          activeTtsAudio = audio;
+          audio.play().catch(() => {
+            if (!controller.signal.aborted) speakLocalZh(clean);
+          });
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) speakLocalZh(clean);
+        });
+      return true;
+    }
+    return speakLocalZh(clean);
   }
 
   /**
@@ -167,7 +214,7 @@
       `DTSTART:${dtStart}`,
       `DTEND:${dtEnd}`,
       `RRULE:FREQ=WEEKLY;BYDAY=${byDay}`,
-      'SUMMARY:小学口算每日5分钟打卡（算术小飞船）',
+      'SUMMARY:小学数学每日5分钟打卡（数学小飞船）',
       `DESCRIPTION:${message}`,
       'BEGIN:VALARM',
       'ACTION:DISPLAY',

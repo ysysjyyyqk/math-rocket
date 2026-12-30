@@ -169,6 +169,7 @@
       localErrorLogs: [], // 本地最近 60 条错答记录，离线也能看错因分析
       learnedSecrets: [], // 已点亮的口算提速秘籍招式 ID
       paperSheets: [], // 最近 20 份打印卷号档案（支持纸质卷错题回录）
+      compStats: {}, // 综合练习四大模块掌握度：{ num/space/logic/apply: { attempts, correct } }
     };
   }
 
@@ -183,6 +184,7 @@
         ...parsed,
         reminder: { ...def.reminder, ...(parsed.reminder || {}) },
         stats: parsed.stats || {},
+        compStats: parsed.compStats && typeof parsed.compStats === 'object' ? parsed.compStats : {},
         checkins: parsed.checkins || {},
         bestRoundSec: parsed.bestRoundSec || {},
         lastWarmupDate: typeof parsed.lastWarmupDate === 'string' ? parsed.lastWarmupDate : '',

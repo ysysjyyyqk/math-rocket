@@ -1,11 +1,11 @@
 /* ==========================================================================
-   app.js — 算术小飞船 主交互控制器
+   app.js — 数学小飞船 主交互控制器
    ========================================================================== */
 
 (function () {
   'use strict';
 
-  const { MathEngine, SvgHelpers, ReminderKit, ApiClient } = window;
+  const { MathEngine, SvgHelpers, ExamEngine, ReminderKit, ApiClient } = window;
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
@@ -32,6 +32,25 @@
 
   let currentPrintSheets = [];
   let heatmapMode = 'carry'; // 'carry' | 'borrow'
+
+  // 一年级综合试卷一键出卷配置
+  const examConfig = {
+    mode: 'full', // 'full' | 'num' | 'space' | 'logic' | 'apply'
+    difficulty: 'standard',
+    sec1: true,
+    sec2: true,
+    sec3: true,
+    sec4: true,
+    sec5: true,
+    sec6: true,
+    customTitle: '',
+    className: '',
+    showAnswerKey: true,
+    showParentNote: true,
+    monoInk: false,
+  };
+  let currentExamData = null;
+  let compHubApi = null;
 
   function syncPrefsToCloud(partialPrefs) {
     const activeStudent = ApiClient && ApiClient.getActiveStudent();
@@ -70,6 +89,8 @@
   attachLightDismissFallback(planetDialogEl);
   const paperReviewDialogEl = $('#paper-review-dialog');
   attachLightDismissFallback(paperReviewDialogEl);
+  const photoScanDialogEl = $('#photo-scan-dialog');
+  attachLightDismissFallback(photoScanDialogEl);
 
   if (dialogEl) {
     dialogEl.addEventListener('close', () => {
@@ -105,7 +126,7 @@
 
   /* ==================== 顶部导航（小朋友空间 vs 家长区双视角） ==================== */
 
-  const PARENT_TABS = new Set(['print', 'diagnosis', 'reminder']);
+  const PARENT_TABS = new Set(['print', 'exam', 'diagnosis', 'reminder']);
   let lastParentTab = 'print';
 
   function switchTab(tabName) {
@@ -118,6 +139,7 @@
 
     document.body.classList.toggle('view-practice', target === 'practice');
     document.body.classList.toggle('is-parent-mode', isParent);
+    document.body.classList.toggle('print-target-exam', target === 'exam');
     if (target !== 'practice') {
       setKidFocusMode(false);
     } else {
@@ -147,6 +169,9 @@
 
     if (target === 'cabin') {
       renderCabinView();
+    } else if (target === 'exam') {
+      if (!currentExamData) regenerateExamPaper();
+      else renderExamPaper();
     } else if (target === 'diagnosis') {
       renderHeatmap();
       refreshDiagnosisView();
@@ -428,7 +453,7 @@
             <header class="sheet-header">
               <div class="sheet-title-row">
                 <h2 class="sheet-title">${sh.title}</h2>
-                <span class="sheet-badge">算术小飞船</span>
+                <span class="sheet-badge">数学小飞船</span>
               </div>
               <div class="sheet-meta-row">
                 <span>姓名：<strong class="meta-fill">${childNameDisplay}</strong></span>
@@ -518,6 +543,7 @@
     printConfig.copies = 1;
     syncPrintControlsFromConfig();
     regeneratePrintSheet();
+    regenerateExamPaper();
     switchTab('print');
   }
 
@@ -561,6 +587,394 @@
       ApiClient.logPaperCheckin(activeStudent.id, null, MathEngine.getTodayStr()).catch(() => {});
     }
     updateHeaderStats();
+    document.body.classList.remove('print-target-exam');
+    window.print();
+  }
+
+  /* ==================== 视图 1B：一年级数学综合试卷一键出卷 ==================== */
+
+  function regenerateExamPaper() {
+    if (!ExamEngine) return;
+    const secCard = $('#exam-sec-card');
+    if (secCard) secCard.hidden = examConfig.mode !== 'full';
+
+    if (examConfig.mode !== 'full') {
+      currentExamData = ExamEngine.generateModuleSheet(examConfig.mode, examConfig);
+      renderExamPaper();
+      return;
+    }
+    // 确保至少勾选了 1 个板块，防止全取消导致空白卷
+    const anyOn = examConfig.sec1 || examConfig.sec2 || examConfig.sec3 || examConfig.sec4 || examConfig.sec5 || examConfig.sec6;
+    if (!anyOn) {
+      examConfig.sec1 = true;
+      const c1 = $('#chk-exam-sec1');
+      if (c1) c1.checked = true;
+    }
+    currentExamData = ExamEngine.generateExamPaper(examConfig);
+    renderExamPaper();
+  }
+
+  function renderExamPaper() {
+    if (!ExamEngine || !currentExamData) return;
+    const wrapper = $('#exam-sheet-wrapper');
+    if (!wrapper) return;
+    const secCard = $('#exam-sec-card');
+    if (secCard) secCard.hidden = examConfig.mode !== 'full';
+
+    const opts = {
+      childName: state.childName || '',
+      className: examConfig.className || '',
+      showAnswerKey: examConfig.showAnswerKey,
+      monoInk: examConfig.monoInk,
+      showParentNote: examConfig.showParentNote,
+    };
+
+    if (currentExamData.isModuleSheet) {
+      currentExamData.title = (examConfig.customTitle || '').trim()
+        || `一年级数学 · ${currentExamData.moduleMeta.name}专项提优卷（${currentExamData.difficultyMeta.label}）`;
+      wrapper.innerHTML = ExamEngine.renderModuleSheetHTML(currentExamData, opts);
+      const metaEl = $('#exam-preview-meta');
+      if (metaEl) {
+        const ansTxt = examConfig.showAnswerKey ? ' · 含答案解析页' : '';
+        metaEl.textContent = `A4 专项卷预览 · ${currentExamData.moduleMeta.icon} ${currentExamData.moduleMeta.name} · ${currentExamData.difficultyMeta.label}${ansTxt} · #${currentExamData.seedCode}`;
+      }
+    } else {
+      currentExamData.title = (examConfig.customTitle || '').trim() || currentExamData.difficultyMeta.defaultTitle;
+      currentExamData.sections = {
+        sec1: examConfig.sec1,
+        sec2: examConfig.sec2,
+        sec3: examConfig.sec3,
+        sec4: examConfig.sec4,
+        sec5: examConfig.sec5,
+        sec6: examConfig.sec6,
+      };
+      wrapper.innerHTML = ExamEngine.renderExamSheetsHTML(currentExamData, opts);
+
+      const enabledCount = [examConfig.sec1, examConfig.sec2, examConfig.sec3, examConfig.sec4, examConfig.sec5, examConfig.sec6].filter(Boolean).length;
+      const qCounts = [
+        examConfig.sec1 ? 5 : 0,
+        examConfig.sec2 ? 6 : 0,
+        examConfig.sec3 ? 1 : 0,
+        examConfig.sec4 ? 3 : 0,
+        examConfig.sec5 ? 1 : 0,
+        examConfig.sec6 ? 4 : 0,
+      ].reduce((a, b) => a + b, 0);
+      const metaEl = $('#exam-preview-meta');
+      if (metaEl) {
+        const ansTxt = examConfig.showAnswerKey ? ' · 含家长答案页' : '';
+        metaEl.textContent = `A4 综合试卷预览 · ${currentExamData.difficultyMeta.label} · ${enabledCount} 大板块 ${qCounts} 题${ansTxt} · #${currentExamData.seedCode}`;
+      }
+    }
+
+    const toggleLbl = $('#exam-toggle-ans-label');
+    if (toggleLbl) {
+      toggleLbl.textContent = examConfig.showAnswerKey ? '隐藏答案页' : '显示答案页';
+    }
+  }
+
+  function jumpToModulePrint(modId, difficulty = '') {
+    examConfig.mode = modId || 'full';
+    const sel = $('#exam-select-mode');
+    if (sel) sel.value = examConfig.mode;
+    if (difficulty && ExamEngine.DIFFICULTY_META[difficulty]) {
+      examConfig.difficulty = difficulty;
+      $$('input[name="exam-difficulty"]').forEach((r) => {
+        r.checked = r.value === difficulty;
+      });
+    }
+    regenerateExamPaper();
+    switchTab('exam');
+  }
+
+  /* ==================== 可爱动画等待遮罩控制器（Gemini 4 思考时展示） ==================== */
+
+  const aiWaitState = { timerId: null, onCancel: null };
+
+  const AI_WAIT_PRESETS = {
+    story: {
+      title: '🦄 魔法小老师正在编故事…',
+      phrases: [
+        '🚀 小飞船正在把乐高和恐龙搬进故事里…',
+        '✨ 魔法老师正在把难题变成超简单的 3 句话…',
+        '👂 马上就好啦，竖起小耳朵准备听哦！',
+      ],
+    },
+    socratic: {
+      title: '🪜 魔法小老师正在想一个小提示…',
+      phrases: [
+        '🌟 正在找一个最容易的小台阶带你爬上去…',
+        '💡 快想好啦，这次一定让你自己做出来！',
+        '🚀 小飞船准备起飞，答案马上揭晓方向！',
+      ],
+    },
+    voice: {
+      title: '👂 魔法小老师正在认真听你的问题…',
+      phrases: [
+        '🎙️ 听见你的小声音啦，老师正在动脑筋…',
+        '✨ 正在把思路整理成最听得懂的大白话…',
+        '🔊 马上开口温柔回答你哦！',
+      ],
+    },
+    scan: {
+      title: '📸 Gemini 4 正在逐题精看试卷…',
+      phrases: [
+        '🔍 正在仔细辨认铅笔手写答案与红笔批改…',
+        '🧩 正在归类扣分考点到四大综合模块…',
+        '📝 马上为你生成专属同款举一反三方案！',
+      ],
+    },
+    weekly: {
+      title: '✨ Gemini 4 正在定制本周辅导计划…',
+      phrases: [
+        '📊 正在综合分析口算热力图与四大综合模块…',
+        '🎯 正在提炼 3 条最实用的 5 分钟家庭实操建议…',
+        '🌟 马上生成，请稍候片刻！',
+      ],
+    },
+  };
+
+  function showAiWaitOverlay(mode = 'story', onCancel = null) {
+    const overlay = $('#ai-wait-overlay');
+    const titleEl = $('#ai-wait-title');
+    const subEl = $('#ai-wait-sub');
+    if (!overlay) return;
+    clearInterval(aiWaitState.timerId);
+    aiWaitState.onCancel = typeof onCancel === 'function' ? onCancel : null;
+    const preset = AI_WAIT_PRESETS[mode] || AI_WAIT_PRESETS.story;
+    if (titleEl) titleEl.textContent = preset.title;
+    let idx = 0;
+    if (subEl) subEl.textContent = preset.phrases[0];
+    aiWaitState.timerId = setInterval(() => {
+      idx = (idx + 1) % preset.phrases.length;
+      if (subEl) subEl.textContent = preset.phrases[idx];
+    }, 2100);
+    overlay.hidden = false;
+  }
+
+  function hideAiWaitOverlay() {
+    clearInterval(aiWaitState.timerId);
+    aiWaitState.timerId = null;
+    aiWaitState.onCancel = null;
+    const overlay = $('#ai-wait-overlay');
+    if (overlay) overlay.hidden = true;
+  }
+
+  window.AiWaitOverlay = { show: showAiWaitOverlay, hide: hideAiWaitOverlay };
+
+  /* ==================== Gemini AI 拍试卷识错题 & 本周辅导建议 ==================== */
+
+  function refreshAiFeatureButtons() {
+    const enabled = Boolean(ApiClient && ApiClient.isAiAvailable());
+    const weeklyBtn = $('#btn-ai-weekly-advice');
+    if (weeklyBtn) weeklyBtn.hidden = !enabled;
+    if (compHubApi && compHubApi.refreshAiStatus) {
+      compHubApi.refreshAiStatus();
+    }
+  }
+
+  function compressImageFileToJpegB64(file, maxDim = 1440, quality = 0.82) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          if (width >= height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx2d = canvas.getContext('2d');
+        ctx2d.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.onerror = (err) => {
+        URL.revokeObjectURL(url);
+        reject(err);
+      };
+      img.src = url;
+    });
+  }
+
+  function openPhotoScanDialog() {
+    if (!photoScanDialogEl) return;
+    if (!(ApiClient && ApiClient.isAiAvailable())) {
+      openModal({
+        title: '📸 需要连接 AI 后端服务',
+        html: '<p>「AI 拍试卷识错题」需要通过服务器连接 Google Gemini 多模态引擎。<br>本地体验请运行 <code>uvicorn server.main:app --port 8090</code> 打开，或使用已部署的线上站点。</p>',
+      });
+      return;
+    }
+    photoScanDialogEl.showModal();
+  }
+
+  async function handlePhotoScanFile(file) {
+    if (!file || !(ApiClient && ApiClient.isAiAvailable())) return;
+    const prevRow = $('#photo-scan-preview-row');
+    const thumb = $('#photo-scan-thumb');
+    const statusEl = $('#photo-scan-status');
+    const resEl = $('#photo-scan-result');
+
+    prevRow.hidden = false;
+    resEl.hidden = true;
+    statusEl.textContent = '📷 正在压缩并上传给 Gemini 4 视觉老师精看试卷…';
+    let cancelled = false;
+    showAiWaitOverlay('scan', () => {
+      cancelled = true;
+      statusEl.textContent = '已取消本次识别，随时可以重新选照片。';
+    });
+
+    try {
+      const dataUrl = await compressImageFileToJpegB64(file);
+      thumb.src = dataUrl;
+      const data = await ApiClient.scanExamPhoto({
+        image_b64: dataUrl,
+        mime_type: 'image/jpeg',
+        mode: 'mistakes',
+      });
+      if (cancelled) return;
+
+      const recMeta = ExamEngine.MODULES_META[data.recommended_module] || ExamEngine.MODULES_META.space;
+      const diffMeta = ExamEngine.DIFFICULTY_META[data.recommended_difficulty] || ExamEngine.DIFFICULTY_META.standard;
+      statusEl.textContent = `✅ 识别完成！发现 ${(data.items || []).length} 个重点加强考点`;
+
+      const itemsHtml = (data.items || [])
+        .map((it) => {
+          const m = ExamEngine.MODULES_META[it.module] || ExamEngine.MODULES_META.space;
+          return `
+            <div class="ps-item-card">
+              <div class="ps-item-head">
+                <strong>${it.q} · ${it.topic}</strong>
+                <span class="tag tag-blue">${m.icon} ${m.name}</span>
+              </div>
+              <p class="ps-why"><strong>易错点：</strong>${it.why_wrong}</p>
+              <p class="ps-tip"><strong>家长辅导：</strong>${it.parent_tip}</p>
+              <div class="ps-item-actions">
+                <button type="button" class="btn btn-sm btn-primary" data-ps-practice-mod="${it.module}" data-ps-practice-kind="${it.kind_key}">🧩 平板连练 3 道同款</button>
+                <button type="button" class="btn btn-sm btn-secondary" data-ps-print-mod="${it.module}" data-ps-print-diff="${data.recommended_difficulty}">🖨️ 打印「${m.name}」专项卷</button>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      resEl.innerHTML = `
+        <div class="ps-summary-box">
+          <strong>🧠 Gemini 阅卷总结：</strong>
+          <p>${data.summary}</p>
+          <div class="ps-summary-actions">
+            <button type="button" class="btn btn-sm btn-accent" data-ps-print-mod="${data.recommended_module}" data-ps-print-diff="${data.recommended_difficulty}">🖨️ 一键打印推荐专项卷（${recMeta.icon} ${recMeta.name} · ${diffMeta.label}）</button>
+            <button type="button" class="btn btn-sm btn-secondary" data-ps-print-mod="full" data-ps-print-diff="${data.recommended_difficulty}">📝 生成整套「${diffMeta.label}」综合卷</button>
+          </div>
+        </div>
+        <div class="ps-items-list">${itemsHtml || '<p class="empty-hint">未检测到明显扣分题，可直接用上方按钮出整套综合拔高卷！</p>'}</div>
+      `;
+      resEl.hidden = false;
+      ReminderKit.playSound('celebrate', state.soundEnabled);
+    } catch (err) {
+      if (!cancelled) {
+        statusEl.textContent = `❌ 识别失败：${err.message || '请换一张清晰明亮的照片重试'}`;
+      }
+    } finally {
+      hideAiWaitOverlay();
+    }
+  }
+
+  async function requestAiWeeklyAdvice() {
+    if (!(ApiClient && ApiClient.isAiAvailable())) return;
+    const btn = $('#btn-ai-weekly-advice');
+    const box = $('#diag-ai-weekly-box');
+    if (!box) return;
+
+    if (btn) btn.disabled = true;
+    box.hidden = false;
+    box.innerHTML = '<p>✨ Gemini 4 正在结合算术热力图与四大综合模块生成本周辅导建议…</p>';
+    let cancelled = false;
+    showAiWaitOverlay('weekly', () => {
+      cancelled = true;
+    });
+
+    try {
+      const weakFacts = MathEngine.getWeakAndSlowFacts(state).slice(0, 8).map((w) => w.id);
+      let totalAtt = 0;
+      let totalCorr = 0;
+      for (const s of Object.values(state.stats || {})) {
+        totalAtt += s.attempts || 0;
+        totalCorr += s.correct || 0;
+      }
+      const res = await ApiClient.fetchAiWeeklyAdvice({
+        child_name: state.childName || '小朋友',
+        total_attempts: totalAtt,
+        accuracy_pct: totalAtt > 0 ? Math.round((totalCorr / totalAtt) * 100) : null,
+        weak_facts: weakFacts,
+        comp_stats: state.compStats || {},
+        streak_days: MathEngine.getStreakDays(state),
+      });
+      if (cancelled) return;
+      const focusMeta = ExamEngine.MODULES_META[res.focus_module] || ExamEngine.MODULES_META.space;
+      box.innerHTML = `
+        <div class="ai-wk-head">
+          <strong>🦄 ${res.headline}</strong>
+          <button type="button" class="btn btn-sm btn-primary" data-wk-print="${res.focus_module}">🖨️ 打印「${focusMeta.name}」卷</button>
+        </div>
+        <ol class="ai-wk-list">${(res.tips || []).map((t) => `<li>${t}</li>`).join('')}</ol>
+      `;
+    } catch (err) {
+      if (!cancelled) {
+        box.innerHTML = `<p>暂时无法生成 AI 建议：${err.message || '请稍后再试'}</p>`;
+      }
+    } finally {
+      hideAiWaitOverlay();
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  function renderCompDiagnosisRadar() {
+    const grid = $('#diag-comp-grid');
+    if (!grid || !ExamEngine || !ExamEngine.MODULES_META) return;
+    const compStats = state.compStats || {};
+    const keys = ['num', 'space', 'logic', 'apply'];
+    grid.innerHTML = keys
+      .map((k) => {
+        const meta = ExamEngine.MODULES_META[k];
+        const st = compStats[k] || { attempts: 0, correct: 0 };
+        const pct = st.attempts > 0 ? Math.round((st.correct / st.attempts) * 100) : null;
+        const barW = pct === null ? 0 : pct;
+        const tone = pct === null ? 'is-new' : (pct >= 80 ? 'is-good' : (pct >= 60 ? 'is-mid' : 'is-weak'));
+        return `
+          <div class="diag-comp-item ${tone}">
+            <div class="dc-head">
+              <strong>${meta.icon} ${meta.name}</strong>
+              <span class="dc-pct">${pct === null ? '待测' : `${pct}% (${st.correct}/${st.attempts})`}</span>
+            </div>
+            <div class="dc-bar"><div class="dc-bar-fill" style="inline-size:${barW}%;"></div></div>
+            <small class="dc-desc">${meta.shortDesc}</small>
+            <div class="dc-actions">
+              <button type="button" class="btn btn-sm btn-secondary" data-dc-practice="${k}">🧩 在线练</button>
+              <button type="button" class="btn btn-sm btn-primary" data-dc-print="${k}">🖨️ 打专项卷</button>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  function handleExamPrintAction() {
+    if (!currentExamData) regenerateExamPaper();
+    MathEngine.recordPrintOrPaperCheckin(state);
+    const activeStudent = ApiClient && ApiClient.getActiveStudent();
+    if (activeStudent) {
+      ApiClient.logPaperCheckin(activeStudent.id, null, MathEngine.getTodayStr()).catch(() => {});
+    }
+    updateHeaderStats();
+    document.body.classList.add('print-target-exam');
     window.print();
   }
 
@@ -2024,6 +2438,7 @@
   }
 
   async function refreshDiagnosisView() {
+    renderCompDiagnosisRadar();
     const activeStudent = ApiClient && ApiClient.getActiveStudent();
     const isCloud = Boolean(activeStudent && ApiClient.isBackendAvailable());
     $('#diag-cloud-cta').hidden = isCloud || !(ApiClient && ApiClient.isBackendAvailable());
@@ -2248,6 +2663,7 @@
       applyKidTheme(state.kidTheme);
       updateHeaderStats();
       updatePlanetUI();
+      renderCompDiagnosisRadar();
       updateTimerToggleUI('0.0s');
       if (window.LearnHub) window.LearnHub.refresh();
       renderPrintSheet();
@@ -2702,6 +3118,46 @@
     // 学情诊断与举一反三操作
     $('#btn-diag-refresh').addEventListener('click', refreshDiagnosisView);
     $('#btn-diag-paper-review')?.addEventListener('click', openPaperReviewDialog);
+    $('#btn-diag-photo-scan')?.addEventListener('click', openPhotoScanDialog);
+    $('#btn-parent-photo-scan')?.addEventListener('click', openPhotoScanDialog);
+    $('#btn-exam-photo-scan')?.addEventListener('click', openPhotoScanDialog);
+    $('#btn-ai-weekly-advice')?.addEventListener('click', requestAiWeeklyAdvice);
+
+    $('#diag-ai-weekly-box')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-wk-print]');
+      if (btn) jumpToModulePrint(btn.dataset.wkPrint);
+    });
+
+    $('#btn-ai-wait-cancel')?.addEventListener('click', () => {
+      const cb = aiWaitState.onCancel;
+      hideAiWaitOverlay();
+      if (cb) cb();
+    });
+
+    if (photoScanDialogEl) {
+      photoScanDialogEl.addEventListener('close', () => { photoScanDialogEl.returnValue = ''; });
+      $('#photo-scan-input')?.addEventListener('change', (e) => {
+        const f = e.target.files && e.target.files[0];
+        if (f) handlePhotoScanFile(f);
+        e.target.value = '';
+      });
+      $('#photo-scan-result')?.addEventListener('click', (e) => {
+        const pBtn = e.target.closest('[data-ps-practice-mod]');
+        if (pBtn) {
+          const mod = pBtn.dataset.psPracticeMod;
+          const kind = pBtn.dataset.psPracticeKind;
+          photoScanDialogEl.close('');
+          switchTab('comprehensive');
+          if (compHubApi && compHubApi.practiceKind) compHubApi.practiceKind(mod, kind);
+          return;
+        }
+        const prBtn = e.target.closest('[data-ps-print-mod]');
+        if (prBtn) {
+          photoScanDialogEl.close('');
+          jumpToModulePrint(prBtn.dataset.psPrintMod, prBtn.dataset.psPrintDiff || 'standard');
+        }
+      });
+    }
     $('#btn-adaptive-regen').addEventListener('click', loadAdaptivePreview);
 
     $('#btn-adaptive-quiz').addEventListener('click', () => {
@@ -2796,7 +3252,12 @@
     $('#input-child-name').addEventListener('input', (e) => {
       state.childName = e.target.value.trim();
       MathEngine.saveState(state);
+      const examNameInput = $('#exam-input-name');
+      if (examNameInput && examNameInput.value !== state.childName) {
+        examNameInput.value = state.childName;
+      }
       renderPrintSheet();
+      renderExamPaper();
     });
 
     $('#chk-chant-bar').addEventListener('change', (e) => {
@@ -2822,10 +3283,98 @@
     $('#btn-regenerate').addEventListener('click', regeneratePrintSheet);
     $('#btn-print-now').addEventListener('click', handlePrintAction);
     $('#btn-print-top').addEventListener('click', handlePrintAction);
+    $('#btn-jump-exam-from-print')?.addEventListener('click', () => switchTab('exam'));
     $('#btn-jump-timer').addEventListener('click', () => switchTab('reminder'));
     $('#btn-open-flashcard-print')?.addEventListener('click', () => openFlashcardDialog(printConfig.stage));
     $('#btn-open-flashcard')?.addEventListener('click', () => openFlashcardDialog($('#quiz-stage-select').value));
     $('#btn-open-paper-review')?.addEventListener('click', openPaperReviewDialog);
+
+    // 综合试卷一键出卷事件绑定
+    $('#exam-select-mode')?.addEventListener('change', (e) => {
+      examConfig.mode = e.target.value || 'full';
+      regenerateExamPaper();
+    });
+
+    $('#diag-comp-grid')?.addEventListener('click', (e) => {
+      const pBtn = e.target.closest('[data-dc-practice]');
+      if (pBtn) {
+        const mod = pBtn.dataset.dcPractice;
+        switchTab('comprehensive');
+        if (compHubApi) compHubApi.selectModule(mod);
+        return;
+      }
+      const prBtn = e.target.closest('[data-dc-print]');
+      if (prBtn) {
+        jumpToModulePrint(prBtn.dataset.dcPrint);
+      }
+    });
+
+    $$('input[name="exam-difficulty"]').forEach((radio) => {
+      radio.addEventListener('change', (e) => {
+        examConfig.difficulty = e.target.value;
+        regenerateExamPaper();
+      });
+    });
+
+    ['sec1', 'sec2', 'sec3', 'sec4', 'sec5', 'sec6'].forEach((secKey) => {
+      $(`#chk-exam-${secKey}`)?.addEventListener('change', (e) => {
+        examConfig[secKey] = e.target.checked;
+        const anyOn = examConfig.sec1 || examConfig.sec2 || examConfig.sec3 || examConfig.sec4 || examConfig.sec5 || examConfig.sec6;
+        if (!anyOn) {
+          examConfig[secKey] = true;
+          e.target.checked = true;
+          return;
+        }
+        renderExamPaper();
+      });
+    });
+
+    $('#exam-input-title')?.addEventListener('input', (e) => {
+      examConfig.customTitle = e.target.value;
+      renderExamPaper();
+    });
+
+    $('#exam-input-class')?.addEventListener('input', (e) => {
+      examConfig.className = e.target.value.trim();
+      renderExamPaper();
+    });
+
+    $('#exam-input-name')?.addEventListener('input', (e) => {
+      state.childName = e.target.value.trim();
+      MathEngine.saveState(state);
+      const printNameInput = $('#input-child-name');
+      if (printNameInput && printNameInput.value !== state.childName) {
+        printNameInput.value = state.childName;
+      }
+      renderPrintSheet();
+      renderExamPaper();
+    });
+
+    $('#chk-exam-answer')?.addEventListener('change', (e) => {
+      examConfig.showAnswerKey = e.target.checked;
+      renderExamPaper();
+    });
+
+    $('#chk-exam-parent-note')?.addEventListener('change', (e) => {
+      examConfig.showParentNote = e.target.checked;
+      renderExamPaper();
+    });
+
+    $('#chk-exam-mono')?.addEventListener('change', (e) => {
+      examConfig.monoInk = e.target.checked;
+      renderExamPaper();
+    });
+
+    $('#btn-exam-regen')?.addEventListener('click', regenerateExamPaper);
+    $('#btn-exam-regen-top')?.addEventListener('click', regenerateExamPaper);
+    $('#btn-exam-print')?.addEventListener('click', handleExamPrintAction);
+    $('#btn-exam-print-top')?.addEventListener('click', handleExamPrintAction);
+    $('#btn-exam-toggle-ans')?.addEventListener('click', () => {
+      examConfig.showAnswerKey = !examConfig.showAnswerKey;
+      const chk = $('#chk-exam-answer');
+      if (chk) chk.checked = examConfig.showAnswerKey;
+      renderExamPaper();
+    });
 
     // 纸质卷错题回录弹窗事件
     if (paperReviewDialogEl) {
@@ -3169,6 +3718,8 @@
 
   async function init() {
     $('#input-child-name').value = state.childName || '';
+    const examNameInput = $('#exam-input-name');
+    if (examNameInput) examNameInput.value = state.childName || '';
     // 每日 0 决策：今天还没打卡就自动就绪「🌟 今日 5 分钟任务」（含首题点火热身），已打卡则停在上次主攻关
     const stageSel = $('#quiz-stage-select');
     if (stageSel) {
@@ -3186,6 +3737,7 @@
     updatePlanetUI();
     syncPrintControlsFromConfig();
     regeneratePrintSheet();
+    regenerateExamPaper();
     if (window.LearnHub) {
       window.LearnHub.init({
         getState: () => state,
@@ -3201,6 +3753,34 @@
         },
       });
     }
+    if (window.ComprehensiveHub) {
+      compHubApi = window.ComprehensiveHub.init({
+        getState: () => state,
+        saveState: (next) => MathEngine.saveState(next),
+        onProgressChanged: () => {
+          updateHeaderStats();
+          updatePlanetUI();
+          renderCheckinWall();
+          renderCompDiagnosisRadar();
+        },
+        onRoundFinish: async ({ total, gold, modName, moduleKey }) => {
+          const choice = await openModal({
+            title: `🎉 ${modName}闯关完成！`,
+            html: `<p>本轮完成 <strong>${total}</strong> 道综合思维题，一次独立答对收获 <strong>${gold} ⭐</strong> 纯金星！<br>星星已经存进你的「🪐 太空舱」啦！</p>`,
+            buttons: [
+              { label: '🔄 再闯一轮', value: 'again', cls: 'btn btn-primary', autofocus: true },
+              { label: '🖨️ 打印同款纸质卷', value: 'print', cls: 'btn btn-secondary' },
+            ],
+          });
+          if (choice === 'print') {
+            jumpToModulePrint(moduleKey === 'all' ? 'full' : moduleKey);
+          } else if (compHubApi) {
+            compHubApi.startSession();
+          }
+        },
+      });
+    }
+    renderCompDiagnosisRadar();
     updateTimerToggleUI('0.0s');
     startQuizSession();
     renderHeatmap();
@@ -3211,6 +3791,7 @@
     if (ApiClient) {
       const cloudInfo = await ApiClient.initCloud();
       updateHeaderStats();
+      refreshAiFeatureButtons();
       if (cloudInfo.activeStudent) {
         await pullActiveStudentFromCloud();
       }

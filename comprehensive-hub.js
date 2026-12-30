@@ -1,0 +1,1516 @@
+/* ==========================================================================
+   comprehensive-hub.js — 数学小飞船 · 儿童端「🧩 综合练习」在线互动闯关
+   覆盖一年级上册四大核心模块（数感与钟表 / 图形与空间 / 规律与推理 / 图式与应用），
+   内置语音读题、互动九宫格点摆、3D 积木分层拆解透视动画、时钟指针高亮、
+   排队画小人图解、等长对比条与「再练一道同款题」举一反三机制。
+   ========================================================================== */
+
+(function (global) {
+  'use strict';
+
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+  function randInt(min, max) {
+    return Math.floor(Math.random() * (max - min + 1)) + min;
+  }
+
+  function pick(arr) {
+    return arr[Math.floor(Math.random() * arr.length)];
+  }
+
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function makeDistinctNumOptions(correct, minVal, maxVal, unit = '') {
+    const set = new Set([correct]);
+    const offsets = shuffle([-2, -1, 1, 2, 3, -3]);
+    for (const d of offsets) {
+      if (set.size >= 4) break;
+      const cand = correct + d;
+      if (cand >= minVal && cand <= maxVal) set.add(cand);
+    }
+    while (set.size < 4) {
+      set.add(randInt(minVal, maxVal));
+    }
+    return Array.from(set)
+      .sort((a, b) => a - b)
+      .map((val) => ({
+        id: String(val),
+        label: unit ? `${val} ${unit}` : String(val),
+        correct: val === correct,
+      }));
+  }
+
+  /* ==================== 四大模块互动题库生成器 ==================== */
+
+  const QUESTION_BUILDERS = {
+    // -------------------- 模块 1：数感与钟表 (num) --------------------
+    clockRead(diff) {
+      const svg = global.ExamSvg;
+      const h = randInt(1, 11);
+      const nextH = h === 12 ? 1 : h + 1;
+      const modePool = diff === 'basic'
+        ? ['oclock', 'oclock', 'half']
+        : diff === 'standard'
+          ? ['oclock', 'half', 'almost']
+          : ['half', 'almost', 'plus1'];
+      const mode = pick(modePool);
+
+      if (mode === 'oclock') {
+        const opts = shuffle([
+          { id: `${h}时`, label: `${h} 时`, correct: true },
+          { id: `${nextH}时`, label: `${nextH} 时`, correct: false },
+          { id: `${h}时半`, label: `${h} 时半`, correct: false },
+          { id: `${h === 1 ? 12 : h - 1}时`, label: `${h === 1 ? 12 : h - 1} 时`, correct: false },
+        ]);
+        return {
+          module: 'num',
+          kindKey: 'clockRead',
+          type: 'choice',
+          badge: '🕒 认识钟表',
+          prompt: '看看这个小钟表，现在是几时？',
+          speakText: '看看这个小钟表，现在是几时？',
+          visualHtml: svg.renderClockSVG(h, 0, { size: 136 }),
+          options: opts,
+          coachVisualHtml: svg.renderClockSVG(h, 0, { size: 136, highlightGuide: true }),
+          coachTitle: '看钟表小口诀：短针是时针，长针是分针！',
+          coachText: `长长的蓝色分针正指着 12，短短的红色时针正指着 ${h}，所以现在正好是 ${h} 时！`,
+        };
+      }
+
+      if (mode === 'half') {
+        const opts = shuffle([
+          { id: `${h}时半`, label: `${h} 时半`, correct: true },
+          { id: `${nextH}时半`, label: `${nextH} 时半`, correct: false },
+          { id: `${h}时`, label: `${h} 时`, correct: false },
+          { id: `${nextH}时`, label: `${nextH} 时`, correct: false },
+        ]);
+        return {
+          module: 'num',
+          kindKey: 'clockRead',
+          type: 'choice',
+          badge: '🕒 认识半时',
+          prompt: '仔细看短针和长针，现在是几时半？',
+          speakText: '仔细看短针和长针，现在是几时半？',
+          visualHtml: svg.renderClockSVG(h, 30, { size: 136 }),
+          options: opts,
+          coachVisualHtml: svg.renderClockSVG(h, 30, { size: 136, highlightGuide: true }),
+          coachTitle: '半时别看错：看短针“刚刚走过谁”！',
+          coachText: `长长的分针指着 6 就是“半时”；短短的红色时针刚走过 ${h}、还没到 ${nextH}，所以是 ${h} 时半！`,
+        };
+      }
+
+      if (mode === 'almost') {
+        const opts = shuffle([
+          { id: `快${nextH}时了`, label: `快 ${nextH} 时了`, correct: true },
+          { id: `${nextH}时刚过`, label: `${nextH} 时刚过`, correct: false },
+          { id: `${h}时半`, label: `${h} 时半`, correct: false },
+          { id: `快${h}时了`, label: `快 ${h} 时了`, correct: false },
+        ]);
+        return {
+          module: 'num',
+          kindKey: 'clockRead',
+          type: 'choice',
+          badge: '🕒 钟表观察',
+          prompt: '看分针离 12 只差一点点，现在大约是什么时间？',
+          speakText: '看分针离12只差一点点，现在大约是什么时间？',
+          visualHtml: svg.renderClockSVG(h, 55, { size: 136 }),
+          options: opts,
+          coachVisualHtml: svg.renderClockSVG(h, 55, { size: 136, highlightGuide: true }),
+          coachTitle: '差一点到 12 是“快几时了”！',
+          coachText: `长针快走到 12（还没超过 12），短针快指到 ${nextH}，所以是“快 ${nextH} 时了”！`,
+        };
+      }
+
+      // plus1：过1小时是几时
+      const opts = shuffle([
+        { id: `${nextH}时`, label: `${nextH} 时`, correct: true },
+        { id: `${h}时`, label: `${h} 时`, correct: false },
+        { id: `${nextH === 12 ? 1 : nextH + 1}时`, label: `${nextH === 12 ? 1 : nextH + 1} 时`, correct: false },
+        { id: `${h === 1 ? 12 : h - 1}时`, label: `${h === 1 ? 12 : h - 1} 时`, correct: false },
+      ]);
+      return {
+        module: 'num',
+        kindKey: 'clockRead',
+        type: 'choice',
+        badge: '🕒 时间推算',
+        prompt: '先认出钟面上的时间：再过 1 小时是几时？',
+        speakText: '先认出钟面上的时间，再过1小时是几时？',
+        visualHtml: svg.renderClockSVG(h, 0, { size: 136 }),
+        options: opts,
+        coachVisualHtml: svg.renderClockSVG(nextH, 0, { size: 136, highlightGuide: true }),
+        coachTitle: '过 1 小时，时针顺时针多走 1 大格！',
+        coachText: `现在钟面上是 ${h} 时，再过 1 小时就是 ${h} + 1 = ${nextH} 时！`,
+      };
+    },
+
+    abacusOrSticks(diff) {
+      const svg = global.ExamSvg;
+      const useAbacus = pick([true, false]);
+      const n = useAbacus
+        ? (diff === 'basic' ? pick([10, 12, 14, 15, 16]) : pick([10, 20, 11, 13, 17, 19]))
+        : randInt(11, 19);
+      const tens = Math.floor(n / 10);
+      const ones = n % 10;
+      const traps = new Set([n]);
+      if (ones === 0) traps.add(tens); // 10 -> 1, 20 -> 2 经典漏0陷阱！
+      if (ones !== tens && ones * 10 + tens <= 30 && ones > 0) traps.add(ones * 10 + tens);
+      if (n + 1 <= 20) traps.add(n + 1);
+      if (n - 1 >= 1) traps.add(n - 1);
+      while (traps.size < 4) traps.add(randInt(10, 20));
+      const opts = Array.from(traps).slice(0, 4).sort((a, b) => a - b).map((v) => ({
+        id: String(v),
+        label: String(v),
+        correct: v === n,
+      }));
+      return {
+        module: 'num',
+        kindKey: 'abacusOrSticks',
+        type: 'choice',
+        badge: useAbacus ? '🧮 计数器写数' : '🪵 小棒认数',
+        prompt: useAbacus ? '看计数器上的珠子，它表示的数是几？' : '数一数，一共有多少根小棒？',
+        speakText: useAbacus ? '看计数器上的珠子，它表示的数是几？' : '数一数，一共有多少根小棒？',
+        visualHtml: useAbacus ? `<div class="comp-scale-art">${svg.renderAbacusSVG(n)}</div>` : `<div class="comp-scale-art">${svg.renderSticksSVG(n)}</div>`,
+        options: opts,
+        coachTitle: useAbacus ? '记住：个位没有珠子，一定要写 0 占位！' : '一捆小棒正好是 10 根，不用一根根数！',
+        coachText: useAbacus
+          ? `十位上有 ${tens} 颗珠子表示 ${tens * 10}，个位上有 ${ones} 颗珠子表示 ${ones}，合起来写作 ${n}！`
+          : `左边 ${tens} 捆是 ${tens * 10} 根，右边散着 ${ones} 根，${tens * 10} + ${ones} = ${n} 根！`,
+      };
+    },
+
+    compareRows(diff) {
+      const svg = global.ExamSvg;
+      const pair = pick([
+        { topName: '星星', botName: '苹果', topIcon: 'star', botIcon: 'apple' },
+        { topName: '小旗', botName: '小花', topIcon: 'flag', botIcon: 'flower' },
+      ]);
+      const a = randInt(5, diff === 'basic' ? 8 : 10);
+      let b = randInt(3, diff === 'basic' ? 8 : 10);
+      while (Math.abs(a - b) < 2) b = randInt(3, 9);
+      const moreName = a > b ? pair.topName : pair.botName;
+      const lessName = a > b ? pair.botName : pair.topName;
+      const diffVal = Math.abs(a - b);
+      const askAdd = diff === 'advanced' && pick([true, false]);
+      const prompt = askAdd
+        ? `${lessName}再添上几个，就和${moreName}同样多？`
+        : `${moreName}比${lessName}多几个？`;
+      return {
+        module: 'num',
+        kindKey: 'compareRows',
+        type: 'choice',
+        badge: '⚖️ 比多少',
+        prompt,
+        speakText: prompt,
+        visualHtml: svg.renderCompareRowsSVG({ ...pair, topCount: a, botCount: b, showMatchLines: false }),
+        options: makeDistinctNumOptions(diffVal, 1, 9, '个'),
+        coachVisualHtml: svg.renderCompareRowsSVG({ ...pair, topCount: a, botCount: b, showMatchLines: true }),
+        coachTitle: '一一对应连连看，多出来的装进框！',
+        coachText: `用虚线把上下对齐配对，${pair.topName}有 ${a} 个，${pair.botName}有 ${b} 个，多出来框里的部分就是 ${Math.max(a, b)} − ${Math.min(a, b)} = ${diffVal} 个！`,
+      };
+    },
+
+    maxFillBlank(diff) {
+      const a = diff === 'basic' ? randInt(2, 5) : randInt(4, 8);
+      const lim = diff === 'basic' ? randInt(a + 3, 10) : randInt(12, 17);
+      const ans = lim - a - 1;
+      const prompt = `（　）+ ${a} < ${lim}，括号里【最大】能填几？`;
+      return {
+        module: 'num',
+        kindKey: 'maxFillBlank',
+        type: 'choice',
+        badge: '🎯 最大能填几',
+        prompt,
+        speakText: `括号加 ${a} 小于 ${lim}，括号里最大能填几？`,
+        visualHtml: `<div class="comp-big-eq"><span class="comp-eq-blank">?</span> + ${a} &lt; ${lim}</div>`,
+        options: makeDistinctNumOptions(ans, 0, 15),
+        coachTitle: '两步秒杀「最大能填几」：先变等号，再减 1！',
+        coachText: `第 1 步先想「几 + ${a} = ${lim}」？是 ${lim - a}；第 2 步因为左边要【小于】${lim}，所以最大只能比 ${lim - a} 少 1，就是 ${lim - a} − 1 = ${ans}！`,
+      };
+    },
+
+    // -------------------- 模块 2：图形与空间 (space) --------------------
+    cubeCount(diff) {
+      const svg = global.ExamSvg;
+      const piles = global.ExamEngine.CUBE_PILES;
+      const pool = diff === 'basic'
+        ? [piles.p4_a, piles.p5_step, piles.p5_sq]
+        : diff === 'standard'
+          ? [piles.p5_step, piles.p5_sq, piles.p6_two, piles.p6_tower]
+          : [piles.p6_two, piles.p6_tower, piles.p7_stairs, piles.p8_tower, piles.p9_stairs];
+      const pile = pick(pool);
+      const ans = pile.count;
+      return {
+        module: 'space',
+        kindKey: 'cubeCount',
+        type: 'choice',
+        badge: '🧱 3D 积木计数',
+        prompt: '仔细数一数，这堆积木一共用了几个小正方体？（别漏掉压在底下的哦！）',
+        speakText: '仔细数一数，这堆积木一共用了几个小正方体？别漏掉压在底下的哦！',
+        visualHtml: svg.renderCubePileInteractiveSVG(pile.voxels, 22, { explode: false }),
+        options: makeDistinctNumOptions(ans, Math.max(3, ans - 2), ans + 2, '个'),
+        interactiveCubeVoxels: pile.voxels,
+        coachVisualHtml: svg.renderCubePileInteractiveSVG(pile.voxels, 20, { explode: true, showLayerCount: true }),
+        coachTitle: '积木数数秘籍：分层数，上层下面一定压着一块！',
+        coachText: `${pile.desc}。点开上面的「分层拆开看」，红橙色标着“藏!”的就是平时容易漏掉的底层支撑方块！`,
+      };
+    },
+
+    cubeMissing(diff) {
+      const svg = global.ExamSvg;
+      const piles = global.ExamEngine.CUBE_PILES;
+      const pile = pick([piles.p5_sq, piles.p6_two, piles.p7_almost8]);
+      const need = pile.missingFor8;
+      return {
+        module: 'space',
+        kindKey: 'cubeMissing',
+        type: 'choice',
+        badge: '🧱 拼大正方体',
+        prompt: '要拼成一个较大的正方体，这堆积木【至少还需要再添】几个小正方体？',
+        speakText: '要拼成一个较大的正方体，这堆积木至少还需要再添几个小正方体？',
+        visualHtml: svg.renderCubePileInteractiveSVG(pile.voxels, 22, { explode: false }),
+        options: makeDistinctNumOptions(need, 1, 5, '个'),
+        interactiveCubeVoxels: pile.voxels,
+        coachVisualHtml: svg.renderCubePileInteractiveSVG(pile.voxels, 20, { explode: true, showLayerCount: true }),
+        coachTitle: '拼大正方体口诀：底层 4 块 + 上层 4 块 = 一共 8 块！',
+        coachText: `图中现在已经有 ${pile.count} 块（${pile.desc}），离拼满 8 块还差 8 − ${pile.count} = ${need} 块！`,
+      };
+    },
+
+    grid3x3Tap(diff) {
+      // 互动九宫格：孩子直接点击 3×3 网格放置目标图形！
+      const scenarios = [
+        {
+          given: { '1,1': '☆', '1,0': '△' },
+          targetSym: '□',
+          targetCell: '2,0',
+          refCell: '1,0',
+          refSym: '△',
+          arrowDir: 'down',
+          directPrompt: '请点击正确格子，在 △ 的【下面】放上 □！',
+          reversePrompt: '请点击正确格子放上 □：要求「△ 在 □ 的上面」！',
+          reverseTranslate: '反过来说：「△ 在 □ 的上面」就是「□ 在 △ 的【下面】」！',
+        },
+        {
+          given: { '1,1': '☆', '1,2': '○' },
+          targetSym: '◇',
+          targetCell: '0,2',
+          refCell: '1,2',
+          refSym: '○',
+          arrowDir: 'up',
+          directPrompt: '请点击正确格子，在 ○ 的【上面】放上 ◇！',
+          reversePrompt: '请点击正确格子放上 ◇：要求「○ 在 ◇ 的下面」！',
+          reverseTranslate: '反过来说：「○ 在 ◇ 的下面」就是「◇ 在 ○ 的【上面】」！',
+        },
+        {
+          given: { '1,1': '☆', '0,1': '△' },
+          targetSym: '□',
+          targetCell: '0,0',
+          refCell: '0,1',
+          refSym: '△',
+          arrowDir: 'left',
+          directPrompt: '请点击正确格子，在 △ 的【左边】放上 □！',
+          reversePrompt: '请点击正确格子放上 □：要求「△ 在 □ 的右边」！',
+          reverseTranslate: '反过来说：「△ 在 □ 的右边」就是「□ 在 △ 的【左边】」！',
+        },
+        {
+          given: { '1,1': '☆', '2,1': '○' },
+          targetSym: '◇',
+          targetCell: '2,2',
+          refCell: '2,1',
+          refSym: '○',
+          arrowDir: 'right',
+          directPrompt: '请点击正确格子，在 ○ 的【右边】放上 ◇！',
+          reversePrompt: '请点击正确格子放上 ◇：要求「○ 在 ◇ 的左边」！',
+          reverseTranslate: '反过来说：「○ 在 ◇ 的左边」就是「◇ 在 ○ 的【右边】」！',
+        },
+      ];
+      const sc = pick(scenarios);
+      const useReverse = diff !== 'basic';
+      const prompt = useReverse ? sc.reversePrompt : sc.directPrompt;
+      return {
+        module: 'space',
+        kindKey: 'grid3x3Tap',
+        type: 'grid-place',
+        badge: '🧭 九宫格方位',
+        prompt,
+        speakText: prompt,
+        gridGiven: sc.given,
+        targetSym: sc.targetSym,
+        targetCell: sc.targetCell,
+        refCell: sc.refCell,
+        coachTitle: useReverse ? '读懂反向方位小魔法：交换主角和方向！' : '找准参考图形，再看上下左右！',
+        coachText: useReverse
+          ? `${sc.reverseTranslate} 先找到 ${sc.refSym}，再点亮它旁边闪烁的绿色格子！`
+          : `先在九宫格里找到 ${sc.refSym}，再点击闪烁提示的格子放入 ${sc.targetSym}！`,
+      };
+    },
+
+    solidFeature() {
+      const svg = global.ExamSvg;
+      const mode = pick(['fold4', 'roll0', 'stamp-circle', 'stable']);
+      if (mode === 'fold4') {
+        const opts = shuffle([
+          { id: 'cuboid-v', html: svg.renderSolidSVG('cuboid-v', 48), label: '长方体', correct: true },
+          { id: 'cylinder-v', html: svg.renderSolidSVG('cylinder-v', 48), label: '圆柱', correct: false },
+          { id: 'sphere', html: svg.renderSolidSVG('sphere', 46), label: '球', correct: false },
+        ]);
+        return {
+          module: 'space',
+          kindKey: 'solidFeature',
+          type: 'choice',
+          badge: '📦 折纸空间想象',
+          prompt: '把这张沿虚线折出 4 格的长方形纸围起来，可以围成什么形状？',
+          speakText: '把这张沿虚线折出4格的长方形纸围起来，可以围成什么形状？',
+          visualHtml: `<div class="comp-scale-art">${svg.renderPaperFoldDiagram('fold4')}</div>`,
+          options: opts,
+          coachTitle: '数一数有几个长方形面！',
+          coachText: '折痕把纸分成 4 个平平的长方形侧面，围起来有 4 条直直的棱，所以是竖立的长方体！',
+        };
+      }
+      if (mode === 'roll0') {
+        const opts = shuffle([
+          { id: 'cylinder-v', html: svg.renderSolidSVG('cylinder-v', 48), label: '圆柱', correct: true },
+          { id: 'cuboid-v', html: svg.renderSolidSVG('cuboid-v', 48), label: '长方体', correct: false },
+          { id: 'cube', html: svg.renderSolidSVG('cube', 46), label: '正方体', correct: false },
+        ]);
+        return {
+          module: 'space',
+          kindKey: 'solidFeature',
+          type: 'choice',
+          badge: '📦 卷纸空间想象',
+          prompt: '把一张纸不折棱角、平滑地卷成一圈，会变成什么形状？',
+          speakText: '把一张纸不折棱角、平滑地卷成一圈，会变成什么形状？',
+          visualHtml: `<div class="comp-scale-art">${svg.renderPaperFoldDiagram('roll0')}</div>`,
+          options: opts,
+          coachTitle: '没有折痕就没有尖尖的棱！',
+          coachText: '平滑卷起来形成弯弯的曲面，上下两头都是圆圆的，这就是圆柱！',
+        };
+      }
+      if (mode === 'stamp-circle') {
+        const opts = shuffle([
+          { id: 'cylinder-v', html: svg.renderSolidSVG('cylinder-v', 48), label: '圆柱', correct: true },
+          { id: 'cube', html: svg.renderSolidSVG('cube', 46), label: '正方体', correct: false },
+          { id: 'sphere', html: svg.renderSolidSVG('sphere', 46), label: '球', correct: false },
+        ]);
+        return {
+          module: 'space',
+          kindKey: 'solidFeature',
+          type: 'choice',
+          badge: '🎨 立体印平面',
+          prompt: '想在纸上印出一个圆圆的 ○，应该选下面哪个立体图形？',
+          speakText: '想在纸上印出一个圆圆的圆形，应该选下面哪个立体图形？',
+          visualHtml: svg.renderFlatShapeSVG('circle', 48),
+          options: opts,
+          coachTitle: '球虽然圆，但没有平平的底面印不出来哦！',
+          coachText: '只有圆柱上下两头有平平的圆形底面，沾上印泥一按就能印出完美的圆形！',
+        };
+      }
+      const opts = shuffle([
+        { id: 'stable', html: svg.renderStackStabilitySVG('stable'), label: '长方体在下', correct: true },
+        { id: 'sphere', html: svg.renderStackStabilitySVG('sphere-bottom'), label: '球在下', correct: false },
+        { id: 'cyl', html: svg.renderStackStabilitySVG('cyl-roll'), label: '横圆柱在下', correct: false },
+      ]);
+      return {
+        module: 'space',
+        kindKey: 'solidFeature',
+        type: 'choice',
+        badge: '🏗️ 积木搭得稳',
+        prompt: '下面哪一组积木搭得最稳，不容易滚倒？',
+        speakText: '下面哪一组积木搭得最稳，不容易滚倒？',
+        visualHtml: '',
+        options: opts,
+        coachTitle: '平平的面贴平平的面才最稳！',
+        coachText: '球到处乱滚，横着放的圆柱也会咕噜噜滚走；只有长方体和正方体的平面贴合最稳！',
+      };
+    },
+
+    flatCountPic() {
+      const svg = global.ExamSvg;
+      const theme = pick(['house', 'rocket', 'train']);
+      const comp = svg.renderCompositeFlatSVG(theme, 148);
+      const shapeChoices = [
+        { key: 'triangle', name: '三角形' },
+        { key: 'circle', name: '圆形' },
+        { key: 'rect', name: '长方形' },
+      ];
+      const target = pick(shapeChoices);
+      const ans = comp.counts[target.key];
+      return {
+        module: 'space',
+        kindKey: 'flatCountPic',
+        type: 'choice',
+        badge: '🔺 数平面图形',
+        prompt: `数一数这幅“${comp.name}”图里，一共有几个【${target.name}】？`,
+        speakText: `数一数这幅${comp.name}图里，一共有几个${target.name}？`,
+        visualHtml: comp.svg,
+        options: makeDistinctNumOptions(ans, 1, 5, '个'),
+        coachTitle: '按从上到下的顺序指着数，不重不漏！',
+        coachText: `仔细看${comp.name}里的蓝色三角形、绿色长方形、黄色正方形和红色圆形，数出来${target.name}正好有 ${ans} 个！`,
+      };
+    },
+
+    // -------------------- 模块 3：规律与推理 (logic) --------------------
+    solidSeq(diff) {
+      const svg = global.ExamSvg;
+      const names = { 'cuboid-h': '长方体', cube: '正方体', 'cylinder-h': '圆柱', sphere: '球' };
+      const pool = shuffle(['cuboid-h', 'cube', 'cylinder-h', 'sphere']).slice(0, 3);
+      const unit = diff === 'basic' ? [pool[0], pool[1]] : [pool[0], pool[1], pool[2]];
+      const shownLen = diff === 'basic' ? 6 : 8;
+      const ask2nd = diff === 'advanced';
+      const seq = Array.from({ length: shownLen }, (_, i) => unit[i % unit.length]);
+      const ansType = unit[(shownLen + (ask2nd ? 1 : 0)) % unit.length];
+      const opts = shuffle(pool).map((t) => ({
+        id: t,
+        html: svg.renderSolidSVG(t, 44),
+        label: names[t],
+        correct: t === ansType,
+      }));
+      const groupedCoach = `<div class="comp-group-coach">${
+        Array.from({ length: Math.ceil(shownLen / unit.length) }, (_, g) => {
+          const slice = seq.slice(g * unit.length, (g + 1) * unit.length);
+          return `<span class="comp-grp-box">${slice.map((t) => svg.renderSolidSVG(t, 28)).join('')}</span>`;
+        }).join('')
+      }</div>`;
+      const prompt = ask2nd
+        ? '按图形规律接着往后摆，后面【第 2 个】应该摆什么？'
+        : '按照图形的排列规律接着往后摆，下一个应该摆什么？';
+      return {
+        module: 'logic',
+        kindKey: 'solidSeq',
+        type: 'choice',
+        badge: '🔁 图形周期规律',
+        prompt,
+        speakText: prompt,
+        visualHtml: `<div class="comp-seq-row">${seq.map((t) => svg.renderSolidSVG(t, 36)).join('')}<span class="comp-seq-q">?</span></div>`,
+        options: opts,
+        coachVisualHtml: groupedCoach,
+        coachTitle: '找规律绝招：把重复出现的一组框起来！',
+        coachText: `每 ${unit.length} 个为一组（${unit.map((t) => names[t]).join('、')}）不断重复，按组往下接，答案是 ${names[ansType]}！`,
+      };
+    },
+
+    equalReverse(diff) {
+      const svg = global.ExamSvg;
+      const kids = shuffle(['小军', '小红', '小华', '乐乐', '天天', '朵朵']).slice(0, 3);
+      const it = pick([
+        { thing: '饼干', unit: '块' },
+        { thing: '草莓', unit: '颗' },
+        { thing: '糖果', unit: '颗' },
+      ]);
+      const nums = shuffle([2, 3, 4, 5, 6, 7]).slice(0, 3);
+      const isRemainMode = diff === 'advanced' && pick([true, false]);
+      const askMost = diff === 'basic' ? true : pick([true, false]);
+      const targetVal = askMost ? Math.min(...nums) : Math.max(...nums);
+      const winner = kids[nums.indexOf(targetVal)];
+
+      const prompt = isRemainMode
+        ? `3 名同学分到【同样多】的${it.thing}，谁吃得${askMost ? '最多' : '最少'}？`
+        : `3 名同学分到【同样多】的${it.thing}，谁剩下的${it.thing}${askMost ? '最多' : '最少'}？`;
+      const opts = kids.map((name, i) => ({
+        id: name,
+        html: svg.renderKidSpeechSVG(i, isRemainMode ? `我还剩${nums[i]}${it.unit}。` : `我吃了${nums[i]}${it.unit}。`),
+        label: name,
+        correct: nums[i] === targetVal,
+      }));
+      const coachBar = svg.renderEqualBarCoachingSVG({
+        isRemainMode,
+        items: kids.map((name, i) => ({ name, used: nums[i] })),
+      });
+      return {
+        module: 'logic',
+        kindKey: 'equalReverse',
+        type: 'choice',
+        badge: '🍪 同样多反推',
+        prompt,
+        speakText: `${prompt}${kids.map((n, i) => `${n}说${isRemainMode ? '我还剩' : '我吃了'}${nums[i]}${it.unit}`).join('，')}`,
+        visualHtml: '',
+        options: opts,
+        coachVisualHtml: coachBar,
+        coachTitle: '画 3 根同样长的条条，一眼就看懂！',
+        coachText: isRemainMode
+          ? `原本同样多，剩下的越${askMost ? '少' : '多'}说明吃得越${askMost ? '多' : '少'}！${winner}只剩 ${targetVal} ${it.unit}，所以是 ${winner}！`
+          : `原本同样多，吃得越${askMost ? '少' : '多'}，绿色剩下的部分就越${askMost ? '长' : '短'}！${winner}吃了 ${targetVal} ${it.unit}，所以选 ${winner}！`,
+      };
+    },
+
+    scaleWeight() {
+      const svg = global.ExamSvg;
+      const items = shuffle(['西瓜', '菠萝', '苹果', '梨子', '芒果']).slice(0, 3);
+      const askLight = pick([true, false]);
+      const s1 = svg.renderScaleBalanceSVG({ leftLabel: items[0], rightLabel: items[1], tilt: 'left', width: 158 });
+      const s2 = svg.renderScaleBalanceSVG({ leftLabel: items[2], rightLabel: items[1], tilt: 'right', width: 158 });
+      const ans = askLight ? items[2] : items[0];
+      const opts = shuffle(items).map((name) => ({ id: name, label: name, correct: name === ans }));
+      const prompt = `看这两台跷跷板，三种水果里哪一个最【${askLight ? '轻' : '重'}】？`;
+      return {
+        module: 'logic',
+        kindKey: 'scaleWeight',
+        type: 'choice',
+        badge: '⚖️ 天平轻重推理',
+        prompt,
+        speakText: prompt,
+        visualHtml: `<div class="comp-scale-pair">${s1}${s2}</div>`,
+        options: opts,
+        coachTitle: '跷跷板口诀：沉下去的重，翘起来的轻！',
+        coachText: `左边图看出 ${items[0]} 比 ${items[1]} 重，右边图看出 ${items[1]} 比 ${items[2]} 重。排排队：${items[0]} > ${items[1]} > ${items[2]}，所以最${askLight ? '轻' : '重'}的是 ${ans}！`,
+      };
+    },
+
+    dotPattern(diff) {
+      const svg = global.ExamSvg;
+      const pat = pick(diff === 'basic' ? ['stairs2', 'lshape'] : diff === 'standard' ? ['triangle', 'lshape'] : ['triangle', 'square']);
+      const meta = {
+        stairs2: { ans: 8, rule: '每次多画 2 个点：2 → 4 → 6 → 8！' },
+        lshape: { ans: 7, rule: 'L 形每次多 2 个点：1 → 3 → 5 → 7！' },
+        triangle: { ans: 10, rule: '三角形点阵每次在最下面多画一排：1 → 3(+2) → 6(+3) → 10(+4)！' },
+        square: { ans: 16, rule: '正方形点阵：1×1=1、2×2=4、3×3=9，第 4 个是 4×4=16 个点！' },
+      }[pat];
+      return {
+        module: 'logic',
+        kindKey: 'dotPattern',
+        type: 'choice',
+        badge: '⚫ 点阵找规律',
+        prompt: '观察前面 3 幅黑点的规律，第 4 个方框里应该画多少个黑点？',
+        speakText: '观察前面3幅黑点的规律，第4个方框里应该画多少个黑点？',
+        visualHtml: svg.renderDotPatternSVG(pat, false),
+        options: makeDistinctNumOptions(meta.ans, Math.max(4, meta.ans - 3), meta.ans + 3, '个'),
+        coachVisualHtml: svg.renderDotPatternSVG(pat, true),
+        coachTitle: '看每次多了几个点！',
+        coachText: meta.rule,
+      };
+    },
+
+    // -------------------- 模块 4：图式与应用 (apply) --------------------
+    bracePict(diff) {
+      const svg = global.ExamSvg;
+      const mode = pick(['find-part', 'find-part', 'find-total']);
+      const left = randInt(4, diff === 'basic' ? 6 : 9);
+      const right = randInt(3, diff === 'basic' ? 5 : 8);
+      const total = left + right;
+      const rightEq = mode === 'find-part' ? `${total} − ${right} = ${left}` : `${left} + ${right} = ${total}`;
+      const traps = mode === 'find-part'
+        ? [`${total} + ${right} = ${total + right}`, `${total} − ${right} = ${left + 1}`, `${right} + ${left} = ${total}`]
+        : [`${total} − ${right} = ${left}`, `${left} − ${right >= left ? 1 : right} = ${Math.max(1, left - (right >= left ? 1 : right))}`, `${left} + ${right} = ${total - 1}`];
+      const opts = shuffle([
+        { id: rightEq, label: rightEq, correct: true },
+        ...traps.slice(0, 3).map((t) => ({ id: t, label: t, correct: false })),
+      ]);
+      const prompt = '看大括号和“？”的位置，下面哪道算式是正确的？';
+      return {
+        module: 'apply',
+        kindKey: 'bracePict',
+        type: 'choice',
+        badge: '❓ 大括号看图列式',
+        prompt,
+        speakText: prompt,
+        visualHtml: `<div class="comp-scale-art">${svg.renderBracePictSVG({ mode, left, right, total, unit: '个', pictType: 'apple' })}</div>`,
+        options: opts,
+        coachTitle: '大括号绝招：问号在上用减法，问号在下用加法！',
+        coachText: mode === 'find-part'
+          ? `大括号下面已经告诉我们一共有 ${total} 个，问号藏在上面的盒子里（求部分），用减法：${total} − ${right} = ${left}！`
+          : `左边 ${left} 个、右边 ${right} 个，问号在大括号最下面（求一共多少），合起来用加法：${left} + ${right} = ${total}！`,
+      };
+    },
+
+    onePicThreeEq(diff) {
+      const svg = global.ExamSvg;
+      let a = randInt(3, diff === 'basic' ? 5 : 8);
+      let b = randInt(2, diff === 'basic' ? 5 : 8);
+      if (a === b) b = a + 1;
+      const sum = a + b;
+      const askMissing = pick([true, false]);
+
+      if (askMissing) {
+        const prompt = `看图写「一图三式」（1加2减）：已经写了 ${a}+${b}=${sum} 和 ${sum}−${a}=${b}，还缺哪一道？`;
+        const ans = `${sum} − ${b} = ${a}`;
+        const opts = shuffle([
+          { id: ans, label: ans, correct: true },
+          { id: `${b}+${a}=${sum}`, label: `${b} + ${a} = ${sum}`, correct: false },
+          { id: `${sum}+${a}`, label: `${sum} + ${a} = ${sum + a}`, correct: false },
+          { id: `${a}-${b}`, label: `${Math.max(a, b)} − ${Math.min(a, b)} = ${Math.abs(a - b)}`, correct: false },
+        ]);
+        return {
+          module: 'apply',
+          kindKey: 'onePicThreeEq',
+          type: 'choice',
+          badge: '✨ 一图三式专练',
+          prompt,
+          speakText: prompt,
+          visualHtml: `<div class="comp-scale-art">${svg.renderGroupPictSVG([a, b], pick(['star', 'flower', 'apple']))}</div>`,
+          options: opts,
+          coachTitle: '老师划重点：一图三式只写 1 道加法 + 2 道减法！',
+          coachText: `因为 ${a}+${b} 和 ${b}+${a} 意思一样，一图三式不再重复写第二道加法，而是写两道减法：${sum}−${a}=${b} 和 ${sum}−${b}=${a}！`,
+        };
+      }
+
+      const prompt = '看图写「一图三式」，下面哪一道算式【不应该】写进去？';
+      const badEq = `${b} + ${a} = ${sum}`;
+      const opts = shuffle([
+        { id: badEq, label: `第二道加法：${badEq}`, correct: true },
+        { id: 'add1', label: `加法：${a} + ${b} = ${sum}`, correct: false },
+        { id: 'sub1', label: `减法：${sum} − ${a} = ${b}`, correct: false },
+        { id: 'sub2', label: `减法：${sum} − ${b} = ${a}`, correct: false },
+      ]);
+      return {
+        module: 'apply',
+        kindKey: 'onePicThreeEq',
+        type: 'choice',
+        badge: '✨ 一图三式排雷',
+        prompt,
+        speakText: prompt,
+        visualHtml: `<div class="comp-scale-art">${svg.renderGroupPictSVG([a, b], pick(['star', 'flower', 'apple']))}</div>`,
+        options: opts,
+        coachTitle: '记牢：1 道加法 + 2 道减法 = 一图三式！',
+        coachText: `两道加法意思完全相同，所以一图三式只要 1 道加法（${a}+${b}=${sum}）配 2 道意义不同的减法（${sum}−${a}=${b}、${sum}−${b}=${a}）！`,
+      };
+    },
+
+    queueStory(diff) {
+      const svg = global.ExamSvg;
+      const kid = pick(['乐乐', '朵朵', '天天', '小优']);
+      const mode = diff === 'basic'
+        ? 'front-back'
+        : diff === 'standard'
+          ? pick(['front-back', 'between'])
+          : pick(['front-back', 'overlap', 'between']);
+
+      if (mode === 'front-back') {
+        const a = randInt(3, 6);
+        const b = randInt(3, 6);
+        const ans = a + b + 1;
+        const prompt = `小朋友排成一队做操，${kid}的前面有 ${a} 人，后面有 ${b} 人。这一队一共有多少人？`;
+        return {
+          module: 'apply',
+          kindKey: 'queueStory',
+          type: 'choice',
+          badge: '🚶 排队问题',
+          prompt,
+          speakText: prompt,
+          visualHtml: '',
+          options: makeDistinctNumOptions(ans, Math.max(4, ans - 2), ans + 2, '人'),
+          coachVisualHtml: svg.renderQueueVisualSVG({ mode: 'front-back', a, b, kidName: kid }),
+          coachTitle: '画小人图一眼秒懂：别忘了加上自己（+1）！',
+          coachText: `前面有 ${a} 人，后面有 ${b} 人，还要加上中间的${kid}自己这 1 人：${a} + ${b} + 1 = ${ans} 人！`,
+        };
+      }
+
+      if (mode === 'overlap') {
+        const a = randInt(4, 7);
+        const b = randInt(4, 7);
+        const ans = a + b - 1;
+        const prompt = `同学们排成一排，从前往后数${kid}排第 ${a}，从后往前数${kid}排第 ${b}。这一排一共有多少人？`;
+        return {
+          module: 'apply',
+          kindKey: 'queueStory',
+          type: 'choice',
+          badge: '🚶 排队重叠',
+          prompt,
+          speakText: prompt,
+          visualHtml: '',
+          options: makeDistinctNumOptions(ans, Math.max(4, ans - 2), ans + 2, '人'),
+          coachVisualHtml: svg.renderQueueVisualSVG({ mode: 'overlap', a, b, kidName: kid }),
+          coachTitle: '画图看重叠：自己被数了 2 次，要减 1！',
+          coachText: `从前数到${kid}有 ${a} 人，从后数到${kid}有 ${b} 人，${kid}（★）被重复数了一次，所以 ${a} + ${b} − 1 = ${ans} 人！`,
+        };
+      }
+
+      const a = randInt(3, 6);
+      const b = randInt(a + 3, a + 6);
+      const ans = b - a - 1;
+      const prompt = `小朋友排队领奖，${kid}排第 ${a}，好朋友排第 ${b}。他们【之间】有几名小朋友？`;
+      return {
+        module: 'apply',
+        kindKey: 'queueStory',
+        type: 'choice',
+        badge: '🚶 排队求之间',
+        prompt,
+        speakText: prompt,
+        visualHtml: '',
+        options: makeDistinctNumOptions(ans, 1, 8, '名'),
+        coachVisualHtml: svg.renderQueueVisualSVG({ mode: 'between', a, b, kidName: kid }),
+        coachTitle: '“之间”不算两头，画出编号直接数！',
+        coachText: `第 ${a} 和第 ${b} 两头都不算，中间夹着第 ${a + 1} 到第 ${b - 1}，用减法算：${b} − ${a} − 1 = ${ans} 名！`,
+      };
+    },
+
+    cubeWordSub(diff) {
+      const svg = global.ExamSvg;
+      const piles = global.ExamEngine.CUBE_PILES;
+      const pile = pick(diff === 'basic' ? [piles.p4_a, piles.p5_step] : [piles.p5_step, piles.p5_sq, piles.p6_two, piles.p7_stairs]);
+      const used = pile.count;
+      const total = diff === 'advanced' ? randInt(used + 5, Math.min(18, used + 8)) : randInt(used + 6, 18);
+      const ans = total - used;
+      const prompt = `明明一共有 ${total} 个小正方体，用其中一些堆成了下面这个物体后，还剩多少个小正方体？`;
+      return {
+        module: 'apply',
+        kindKey: 'cubeWordSub',
+        type: 'choice',
+        badge: '🧱 积木减法应用',
+        prompt,
+        speakText: prompt,
+        visualHtml: svg.renderCubePileInteractiveSVG(pile.voxels, 21, { explode: false }),
+        options: makeDistinctNumOptions(ans, Math.max(2, ans - 2), ans + 2, '个'),
+        interactiveCubeVoxels: pile.voxels,
+        coachVisualHtml: svg.renderCubePileInteractiveSVG(pile.voxels, 19, { explode: true, showLayerCount: true }),
+        coachTitle: '先分层数清用了几块，再做减法！',
+        coachText: `第 1 步数积木：${pile.desc}（用了 ${used} 块）；第 2 步算剩下：${total} − ${used} = ${ans} 个！`,
+      };
+    },
+
+    storyReverseOrMove(diff) {
+      const [n1, n2] = shuffle(['乐乐', '朵朵', '小红', '小明', '天天']).slice(0, 2);
+      if (diff === 'advanced' && pick([true, false])) {
+        // 移多补少
+        const give = randInt(2, 4);
+        const small = randInt(4, 7);
+        const big = small + give * 2;
+        const prompt = `${n1}有 ${big} 颗糖，${n2}有 ${small} 颗糖。${n1}给${n2}几颗糖，两人的糖就【同样多】？`;
+        return {
+          module: 'apply',
+          kindKey: 'storyReverseOrMove',
+          type: 'choice',
+          badge: '🍬 移多补少',
+          prompt,
+          speakText: prompt,
+          visualHtml: '',
+          options: makeDistinctNumOptions(give, 1, give * 2 + 1, '颗'),
+          coachTitle: '移多补少秘籍：先算多几颗，再分【一半】！',
+          coachText: `${n1}比${n2}多 ${big} − ${small} = ${give * 2} 颗，千万别全给出去哦！把多出的 ${give * 2} 颗分一半（${give} 颗）给${n2}，两人就都是 ${small + give} 颗啦！`,
+        };
+      }
+      // 逆向求原来
+      const gave = randInt(4, 8);
+      const left = randInt(5, 9);
+      const orig = gave + left;
+      const prompt = `${n1}送给${n2} ${gave} 张贴纸后，自己还剩 ${left} 张。${n1}【原来】有多少张贴纸？`;
+      return {
+        module: 'apply',
+        kindKey: 'storyReverseOrMove',
+        type: 'choice',
+        badge: '📖 逆向求原来',
+        prompt,
+        speakText: prompt,
+        visualHtml: '',
+        options: makeDistinctNumOptions(orig, Math.max(4, orig - 3), orig + 3, '张'),
+        coachTitle: '看到“送走、还剩”先看问题：求【原来】要合起来！',
+        coachText: `原来的贴纸分成了两部分：送出去的 ${gave} 张 + 自己剩下的 ${left} 张。把两部分合起来用加法：${gave} + ${left} = ${orig} 张！`,
+      };
+    },
+  };
+
+  const MODULE_POOLS = {
+    num: ['clockRead', 'abacusOrSticks', 'compareRows', 'maxFillBlank'],
+    space: ['cubeCount', 'cubeMissing', 'grid3x3Tap', 'solidFeature', 'flatCountPic'],
+    logic: ['solidSeq', 'equalReverse', 'scaleWeight', 'dotPattern'],
+    apply: ['bracePict', 'onePicThreeEq', 'queueStory', 'cubeWordSub', 'storyReverseOrMove'],
+  };
+
+  function buildRoundQuestions(moduleKey, diff, count = 8) {
+    const out = [];
+    const keys = moduleKey === 'all'
+      ? [
+          pick(MODULE_POOLS.num),
+          pick(MODULE_POOLS.space),
+          pick(MODULE_POOLS.logic),
+          pick(MODULE_POOLS.apply),
+          pick(MODULE_POOLS.num),
+          pick(MODULE_POOLS.space),
+          pick(MODULE_POOLS.logic),
+          pick(MODULE_POOLS.apply),
+        ]
+      : Array.from({ length: count }, (_, i) => {
+          const pool = MODULE_POOLS[moduleKey] || MODULE_POOLS.space;
+          return pool[i % pool.length];
+        });
+
+    const orderedKeys = moduleKey === 'all' ? keys : shuffle(keys);
+    for (let i = 0; i < Math.min(count, orderedKeys.length); i++) {
+      const fn = QUESTION_BUILDERS[orderedKeys[i]];
+      if (fn) out.push(fn(diff));
+    }
+    return out;
+  }
+
+  /* ==================== 互动闯关控制器 ==================== */
+
+  let hubInstance = null;
+
+  function init(callbacks = {}) {
+    if (hubInstance) return hubInstance;
+    const panel = $('#panel-comprehensive');
+    if (!panel) return null;
+
+    const ctx = {
+      moduleKey: 'all',
+      difficulty: 'standard',
+      autoSpeak: false,
+      aiTheme: 'lego',
+      lastWrongLabel: '',
+      lastAiReplyText: '',
+      aiBusy: false,
+      mediaRecorder: null,
+      mediaChunks: [],
+      mediaStream: null,
+      recordTimerId: null,
+      questions: [],
+      idx: 0,
+      results: [], // 'gold' | 'silver'
+      hadWrong: false,
+      usedCoach: false,
+      answered: false,
+      cubeExploded: false,
+      gridPlacedCell: '',
+    };
+
+    function getCorrectAnswerSummary(q) {
+      if (!q) return '';
+      if (q.type === 'grid-place') return `把 ${q.targetSym} 放在坐标 ${q.targetCell}`;
+      const hit = (q.options || []).find((o) => o.correct);
+      return hit ? hit.label : '';
+    }
+
+    function refreshAiStripVisibility() {
+      const strip = $('#comp-ai-strip');
+      if (!strip) return;
+      const enabled = Boolean(global.ApiClient && global.ApiClient.isAiAvailable());
+      strip.hidden = !enabled;
+    }
+
+    function stopRecordingCleanup() {
+      clearTimeout(ctx.recordTimerId);
+      ctx.recordTimerId = null;
+      if (ctx.mediaStream) {
+        ctx.mediaStream.getTracks().forEach((t) => t.stop());
+        ctx.mediaStream = null;
+      }
+      ctx.mediaRecorder = null;
+      const vBtn = $('#btn-comp-ai-voice');
+      if (vBtn) {
+        vBtn.classList.remove('is-recording');
+        vBtn.textContent = '🎤 语音问老师';
+      }
+    }
+
+    async function callAiTutor(mode) {
+      const api = global.ApiClient;
+      const q = ctx.questions[ctx.idx];
+      if (!api || !api.isAiAvailable() || !q || ctx.aiBusy) return;
+      ctx.aiBusy = true;
+      let cancelled = false;
+      const box = $('#comp-ai-reply');
+      const titleEl = $('#comp-ai-reply-title');
+      const textEl = $('#comp-ai-reply-text');
+      const tipEl = $('#comp-ai-reply-tip');
+      if (global.AiWaitOverlay) {
+        global.AiWaitOverlay.show(mode === 'socratic' ? 'socratic' : 'story', () => {
+          cancelled = true;
+          ctx.aiBusy = false;
+        });
+      }
+
+      try {
+        const res = await api.askAiTutor({
+          mode,
+          theme: ctx.aiTheme,
+          module: q.module,
+          kind_key: q.kindKey,
+          prompt: q.prompt,
+          correct_answer: getCorrectAnswerSummary(q),
+          coach_text: q.coachText || '',
+          wrong_answer: ctx.lastWrongLabel || '',
+        });
+        if (cancelled) return;
+        box.hidden = false;
+        titleEl.textContent = res.title || '🦄 魔法小老师';
+        textEl.textContent = res.reply || q.coachText;
+        tipEl.textContent = res.tip ? `✨ ${res.tip}` : '';
+        ctx.lastAiReplyText = `${res.reply || ''} ${res.tip || ''}`.trim();
+        speak(ctx.lastAiReplyText, 'coach');
+      } catch {
+        if (!cancelled) {
+          box.hidden = false;
+          titleEl.textContent = '💡 魔法老师小纸条';
+          textEl.textContent = q.coachText;
+          tipEl.textContent = '网络有点忙，先看上面的动画图解一样超清楚哦！';
+        }
+      } finally {
+        if (global.AiWaitOverlay) global.AiWaitOverlay.hide();
+        ctx.aiBusy = false;
+      }
+    }
+
+    async function toggleVoiceQuestion() {
+      const api = global.ApiClient;
+      const q = ctx.questions[ctx.idx];
+      const vBtn = $('#btn-comp-ai-voice');
+      if (!api || !api.isAiAvailable() || !q || !vBtn) return;
+
+      // 正在录音时点击 -> 停止并发送
+      if (ctx.mediaRecorder && ctx.mediaRecorder.state === 'recording') {
+        ctx.mediaRecorder.stop();
+        return;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+        const box = $('#comp-ai-reply');
+        box.hidden = false;
+        $('#comp-ai-reply-title').textContent = '🎤 语音提问提示';
+        $('#comp-ai-reply-text').textContent = '当前浏览器不支持录音，可以直接点左边「换个故事讲」或「一步步带我算」哦！';
+        $('#comp-ai-reply-tip').textContent = '';
+        return;
+      }
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        ctx.mediaStream = stream;
+        ctx.mediaChunks = [];
+        const preferredMime = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : (MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : '');
+        const rec = preferredMime ? new MediaRecorder(stream, { mimeType: preferredMime }) : new MediaRecorder(stream);
+        ctx.mediaRecorder = rec;
+        vBtn.classList.add('is-recording');
+        vBtn.textContent = '⏹️ 说完点我发送';
+
+        rec.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) ctx.mediaChunks.push(ev.data);
+        };
+        rec.onstop = async () => {
+          const mimeType = (rec.mimeType || preferredMime || 'audio/webm').split(';')[0];
+          const blob = new Blob(ctx.mediaChunks, { type: mimeType });
+          stopRecordingCleanup();
+          if (blob.size < 400) return;
+
+          const box = $('#comp-ai-reply');
+          let cancelled = false;
+          if (global.AiWaitOverlay) {
+            global.AiWaitOverlay.show('voice', () => { cancelled = true; });
+          }
+
+          try {
+            const b64 = await new Promise((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () => resolve(String(reader.result || ''));
+              reader.onerror = reject;
+              reader.readAsDataURL(blob);
+            });
+            const res = await api.askAiVoiceQA({
+              audio_b64: b64,
+              mime_type: mimeType,
+              prompt: q.prompt,
+              correct_answer: getCorrectAnswerSummary(q),
+              coach_text: q.coachText || '',
+            });
+            if (cancelled) return;
+            box.hidden = false;
+            $('#comp-ai-reply-title').textContent = res.transcript ? `🗣️ 你问：「${res.transcript}」` : '🦄 魔法老师的回答';
+            $('#comp-ai-reply-text').textContent = res.reply || q.coachText;
+            $('#comp-ai-reply-tip').textContent = '点右边小喇叭可以再听一遍哦！';
+            ctx.lastAiReplyText = res.reply || q.coachText;
+            speak(ctx.lastAiReplyText, 'coach');
+          } catch {
+            if (!cancelled) {
+              box.hidden = false;
+              $('#comp-ai-reply-title').textContent = '💡 老师没听清，给你文字小提示';
+              $('#comp-ai-reply-text').textContent = q.coachText;
+            }
+          } finally {
+            if (global.AiWaitOverlay) global.AiWaitOverlay.hide();
+          }
+        };
+
+        rec.start();
+        ctx.recordTimerId = setTimeout(() => {
+          if (ctx.mediaRecorder && ctx.mediaRecorder.state === 'recording') {
+            ctx.mediaRecorder.stop();
+          }
+        }, 10000);
+      } catch {
+        stopRecordingCleanup();
+        const box = $('#comp-ai-reply');
+        box.hidden = false;
+        $('#comp-ai-reply-title').textContent = '🎤 需要麦克风权限';
+        $('#comp-ai-reply-text').textContent = '请允许浏览器使用麦克风，或者先点「换个故事讲」听老师讲解哦！';
+        $('#comp-ai-reply-tip').textContent = '';
+      }
+    }
+
+    function getState() {
+      return callbacks.getState ? callbacks.getState() : null;
+    }
+
+    function playSfx(kind) {
+      const st = getState();
+      if (global.ReminderKit) {
+        global.ReminderKit.playSound(kind, st ? st.soundEnabled : true);
+      }
+    }
+
+    function speak(text, style = 'read') {
+      if (global.ReminderKit && text) {
+        global.ReminderKit.speakZh(text, { style });
+      }
+    }
+
+    function recordModuleResult(modKey, firstTryClean) {
+      const st = getState();
+      if (!st) return;
+      if (!st.compStats || typeof st.compStats !== 'object') st.compStats = {};
+      if (!st.compStats[modKey]) st.compStats[modKey] = { attempts: 0, correct: 0 };
+      st.compStats[modKey].attempts += 1;
+      if (firstTryClean) st.compStats[modKey].correct += 1;
+
+      if (firstTryClean) {
+        st.totalGoldStars = (st.totalGoldStars || 0) + 1;
+      }
+      // 记录今日打卡
+      const today = global.MathEngine.getTodayStr();
+      if (!st.checkins[today]) st.checkins[today] = { onlineCount: 0, printedCount: 0, bestSec: null };
+      st.checkins[today].onlineCount = (st.checkins[today].onlineCount || 0) + 1;
+
+      if (callbacks.saveState) callbacks.saveState(st);
+      if (callbacks.onProgressChanged) callbacks.onProgressChanged(st);
+    }
+
+    function startSession(singleKindKey = null) {
+      if (singleKindKey && QUESTION_BUILDERS[singleKindKey]) {
+        // 「再练一道同款题」直接把新题插入当前位置并马上作答
+        const freshQ = QUESTION_BUILDERS[singleKindKey](ctx.difficulty);
+        ctx.questions[ctx.idx] = freshQ;
+        ctx.hadWrong = false;
+        ctx.usedCoach = false;
+        ctx.answered = false;
+        ctx.cubeExploded = false;
+        ctx.gridPlacedCell = '';
+        renderQuestion();
+        return;
+      }
+
+      ctx.questions = buildRoundQuestions(ctx.moduleKey, ctx.difficulty, 8);
+      ctx.idx = 0;
+      ctx.results = [];
+      ctx.hadWrong = false;
+      ctx.usedCoach = false;
+      ctx.answered = false;
+      ctx.cubeExploded = false;
+      ctx.gridPlacedCell = '';
+      renderQuestion();
+    }
+
+    function renderProgress() {
+      const total = ctx.questions.length || 8;
+      const done = ctx.results.length;
+      const idxEl = $('#comp-index-text');
+      if (idxEl) idxEl.textContent = `第 ${Math.min(ctx.idx + 1, total)} / ${total} 题`;
+      const fillEl = $('#comp-progress-fill');
+      if (fillEl) fillEl.style.setProperty('--pct', `${Math.round((done / total) * 100)}%`);
+      const starRow = $('#comp-star-row');
+      if (starRow) {
+        starRow.innerHTML = Array.from({ length: total }, (_, i) => {
+          const r = ctx.results[i];
+          if (r === 'gold') return '<span class="star-dot is-gold" title="一次答对">⭐</span>';
+          if (r === 'silver') return '<span class="star-dot is-silver" title="看提示答对">🌟</span>';
+          return '<span class="star-dot is-empty">☆</span>';
+        }).join('');
+      }
+    }
+
+    function renderInteractiveGrid(q) {
+      const cells = [];
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 3; c++) {
+          const key = `${r},${c}`;
+          const fixedSym = q.gridGiven[key];
+          const isPlaced = ctx.gridPlacedCell === key;
+          const isCoachTarget = ctx.usedCoach && key === q.targetCell && !ctx.answered;
+          const isRef = ctx.usedCoach && key === q.refCell;
+          const sym = fixedSym || (isPlaced ? q.targetSym : '');
+          const cls = [
+            'comp-grid-cell',
+            fixedSym ? 'is-fixed' : 'is-playable',
+            isPlaced && key === q.targetCell ? 'is-correct' : '',
+            isPlaced && key !== q.targetCell ? 'is-wrong' : '',
+            isCoachTarget ? 'is-coach-hint' : '',
+            isRef ? 'is-ref-cell' : '',
+          ].filter(Boolean).join(' ');
+          cells.push(`<button type="button" class="${cls}" data-grid-cell="${key}" ${fixedSym || ctx.answered ? 'disabled' : ''}>${sym || (isCoachTarget ? '点这里' : '')}</button>`);
+        }
+      }
+      return `<div class="comp-tap-grid" role="group" aria-label="互动九宫格">${cells.join('')}</div>`;
+    }
+
+    function renderQuestion() {
+      renderProgress();
+      const q = ctx.questions[ctx.idx];
+      if (!q) return;
+
+      const modMeta = global.ExamEngine.MODULES_META[q.module];
+      $('#comp-q-badge').textContent = `${modMeta.icon} ${modMeta.name} · ${q.badge}`;
+      $('#comp-q-prompt').textContent = q.prompt;
+
+      const visualEl = $('#comp-q-visual');
+      if (q.type === 'grid-place') {
+        visualEl.innerHTML = renderInteractiveGrid(q);
+        visualEl.hidden = false;
+      } else if (q.interactiveCubeVoxels) {
+        const cubeSvg = global.ExamSvg.renderCubePileInteractiveSVG(q.interactiveCubeVoxels, 22, {
+          explode: ctx.cubeExploded,
+          showLayerCount: ctx.cubeExploded,
+        });
+        visualEl.innerHTML = `
+          <div class="comp-cube-stage">
+            ${cubeSvg}
+            ${ctx.usedCoach || ctx.answered ? `
+              <button type="button" class="btn btn-sm btn-accent comp-explode-btn" id="btn-comp-explode">
+                ${ctx.cubeExploded ? '🧲 合回原样' : '🪄 分层拆开看底层'}
+              </button>
+            ` : ''}
+          </div>
+        `;
+        visualEl.hidden = false;
+      } else if (q.visualHtml) {
+        visualEl.innerHTML = q.visualHtml;
+        visualEl.hidden = false;
+      } else {
+        visualEl.innerHTML = '';
+        visualEl.hidden = true;
+      }
+
+      const optsEl = $('#comp-options');
+      if (q.type === 'grid-place') {
+        optsEl.innerHTML = '<p class="comp-grid-tip">👆 直接用手指点击上方九宫格里的空白格子！</p>';
+      } else {
+        const hasArt = q.options.some((o) => Boolean(o.html));
+        optsEl.innerHTML = `<div class="comp-opt-grid ${hasArt ? 'has-art' : ''} cols-${Math.min(4, q.options.length)}">
+          ${q.options.map((o, i) => `
+            <button type="button" class="comp-opt-btn" data-opt-idx="${i}" ${ctx.answered ? 'disabled' : ''}>
+              ${o.html ? `<span class="comp-opt-art">${o.html}</span>` : ''}
+              <span class="comp-opt-lbl">${o.label}</span>
+            </button>
+          `).join('')}
+        </div>`;
+      }
+
+      const fbEl = $('#comp-feedback');
+      fbEl.textContent = '';
+      fbEl.className = 'comp-feedback';
+
+      const coachBox = $('#comp-coach-box');
+      coachBox.hidden = true;
+      const aiReply = $('#comp-ai-reply');
+      if (aiReply) aiReply.hidden = true;
+      ctx.lastWrongLabel = '';
+      ctx.lastAiReplyText = '';
+      stopRecordingCleanup();
+      refreshAiStripVisibility();
+
+      $('#btn-comp-next').hidden = true;
+      $('#btn-comp-similar').hidden = true;
+      $('#btn-comp-coach').hidden = false;
+
+      if (ctx.autoSpeak) {
+        speak(q.speakText || q.prompt);
+      }
+    }
+
+    function openCoach(autoExplodeCube = false) {
+      const q = ctx.questions[ctx.idx];
+      if (!q) return;
+      ctx.usedCoach = true;
+      if (q.interactiveCubeVoxels && autoExplodeCube) {
+        ctx.cubeExploded = true;
+      }
+      // 刷新主视觉以显示「分层拆开看」按钮或九宫格高亮提示
+      if (q.type === 'grid-place') {
+        $('#comp-q-visual').innerHTML = renderInteractiveGrid(q);
+      } else if (q.interactiveCubeVoxels) {
+        const cubeSvg = global.ExamSvg.renderCubePileInteractiveSVG(q.interactiveCubeVoxels, 22, {
+          explode: ctx.cubeExploded,
+          showLayerCount: ctx.cubeExploded,
+        });
+        $('#comp-q-visual').innerHTML = `
+          <div class="comp-cube-stage">
+            ${cubeSvg}
+            <button type="button" class="btn btn-sm btn-accent comp-explode-btn" id="btn-comp-explode">
+              ${ctx.cubeExploded ? '🧲 合回原样' : '🪄 分层拆开看底层'}
+            </button>
+          </div>
+        `;
+      }
+
+      const coachBox = $('#comp-coach-box');
+      $('#comp-coach-title').textContent = `💡 ${q.coachTitle}`;
+      $('#comp-coach-text').textContent = q.coachText;
+      const cVis = $('#comp-coach-visual');
+      if (q.coachVisualHtml && !q.interactiveCubeVoxels) {
+        cVis.innerHTML = q.coachVisualHtml;
+        cVis.hidden = false;
+      } else {
+        cVis.innerHTML = '';
+        cVis.hidden = true;
+      }
+      coachBox.hidden = false;
+      refreshAiStripVisibility();
+      $('#btn-comp-similar').hidden = false;
+    }
+
+    function markCorrect(extraMsg = '') {
+      const q = ctx.questions[ctx.idx];
+      ctx.answered = true;
+      const clean = !ctx.hadWrong && !ctx.usedCoach;
+      ctx.results.push(clean ? 'gold' : 'silver');
+      recordModuleResult(q.module, clean);
+      playSfx(clean ? 'correct' : 'match');
+      renderProgress();
+
+      const fbEl = $('#comp-feedback');
+      fbEl.className = 'comp-feedback is-ok';
+      fbEl.textContent = extraMsg || (clean ? '🎉 太棒了！一次独立答对，获得 1 颗纯金星 ⭐！' : '🌟 答对啦！弄懂思路最厉害，收获 1 颗努力银星！');
+
+      $$('#comp-options .comp-opt-btn').forEach((btn, i) => {
+        btn.disabled = true;
+        if (q.options && q.options[i]?.correct) btn.classList.add('is-correct');
+      });
+
+      const isLast = ctx.idx >= ctx.questions.length - 1;
+      const nextBtn = $('#btn-comp-next');
+      nextBtn.textContent = isLast ? '🏆 查看本轮星级战绩' : '下一题 ➔';
+      nextBtn.hidden = false;
+      $('#btn-comp-similar').hidden = false;
+    }
+
+    function handleOptionClick(optIdx, btnEl) {
+      if (ctx.answered) return;
+      const q = ctx.questions[ctx.idx];
+      const opt = q.options[optIdx];
+      if (!opt) return;
+
+      if (opt.correct) {
+        btnEl.classList.add('is-correct');
+        markCorrect();
+      } else {
+        ctx.hadWrong = true;
+        ctx.lastWrongLabel = opt.label || '';
+        btnEl.classList.add('is-wrong');
+        btnEl.disabled = true;
+        playSfx('wrong');
+        const fbEl = $('#comp-feedback');
+        fbEl.className = 'comp-feedback is-err';
+        fbEl.textContent = '🤔 差一点点！先看看下面的互动图解，再试一次吧～';
+        openCoach(true);
+      }
+    }
+
+    function handleGridClick(cellKey) {
+      if (ctx.answered) return;
+      const q = ctx.questions[ctx.idx];
+      ctx.gridPlacedCell = cellKey;
+      if (cellKey === q.targetCell) {
+        $('#comp-q-visual').innerHTML = renderInteractiveGrid(q);
+        markCorrect();
+      } else {
+        ctx.hadWrong = true;
+        playSfx('wrong');
+        const fbEl = $('#comp-feedback');
+        fbEl.className = 'comp-feedback is-err';
+        fbEl.textContent = '🧭 位置差了一点哦！看看下面的反向方位翻译提示，再点一次！';
+        openCoach(false);
+      }
+    }
+
+    function finishRound() {
+      playSfx('celebrate');
+      const total = ctx.results.length;
+      const gold = ctx.results.filter((r) => r === 'gold').length;
+      const modName = ctx.moduleKey === 'all' ? '全模块综合模拟' : global.ExamEngine.MODULES_META[ctx.moduleKey].name;
+      if (callbacks.onRoundFinish) {
+        callbacks.onRoundFinish({ total, gold, modName, moduleKey: ctx.moduleKey });
+      } else {
+        startSession();
+      }
+    }
+
+    // -------------------- 事件绑定 --------------------
+    $$('[data-comp-mod]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ctx.moduleKey = btn.dataset.compMod;
+        $$('[data-comp-mod]').forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-pressed', String(active));
+        });
+        playSfx('tap');
+        startSession();
+      });
+    });
+
+    $$('[data-comp-diff]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ctx.difficulty = btn.dataset.compDiff;
+        $$('[data-comp-diff]').forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-pressed', String(active));
+        });
+        playSfx('tap');
+        startSession();
+      });
+    });
+
+    $('#comp-options')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-opt-idx]');
+      if (!btn || btn.disabled) return;
+      handleOptionClick(Number(btn.dataset.optIdx), btn);
+    });
+
+    $('#comp-q-visual')?.addEventListener('click', (e) => {
+      const cellBtn = e.target.closest('[data-grid-cell]');
+      if (cellBtn && !cellBtn.disabled) {
+        handleGridClick(cellBtn.dataset.gridCell);
+        return;
+      }
+      const explodeBtn = e.target.closest('#btn-comp-explode');
+      if (explodeBtn) {
+        const q = ctx.questions[ctx.idx];
+        if (!q || !q.interactiveCubeVoxels) return;
+        ctx.cubeExploded = !ctx.cubeExploded;
+        playSfx('tap');
+        const cubeSvg = global.ExamSvg.renderCubePileInteractiveSVG(q.interactiveCubeVoxels, 22, {
+          explode: ctx.cubeExploded,
+          showLayerCount: ctx.cubeExploded,
+        });
+        $('#comp-q-visual').innerHTML = `
+          <div class="comp-cube-stage">
+            ${cubeSvg}
+            <button type="button" class="btn btn-sm btn-accent comp-explode-btn" id="btn-comp-explode">
+              ${ctx.cubeExploded ? '🧲 合回原样' : '🪄 分层拆开看底层'}
+            </button>
+          </div>
+        `;
+      }
+    });
+
+    $('#btn-comp-speak')?.addEventListener('click', () => {
+      const q = ctx.questions[ctx.idx];
+      if (q) speak(q.speakText || q.prompt);
+    });
+
+    $('#btn-comp-autospeak')?.addEventListener('click', (e) => {
+      ctx.autoSpeak = !ctx.autoSpeak;
+      e.currentTarget.classList.toggle('is-active', ctx.autoSpeak);
+      e.currentTarget.setAttribute('aria-pressed', String(ctx.autoSpeak));
+      $('#comp-autospeak-lbl').textContent = ctx.autoSpeak ? '自动读题开' : '自动读题关';
+      if (ctx.autoSpeak) {
+        const q = ctx.questions[ctx.idx];
+        if (q) speak(q.speakText || q.prompt);
+      }
+    });
+
+    $('#btn-comp-coach')?.addEventListener('click', () => {
+      playSfx('tap');
+      openCoach(true);
+    });
+
+    $('#btn-comp-coach-speak')?.addEventListener('click', () => {
+      const q = ctx.questions[ctx.idx];
+      if (q) speak(`${q.coachTitle}。${q.coachText}`, 'coach');
+    });
+
+    $$('[data-ai-theme]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ctx.aiTheme = btn.dataset.aiTheme || 'lego';
+        $$('[data-ai-theme]').forEach((b) => b.classList.toggle('is-active', b === btn));
+      });
+    });
+
+    $('#btn-comp-ai-story')?.addEventListener('click', () => {
+      playSfx('tap');
+      callAiTutor('story');
+    });
+    $('#btn-comp-ai-socratic')?.addEventListener('click', () => {
+      playSfx('tap');
+      callAiTutor('socratic');
+    });
+    $('#btn-comp-ai-voice')?.addEventListener('click', () => {
+      playSfx('tap');
+      toggleVoiceQuestion();
+    });
+    $('#btn-comp-ai-replay')?.addEventListener('click', () => {
+      if (ctx.lastAiReplyText) speak(ctx.lastAiReplyText, 'coach');
+    });
+
+    $('#btn-comp-similar')?.addEventListener('click', () => {
+      const q = ctx.questions[ctx.idx];
+      playSfx('tap');
+      if (q) startSession(q.kindKey);
+    });
+
+    $('#btn-comp-next')?.addEventListener('click', () => {
+      if (ctx.idx >= ctx.questions.length - 1) {
+        finishRound();
+      } else {
+        ctx.idx += 1;
+        ctx.hadWrong = false;
+        ctx.usedCoach = false;
+        ctx.answered = false;
+        ctx.cubeExploded = false;
+        ctx.gridPlacedCell = '';
+        renderQuestion();
+      }
+    });
+
+    $('#btn-comp-restart')?.addEventListener('click', () => {
+      playSfx('tap');
+      startSession();
+    });
+
+    startSession();
+
+    hubInstance = {
+      startSession,
+      refreshAiStatus: refreshAiStripVisibility,
+      selectModule(modKey) {
+        ctx.moduleKey = modKey || 'all';
+        $$('[data-comp-mod]').forEach((b) => {
+          const active = b.dataset.compMod === ctx.moduleKey;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-pressed', String(active));
+        });
+        startSession();
+      },
+      practiceKind(modKey, kindKey) {
+        ctx.moduleKey = modKey || 'all';
+        $$('[data-comp-mod]').forEach((b) => {
+          const active = b.dataset.compMod === ctx.moduleKey;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-pressed', String(active));
+        });
+        ctx.questions = buildRoundQuestions(ctx.moduleKey, ctx.difficulty, 8);
+        if (kindKey && QUESTION_BUILDERS[kindKey]) {
+          // 把最需要加强的同款题放在前 3 题连续举一反三！
+          ctx.questions[0] = QUESTION_BUILDERS[kindKey](ctx.difficulty);
+          ctx.questions[1] = QUESTION_BUILDERS[kindKey](ctx.difficulty);
+          ctx.questions[2] = QUESTION_BUILDERS[kindKey](ctx.difficulty);
+        }
+        ctx.idx = 0;
+        ctx.results = [];
+        ctx.hadWrong = false;
+        ctx.usedCoach = false;
+        ctx.answered = false;
+        ctx.cubeExploded = false;
+        ctx.gridPlacedCell = '';
+        renderQuestion();
+      },
+    };
+    return hubInstance;
+  }
+
+  global.ComprehensiveHub = {
+    init,
+  };
+})(window);

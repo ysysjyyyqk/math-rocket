@@ -11,6 +11,7 @@ import time
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from server.adaptive import (
@@ -26,6 +27,16 @@ from server.db import (
     hash_pin,
     init_db,
     verify_pin,
+)
+from server.gemini_ai import (
+    answer_kid_voice_qa,
+    check_rate_limit,
+    generate_kid_tutor,
+    generate_weekly_parent_advice,
+    get_ai_status,
+    is_ai_enabled,
+    scan_exam_photo,
+    synthesize_teacher_tts,
 )
 
 app = FastAPI(title="Math Rocket API", version="1.0.0")
@@ -139,6 +150,45 @@ class SyncLocalReq(BaseModel):
     checkins: dict[str, Any] = Field(default_factory=dict)
     prefs: dict[str, Any] = Field(default_factory=dict)
     paper_sheets: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class AiTtsReq(BaseModel):
+    text: str = Field(..., min_length=1, max_length=280)
+    style: str = Field(default="read", max_length=16)
+
+
+class AiTutorReq(BaseModel):
+    mode: str = Field(default="story", max_length=16)
+    theme: str = Field(default="lego", max_length=16)
+    module: str = Field(default="space", max_length=16)
+    kind_key: str = Field(default="cubeCount", max_length=32)
+    prompt: str = Field(..., min_length=2, max_length=400)
+    correct_answer: str = Field(default="", max_length=160)
+    coach_text: str = Field(default="", max_length=400)
+    wrong_answer: str = Field(default="", max_length=120)
+
+
+class AiVoiceQaReq(BaseModel):
+    audio_b64: str = Field(..., min_length=16, max_length=4_000_000)
+    mime_type: str = Field(default="audio/webm", max_length=32)
+    prompt: str = Field(..., min_length=2, max_length=400)
+    correct_answer: str = Field(default="", max_length=160)
+    coach_text: str = Field(default="", max_length=400)
+
+
+class AiScanMistakeReq(BaseModel):
+    image_b64: str = Field(..., min_length=32, max_length=5_500_000)
+    mime_type: str = Field(default="image/jpeg", max_length=32)
+    mode: str = Field(default="mistakes", max_length=20)
+
+
+class AiWeeklyAdviceReq(BaseModel):
+    child_name: str = Field(default="小朋友", max_length=24)
+    total_attempts: int = Field(default=0, ge=0)
+    accuracy_pct: int | None = Field(default=None)
+    weak_facts: list[str] = Field(default_factory=list)
+    comp_stats: dict[str, Any] = Field(default_factory=dict)
+    streak_days: int = Field(default=0, ge=0)
 
 
 def _parse_prefs(raw: str | None) -> dict[str, Any]:
@@ -280,7 +330,96 @@ def _compute_streak(checkins: dict[str, dict[str, Any]]) -> int:
 def health() -> dict[str, Any]:
     with db_session() as conn:
         fam_cnt = conn.execute("SELECT COUNT(*) FROM families").fetchone()[0]
-    return {"status": "ok", "families": fam_cnt, "ts": int(time.time())}
+    return {
+        "status": "ok",
+        "families": fam_cnt,
+        "ai_enabled": is_ai_enabled(),
+        "ts": int(time.time()),
+    }
+
+
+@app.get("/api/ai/status")
+def ai_status() -> dict[str, Any]:
+    return get_ai_status()
+
+
+def _guard_ai(request: Request, max_per_min: int = 45) -> None:
+    if not is_ai_enabled():
+        raise HTTPException(status_code=503, detail="当前未启用 AI 助教服务")
+    client_ip = request.headers.get("x-forwarded-for", "").split(",")[0].strip() or (request.client.host if request.client else "local")
+    if not check_rate_limit(client_ip, max_per_min=max_per_min):
+        raise HTTPException(status_code=429, detail="请求太频繁啦，休息几秒再试吧")
+
+
+@app.post("/api/ai/tts")
+def ai_tts(req: AiTtsReq, request: Request) -> Response:
+    _guard_ai(request, max_per_min=60)
+    try:
+        wav_bytes = synthesize_teacher_tts(req.text, style=req.style)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from None
+    return Response(
+        content=wav_bytes,
+        media_type="audio/wav",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
+@app.post("/api/ai/tutor")
+def ai_tutor(req: AiTutorReq, request: Request) -> dict[str, Any]:
+    _guard_ai(request, max_per_min=40)
+    try:
+        return generate_kid_tutor(
+            mode=req.mode,
+            theme=req.theme,
+            module=req.module,
+            kind_key=req.kind_key,
+            prompt=req.prompt,
+            correct_answer=req.correct_answer,
+            coach_text=req.coach_text,
+            wrong_answer=req.wrong_answer,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from None
+
+
+@app.post("/api/ai/voice-qa")
+def ai_voice_qa(req: AiVoiceQaReq, request: Request) -> dict[str, Any]:
+    _guard_ai(request, max_per_min=25)
+    try:
+        return answer_kid_voice_qa(
+            audio_b64=req.audio_b64,
+            mime_type=req.mime_type,
+            prompt=req.prompt,
+            correct_answer=req.correct_answer,
+            coach_text=req.coach_text,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from None
+
+
+@app.post("/api/ai/scan-mistake")
+def ai_scan_mistake(req: AiScanMistakeReq, request: Request) -> dict[str, Any]:
+    _guard_ai(request, max_per_min=15)
+    try:
+        return scan_exam_photo(image_b64=req.image_b64, mime_type=req.mime_type, mode=req.mode)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from None
+
+
+@app.post("/api/ai/weekly-advice")
+def ai_weekly_advice(req: AiWeeklyAdviceReq, request: Request) -> dict[str, Any]:
+    _guard_ai(request, max_per_min=15)
+    try:
+        return generate_weekly_parent_advice(req.model_dump())
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from None
 
 
 @app.post("/api/family/create")
@@ -1034,3 +1173,11 @@ def get_adaptive_set(
         fam = _get_current_family(request, conn)
         _get_owned_student(conn, fam["id"], student_id)
         return generate_adaptive_set(conn, student_id, count=count, include_borrow=include_borrow)
+
+
+# 本地启动 uvicorn server.main:app 时自动托管前端静态文件（生产环境由 Nginx 拦截静态资源）
+from pathlib import Path as _StaticPath  # noqa: E402
+
+_FRONTEND_DIR = _StaticPath(__file__).resolve().parent.parent
+if (_FRONTEND_DIR / "index.html").exists():
+    app.mount("/", StaticFiles(directory=str(_FRONTEND_DIR), html=True), name="frontend")

@@ -11,9 +11,12 @@
   const PENDING_QUEUE_KEY = 'math_rocket_pending_queue_v1';
 
   let backendAvailable = false;
+  let aiEnabled = false;
   let currentFamily = null;
   let activeStudentId = null;
   let flushing = false;
+  const ttsBlobCache = new Map();
+  const MAX_TTS_CLIENT_CACHE = 60;
 
   function getCachedFamilyCode() {
     try {
@@ -177,9 +180,11 @@
     try {
       const h = await request('/api/health', { method: 'GET' });
       backendAvailable = Boolean(h && h.status === 'ok');
+      aiEnabled = Boolean(h && h.ai_enabled);
     } catch {
       backendAvailable = false;
-      return { backendAvailable: false, family: null, activeStudent: null };
+      aiEnabled = false;
+      return { backendAvailable: false, aiEnabled: false, family: null, activeStudent: null };
     }
 
     try {
@@ -361,8 +366,65 @@
     return request(`/api/students/${studentId}/adaptive-set?${q.toString()}`, { method: 'GET' });
   }
 
+  /* ==================== Google Gemini AI 助教接口 ==================== */
+
+  async function fetchAiTtsBlobUrl(text, style = 'read', signal = undefined) {
+    const clean = String(text || '').trim().slice(0, 280);
+    if (!clean || !aiEnabled) return null;
+    const key = `${style}|${clean}`;
+    if (ttsBlobCache.has(key)) return ttsBlobCache.get(key);
+
+    const res = await fetch('/api/ai/tts', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: clean, style }),
+      signal,
+    });
+    if (!res.ok) throw new Error(`TTS HTTP ${res.status}`);
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    ttsBlobCache.set(key, url);
+    if (ttsBlobCache.size > MAX_TTS_CLIENT_CACHE) {
+      const oldestKey = ttsBlobCache.keys().next().value;
+      const oldestUrl = ttsBlobCache.get(oldestKey);
+      ttsBlobCache.delete(oldestKey);
+      if (oldestUrl) URL.revokeObjectURL(oldestUrl);
+    }
+    return url;
+  }
+
+  async function askAiTutor(payload) {
+    return request('/api/ai/tutor', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async function askAiVoiceQA(payload) {
+    return request('/api/ai/voice-qa', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async function scanExamPhoto(payload) {
+    return request('/api/ai/scan-mistake', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async function fetchAiWeeklyAdvice(payload) {
+    return request('/api/ai/weekly-advice', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
   global.ApiClient = {
     isBackendAvailable: () => backendAvailable,
+    isAiAvailable: () => backendAvailable && aiEnabled,
     getFamily: () => currentFamily,
     getActiveStudent,
     setActiveStudentId: setCachedStudentId,
@@ -388,5 +450,10 @@
     resetStats,
     fetchDiagnosis,
     fetchAdaptiveSet,
+    fetchAiTtsBlobUrl,
+    askAiTutor,
+    askAiVoiceQA,
+    scanExamPhoto,
+    fetchAiWeeklyAdvice,
   };
 })(window);
