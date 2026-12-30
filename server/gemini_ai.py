@@ -13,10 +13,12 @@ gemini_ai.py — 数学小飞船 · Google Gemini 多模态 AI 助教服务（�
 
 from __future__ import annotations
 
+import ast
 import base64
 import hashlib
 import json
 import os
+import random
 import re
 import struct
 import threading
@@ -121,7 +123,7 @@ def get_ai_status() -> dict[str, Any]:
             "tts_cached": TTS_HIGH_MODEL,
             "tts_live": TTS_FAST_MODEL,
         } if enabled else {},
-        "features": ["tts", "tutor", "voice_qa", "photo_scan", "weekly_advice"] if enabled else [],
+        "features": ["tts", "tutor", "voice_qa", "photo_scan", "weekly_advice", "parent_copilot"] if enabled else [],
     }
 
 
@@ -578,4 +580,300 @@ def generate_weekly_parent_advice(stats_payload: dict[str, Any]) -> dict[str, An
         "headline": str(data.get("headline") or "每天坚持 5 分钟，算术和思维都在稳稳进步！"),
         "tips": tips or ["每天先做 1 组 10 题算术热身保持手感。", "针对薄弱综合模块每天练 5 题，看完互动图解再试一道同款题。", "周末打印 1 页对应模块专项卷限时完成并当场复盘。"],
         "focus_module": focus,
+    }
+
+
+def _safe_eval_add_sub(expr: str) -> int | None:
+    """安全校验小学加减法算式（仅允许整数与 +/- 运算，杜绝错误答案进入试卷）。"""
+    clean = (
+        str(expr or "")
+        .replace("−", "-")
+        .replace("－", "-")
+        .replace("＋", "+")
+        .replace("（", "(")
+        .replace("）", ")")
+        .strip()
+    )
+    if not clean or len(clean) > 48 or not re.fullmatch(r"[0-9+\-\s()]+", clean):
+        return None
+    try:
+        tree = ast.parse(clean, mode="eval")
+    except SyntaxError:
+        return None
+
+    def _eval(node: ast.AST) -> int:
+        if isinstance(node, ast.Expression):
+            return _eval(node.body)
+        if isinstance(node, ast.Constant) and isinstance(node.value, int) and not isinstance(node.value, bool):
+            return int(node.value)
+        if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Sub)):
+            left = _eval(node.left)
+            right = _eval(node.right)
+            return left + right if isinstance(node.op, ast.Add) else left - right
+        raise ValueError("unsupported")
+
+    try:
+        val = _eval(tree)
+        return val if 0 <= val <= 100 else None
+    except Exception:
+        return None
+
+
+def _build_clean_options(ans: int, unit: str, raw_opts: Any) -> list[dict[str, Any]]:
+    """保证 4 个互不重复且必含准确答案的选择项，方便一键派发到孩子平板练习。"""
+    u = str(unit or "").strip()[:4]
+    nums: list[int] = [ans]
+    if isinstance(raw_opts, list):
+        for item in raw_opts:
+            m = re.search(r"-?\d+", str(item))
+            if not m:
+                continue
+            v = int(m.group(0))
+            if 0 <= v <= 100 and v not in nums:
+                nums.append(v)
+            if len(nums) >= 4:
+                break
+    for delta in (-1, 1, -2, 2, 3, -3, 4, 5):
+        if len(nums) >= 4:
+            break
+        cand = ans + delta
+        if 0 <= cand <= 100 and cand not in nums:
+            nums.append(cand)
+    nums = sorted(nums[:4])
+    return [
+        {"label": f"{v} {u}".strip() if u else str(v), "correct": v == ans}
+        for v in nums
+    ]
+
+
+def _verify_ai_problems(raw_list: Any, max_count: int = 8) -> tuple[list[dict[str, Any]], int]:
+    """对 AI 生成的数学应用题/思维题做算式与答案硬校验，自动剔除算错的题目。"""
+    if not isinstance(raw_list, list):
+        return [], 0
+    verified: list[dict[str, Any]] = []
+    dropped = 0
+    for item in raw_list[: max_count + 4]:
+        if len(verified) >= max_count:
+            break
+        if not isinstance(item, dict):
+            dropped += 1
+            continue
+        prompt = str(item.get("prompt") or "").strip()
+        if len(prompt) < 6 or len(prompt) > 220:
+            dropped += 1
+            continue
+        eq = str(item.get("equation") or "").strip()
+        unit = str(item.get("unit") or "").strip()[:4]
+        ans_raw = item.get("answer_num")
+        ans_int: int | None = None
+        if isinstance(ans_raw, (int, float)) and not isinstance(ans_raw, bool) and int(ans_raw) == ans_raw:
+            ans_int = int(ans_raw)
+        elif isinstance(ans_raw, str) and re.fullmatch(r"\s*\d+\s*", ans_raw):
+            ans_int = int(ans_raw.strip())
+
+        if eq and "=" in eq:
+            parts = eq.split("=")
+            if len(parts) != 2:
+                dropped += 1
+                continue
+            lhs = _safe_eval_add_sub(parts[0])
+            rhs = _safe_eval_add_sub(parts[1])
+            if lhs is None or rhs is None or lhs != rhs:
+                dropped += 1
+                continue
+            if ans_int is not None and ans_int != lhs:
+                dropped += 1
+                continue
+            ans_int = lhs
+            eq_clean = f"{parts[0].strip().replace('-', '−')} = {lhs}"
+        else:
+            eq_clean = eq[:40]
+
+        ans_text = str(item.get("answer_text") or "").strip()
+        if ans_int is not None:
+            if not (0 <= ans_int <= 100):
+                dropped += 1
+                continue
+            if not ans_text:
+                ans_text = f"{ans_int} {unit}".strip() if unit else str(ans_int)
+            options = _build_clean_options(ans_int, unit, item.get("options"))
+        else:
+            # 纯口头推理题允许无数值算式，但必须有清晰文字答案
+            if not ans_text:
+                dropped += 1
+                continue
+            options = []
+
+        verified.append({
+            "category": str(item.get("category") or "趣味思维题")[:18],
+            "prompt": prompt,
+            "equation": eq_clean,
+            "answer_num": ans_int,
+            "answer_text": ans_text[:40],
+            "unit": unit,
+            "explain": str(item.get("explain") or "一步步圈出关键数字再列式哦。")[:160],
+            "parent_tip": str(item.get("parent_tip") or "先让孩子用自己的话复述题目，再画草图理解。")[:140],
+            "options": options,
+        })
+    return verified, dropped
+
+
+COPILOT_TEMPLATE_HINTS = {
+    "story_apply": "家长点击了【🦕 趣味故事应用题（6道）】一键模板：请结合恐龙、乐高或太空冒险情境，现场原创 6 道一年级 20 以内加减法应用题（涵盖逆向求原来、排队问题、比多少、移多补少、连加连减），返回 action_type='ai_sheet'，同时配 12 道对应口算热身（arith_config）。",
+    "weak_boost": "家长点击了【🎯 薄弱点定制补差卷】一键模板：请根据 child_context 里的薄弱算式（weak_facts）和综合四大模块数据，规划一份最对症的混合巩固卷（action_type='ai_sheet'），配置最需要加强的 arith_config（12题），并原创 5 道针对性生活化变式应用题。",
+    "exam_traps": "家长点击了【🔥 考前 10 分钟易错排雷卷】一键模板：请围绕一年级期末最高频易错点（排队+1/-1、移多补少、逆向求原来、同样多反推、括号最大能填几），原创 6 道精炼排雷题（action_type='ai_sheet'），同时配置 mix20 或 unknown20 算术热身（10题）。",
+    "one_to_many": "家长点击了【🔁 一题多变 · 举一反三】一键模板：挑一个一年级经典易错母题（优先结合孩子薄弱点，默认以排队或20以内进退位逆向题为例），围绕同一组核心数量关系变出 5 道不同问法的生活变式题（顺问、反问、比多少、补全条件、两步混合），返回 action_type='ai_sheet'。",
+    "oral_chat": "家长点击了【🚗 3 分钟亲子口头思维题】一键模板：生成 6 道无需纸笔、在饭桌或车上就能随口问的趣味口头数学思维题（有趣、有画面感、20以内能心算，每题附 1 句家长引导话术），返回 action_type='oral_cards'。",
+}
+
+VALID_ARITH_STAGES = {
+    "within10", "make10", "carry20", "borrow20", "mix20", "unknown20",
+    "chain20", "compare20", "within100_1d", "within100_basic", "carry100", "borrow100", "weak",
+}
+
+
+def run_parent_copilot(
+    message: str,
+    template_id: str = "",
+    history: list[dict[str, str]] | None = None,
+    child_context: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """家长端 AI 教学助手：听懂家长一句话或一键模板，规划混合试卷 / 原创生活应用题 / 派发孩子平板练习。"""
+    clean_msg = str(message or "").strip()[:500]
+    tpl_hint = COPILOT_TEMPLATE_HINTS.get(str(template_id or "").strip(), "")
+    if not clean_msg and not tpl_hint:
+        raise ValueError("请输入想让 AI 帮忙做的事情")
+
+    ctx = child_context or {}
+    recent_hist = []
+    for turn in (history or [])[-6:]:
+        if isinstance(turn, dict):
+            role = "家长" if turn.get("role") == "user" else "AI助手"
+            txt = str(turn.get("text") or "").strip()[:200]
+            if txt:
+                recent_hist.append(f"{role}：{txt}")
+
+    system_guide = (
+        "你是「数学小飞船」家长端专属 AI 教学助手，面向小学一年级（6~8岁）家长。\n"
+        "你的职责不是空泛聊天，而是把家长的需求直接转化为可打印的 A4 混合卷、孩子平板互动练习或亲子口头题。\n"
+        "重要原则：\n"
+        "1. 一年级只用 100 以内（重点 20 以内）整数加减法，严禁出现负数、小数、乘除法或超纲奥数。\n"
+        "2. 凡是你在 ai_problems 中原创的应用题，equation 必须是严格成立的纯加减等式（如 \"8 + 7 = 15\" 或 \"14 - 6 + 3 = 11\"），且 answer_num 必须与等式右边完全一致！宁可少写 1 题也绝不能算错。\n"
+        "3. 如果家长想出定制卷/应用题/主题故事卷/薄弱补差卷/排雷卷，请返回 action_type=\"ai_sheet\"，提供 4~6 道鲜活不重样的 ai_problems，并同时配置合适的 arith_config（10~12 道本站算法精准口算热身，stage 必须是 within10/make10/carry20/borrow20/mix20/unknown20/chain20/compare20/within100_1d/within100_basic/carry100/borrow100/weak 之一）。\n"
+        "4. 如果家长明确只要标准综合模拟卷（含钟表/积木/九宫格等几何图），返回 action_type=\"print_exam\" 并填 exam_config（mode: full/num/space/logic/apply, difficulty: basic/standard/advanced/challenge）。\n"
+        "5. 如果家长明确只要纯口算题单，返回 action_type=\"print_arith\" 并填 arith_config。\n"
+        "6. 如果家长要车上/饭桌口头问答，返回 action_type=\"oral_cards\" 并给 5~6 道趣味口头题。\n"
+        "7. 如果家长只是咨询辅导方法或学情问题，返回 action_type=\"chat_only\"，给出简洁温和、可落地的 2~3 条建议。\n"
+        "8. 务必给出 3 个 10 字以内的快捷追问按钮（followups），如「换恐龙故事」「降一档难度」「再加4道排队题」。\n\n"
+        "请严格返回合法 JSON：\n"
+        "{\n"
+        "  \"reply\": \"2~4句简洁温暖的中文说明（解释方案重点，不堆砌废话）\",\n"
+        "  \"action_type\": \"ai_sheet|print_arith|print_exam|kid_practice|kid_comp|oral_cards|chat_only\",\n"
+        "  \"action_title\": \"试卷或任务标题（18字内）\",\n"
+        "  \"arith_config\": {\"stage\": \"carry20\", \"count\": 12, \"hint_mode\": \"branch-blank\"},\n"
+        "  \"exam_config\": {\"mode\": \"full\", \"difficulty\": \"standard\"},\n"
+        "  \"kid_task\": {\"target\": \"practice|comprehensive\", \"stage\": \"carry20\", \"comp_module\": \"all\", \"comp_diff\": \"standard\"},\n"
+        "  \"ai_problems\": [\n"
+        "    {\n"
+        "      \"category\": \"故事应用题\",\n"
+        "      \"prompt\": \"完整生动的题目（20~80字）\",\n"
+        "      \"equation\": \"8 + 7 = 15\",\n"
+        "      \"answer_num\": 15,\n"
+        "      \"answer_text\": \"15 块\",\n"
+        "      \"unit\": \"块\",\n"
+        "      \"explain\": \"清晰易懂的1~2句解题步骤\",\n"
+        "      \"parent_tip\": \"给家长的一句辅导提醒\",\n"
+        "      \"options\": [\"13 块\", \"14 块\", \"15 块\", \"16 块\"]\n"
+        "    }\n"
+        "  ],\n"
+        "  \"followups\": [\"换恐龙主题\", \"降一档难度\", \"加3道排队题\"]\n"
+        "}"
+    )
+
+    user_prompt = (
+        f"【孩子学情参考】{json.dumps(ctx, ensure_ascii=False)}\n"
+        + (f"【最近对话】\n" + "\n".join(recent_hist) + "\n" if recent_hist else "")
+        + (f"【触发模板说明】{tpl_hint}\n" if tpl_hint else "")
+        + f"【家长本次指令】{clean_msg or '请按模板直接生成'}"
+    )
+
+    payload = {
+        "systemInstruction": {"parts": [{"text": system_guide}]},
+        "contents": [{"parts": [{"text": user_prompt}]}],
+        "generationConfig": {
+            "responseMimeType": "application/json",
+            "temperature": 0.55,
+            "maxOutputTokens": 6144,
+        },
+    }
+
+    resp = _gemini_post_with_fallback(
+        (KID_TUTOR_MODEL, KID_TUTOR_THINKING),
+        (KID_TUTOR_FALLBACK_MODEL, KID_TUTOR_FALLBACK_THINKING),
+        payload,
+        timeout=50,
+    )
+    data = _parse_json_safe(_extract_text(resp))
+
+    valid_actions = {"ai_sheet", "print_arith", "print_exam", "kid_practice", "kid_comp", "oral_cards", "chat_only"}
+    action_type = str(data.get("action_type") or "chat_only").strip()
+    if action_type not in valid_actions:
+        action_type = "ai_sheet" if data.get("ai_problems") else "chat_only"
+
+    verified_probs, dropped = _verify_ai_problems(data.get("ai_problems"), max_count=8)
+    # 若原计划出 AI 卷但所有 AI 题都被校验剔除，安全降级为算术卷，确保零错题
+    if action_type in ("ai_sheet", "oral_cards") and not verified_probs:
+        action_type = "print_arith"
+
+    raw_ac = data.get("arith_config") if isinstance(data.get("arith_config"), dict) else {}
+    ac_stage = str(raw_ac.get("stage") or ctx.get("last_stage") or "carry20").strip()
+    if ac_stage not in VALID_ARITH_STAGES:
+        ac_stage = "carry20"
+    try:
+        ac_count = max(6, min(30, int(raw_ac.get("count") or 12)))
+    except (TypeError, ValueError):
+        ac_count = 12
+    ac_hint = str(raw_ac.get("hint_mode") or "branch-blank").strip()
+    if ac_hint not in ("branch-full", "branch-blank", "tenframe", "none"):
+        ac_hint = "branch-blank"
+
+    raw_ec = data.get("exam_config") if isinstance(data.get("exam_config"), dict) else {}
+    ec_mode = str(raw_ec.get("mode") or "full").strip()
+    if ec_mode not in ("full", "num", "space", "logic", "apply"):
+        ec_mode = "full"
+    ec_diff = str(raw_ec.get("difficulty") or "standard").strip()
+    if ec_diff not in ("basic", "standard", "advanced", "challenge"):
+        ec_diff = "standard"
+
+    raw_kt = data.get("kid_task") if isinstance(data.get("kid_task"), dict) else {}
+    kt_stage = str(raw_kt.get("stage") or ac_stage).strip()
+    if kt_stage not in VALID_ARITH_STAGES and kt_stage not in ("daily", "adaptive"):
+        kt_stage = ac_stage
+    kt_mod = str(raw_kt.get("comp_module") or (ec_mode if ec_mode != "full" else "all")).strip()
+    if kt_mod not in ("all", "num", "space", "logic", "apply"):
+        kt_mod = "all"
+    kt_diff = str(raw_kt.get("comp_diff") or "standard").strip()
+    if kt_diff not in ("basic", "standard", "advanced"):
+        kt_diff = "standard"
+
+    followups = [str(f).strip()[:20] for f in (data.get("followups") or []) if str(f).strip()][:3]
+    if not followups:
+        followups = ["换个恐龙故事", "降一档难度", "再加 3 道排队题"]
+
+    return {
+        "reply": str(data.get("reply") or "已经为你定制好这份专属练习方案啦，可以直接预览打印或一键派发给小朋友练！"),
+        "action_type": action_type,
+        "action_title": str(data.get("action_title") or "AI 定制一年级数学巩固卷")[:36],
+        "arith_config": {"stage": ac_stage, "count": ac_count, "hint_mode": ac_hint},
+        "exam_config": {"mode": ec_mode, "difficulty": ec_diff},
+        "kid_task": {
+            "target": "comprehensive" if raw_kt.get("target") == "comprehensive" else "practice",
+            "stage": kt_stage,
+            "comp_module": kt_mod,
+            "comp_diff": kt_diff,
+        },
+        "ai_problems": verified_probs,
+        "verified_count": len(verified_probs),
+        "dropped_count": dropped,
+        "followups": followups,
     }

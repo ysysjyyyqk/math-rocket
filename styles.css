@@ -7834,6 +7834,7 @@ dialog::backdrop {
 
 .comp-diff-pills {
   display: inline-flex;
+  flex-shrink: 0;
   gap: 0.35rem;
 }
 
@@ -8807,6 +8808,904 @@ dialog::backdrop {
   }
 }
 
+/* ==================== 家长端「⚡ 快捷首页」+「🤖 AI 助手」+ 折叠高级项 ==================== */
+
+.psub-btn--ai {
+  color: #165ca3;
+  font-weight: 800;
+}
+
+.psub-btn--ai.is-active {
+  background: linear-gradient(135deg, #3b82f6, #1d63ab);
+  color: #ffffff;
+  border-color: transparent;
+}
+
+.advanced-fold {
+  margin-block-start: 0.7rem;
+  border-top: 1px dashed var(--border);
+  padding-block-start: 0.65rem;
+}
+
+.advanced-fold > summary {
+  cursor: pointer;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.32rem 0.5rem;
+  border-radius: 9px;
+  background: #faf7f0;
+  border: 1px solid var(--border);
+}
+
+.advanced-fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.advanced-fold > summary::after {
+  content: "展开 ▾";
+  font-size: 0.76rem;
+  color: var(--blue);
+  font-weight: 700;
+}
+
+.advanced-fold[open] > summary::after {
+  content: "收起 ▴";
+}
+
+.advanced-fold-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-block-start: 0.75rem;
+}
+
+.fold-subhead {
+  margin: 0 0 0.4rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.fold-tip {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+  background: #faf7f0;
+  padding: 0.5rem 0.7rem;
+  border-radius: 10px;
+}
+
+/* 家长快捷首页 */
+.phome-container {
+  max-inline-size: 1120px;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+
+.phome-hero {
+  background: linear-gradient(135deg, #ffffff 0%, #fff8ef 55%, #eef6ff 100%);
+  border: 1.5px solid #e7dcc7;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.phome-hero-copy h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1.32rem;
+}
+
+.phome-hero-copy p {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--text-muted);
+}
+
+.phome-ai-quickbar {
+  display: flex;
+  gap: 0.55rem;
+  align-items: center;
+}
+
+.phome-ai-quickbar input {
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  padding: 0.55rem 0.9rem;
+  border: 1.5px solid #c5dff9;
+  border-radius: 12px;
+  background: #ffffff;
+  font-size: 0.92rem;
+}
+
+.phome-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.phome-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.phome-sec-head h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.phome-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.phome-card {
+  text-align: start;
+  border: 1.5px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.14s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.phome-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.phome-card--orange:hover { border-color: #f4a482; background: #fffaf6; }
+.phome-card--blue:hover { border-color: #93c5fd; background: #f5faff; }
+.phome-card--green:hover { border-color: #86efac; background: #f4fdf7; }
+.phome-card--amber:hover { border-color: #fcd34d; background: #fffdf2; }
+
+.phome-card-icon {
+  font-size: 1.65rem;
+  line-height: 1;
+  margin-block-end: 0.15rem;
+}
+
+.phome-card strong {
+  font-size: 1rem;
+  color: var(--text);
+}
+
+.phome-card small {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.phome-ai-tpl-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.ai-tpl-card {
+  text-align: start;
+  border: 1.5px solid #d5e6fa;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #ffffff 0%, #f6faff 100%);
+  padding: 0.85rem 0.95rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ai-tpl-card:hover {
+  transform: translateY(-2px);
+  border-color: #3b82f6;
+  box-shadow: 0 6px 18px rgb(36 120 204 / 0.12);
+}
+
+.ai-tpl-ico {
+  font-size: 1.45rem;
+  line-height: 1.1;
+  flex-shrink: 0;
+}
+
+.ai-tpl-card strong {
+  display: block;
+  font-size: 0.93rem;
+  color: #162032;
+  margin-block-end: 0.2rem;
+}
+
+.ai-tpl-card small {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  line-height: 1.42;
+}
+
+.phome-tools-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.85rem 1.05rem;
+}
+
+.phome-tools-lbl {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.phome-tools-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+/* 家长端独立 🤖 AI 助手工作台 */
+.pai-workspace {
+  display: grid;
+  grid-template-columns: minmax(340px, 460px) minmax(0, 1fr);
+  gap: 1.15rem;
+  align-items: start;
+}
+
+.pai-chat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  block-size: calc(100dvh - 155px);
+  min-block-size: 520px;
+  max-block-size: 820px;
+  position: sticky;
+  inset-block-start: 112px;
+}
+
+.pai-chat-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.pai-chat-head .btn,
+.pai-input-bar .btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.pai-chat-head h2 {
+  margin: 0 0 0.2rem;
+  font-size: 1.12rem;
+}
+
+.pai-chat-head p {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.pai-tpl-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.pai-messages {
+  flex: 1 1 0;
+  min-block-size: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding: 0.55rem;
+  background: #faf7f0;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+}
+
+.pai-msg {
+  display: flex;
+}
+
+.pai-msg--user {
+  justify-content: flex-end;
+}
+
+.pai-msg--ai {
+  justify-content: flex-start;
+}
+
+.pai-bubble {
+  max-inline-size: 92%;
+  padding: 0.65rem 0.85rem;
+  border-radius: 14px;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.pai-msg--user .pai-bubble {
+  background: linear-gradient(135deg, #3b82f6, #1d63ab);
+  color: #ffffff;
+  border-bottom-right-radius: 4px;
+}
+
+.pai-msg--ai .pai-bubble {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  color: var(--text);
+  border-bottom-left-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.pai-reply-txt {
+  margin: 0;
+}
+
+.pai-action-card {
+  background: #f5faff;
+  border: 1.5px solid #bfdbfe;
+  border-radius: 12px;
+  padding: 0.65rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.pai-ac-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+}
+
+.pai-ac-meta {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.pai-ac-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.pai-followups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.pai-followups .chip-btn {
+  font-size: 0.76rem;
+  padding: 0.24rem 0.55rem;
+  min-block-size: 30px;
+}
+
+.pai-input-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.pai-input-bar input {
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: 42px;
+  padding: 0.45rem 0.75rem;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 10px;
+  font-size: 0.88rem;
+}
+
+.pai-empty-preview {
+  text-align: center;
+  padding: 2.6rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.pai-empty-icon {
+  font-size: 2.6rem;
+}
+
+.pai-empty-preview h3 {
+  margin: 0;
+}
+
+.pai-empty-preview p {
+  margin: 0;
+  max-inline-size: 460px;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.pai-empty-ctas {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.55rem;
+  margin-block-start: 0.35rem;
+}
+
+/* AI 定制 A4 混合卷打印排版 */
+.ai-sheet-wrapper .exam-head-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-block-end: 0.35rem;
+}
+
+.pai-a4-word-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.pai-a4-word-item {
+  border: 1px solid #d7dee8;
+  border-radius: 8px;
+  padding: 0.55rem 0.75rem;
+  break-inside: avoid;
+}
+
+.pai-a4-q {
+  font-size: 0.95rem;
+  line-height: 1.55;
+  color: #111827;
+  margin-block-end: 0.55rem;
+}
+
+.pai-a4-cat {
+  color: #1d63ab;
+  font-weight: 700;
+  font-size: 0.85rem;
+  margin-inline-end: 0.25rem;
+}
+
+.pai-a4-workline {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.88rem;
+  color: #374151;
+  padding-block-start: 0.45rem;
+}
+
+.pai-ans-arith-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.35rem 0.6rem;
+  font-size: 0.84rem;
+}
+
+/* 口头思维问答卡 */
+.pai-oral-deck {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.pai-oral-head h3 {
+  margin: 0 0 0.25rem;
+}
+
+.pai-oral-head p {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--text-muted);
+}
+
+.pai-oral-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.pai-oral-q {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 700;
+  line-height: 1.55;
+}
+
+.pai-oral-ans summary {
+  cursor: pointer;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--blue);
+}
+
+.pai-oral-ans-body {
+  margin-block-start: 0.45rem;
+  padding: 0.6rem 0.75rem;
+  background: #fffbeb;
+  border-radius: 10px;
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+
+.pai-oral-ans-body p {
+  margin: 0.2rem 0;
+}
+
+@media (max-width: 1024px) {
+  .phome-quick-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .phome-ai-tpl-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pai-workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .pai-chat-card {
+    position: static;
+    block-size: auto;
+    min-block-size: 420px;
+    max-block-size: 620px;
+  }
+}
+
+@media (max-width: 640px) {
+  .phome-quick-grid,
+  .phome-ai-tpl-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .phome-ai-quickbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+/* ==================== 视图 3C：儿童端「🧩 综合练习」全分辨率一屏自适应 ==================== */
+
+body.view-comprehensive {
+  block-size: 100dvh;
+  max-block-size: 100dvh;
+  overflow: clip;
+}
+
+body.view-comprehensive .app-footer {
+  display: none;
+}
+
+body.view-comprehensive .app-main {
+  flex: 1 1 0;
+  min-block-size: 0;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(0.3rem, 1dvh, 0.8rem) clamp(0.45rem, 1.4vw, 1.1rem);
+}
+
+body.view-comprehensive #panel-comprehensive:not([hidden]) {
+  flex: 1 1 0;
+  min-block-size: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+body.view-comprehensive .comp-container {
+  inline-size: 100%;
+  max-inline-size: 1040px;
+  flex: 1 1 0;
+  min-block-size: 0;
+  gap: clamp(0.35rem, 0.9dvh, 0.7rem);
+}
+
+@media (min-width: 900px) {
+  body.view-comprehensive .comp-header-bar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  body.view-comprehensive .comp-mod-tabs {
+    flex-wrap: nowrap;
+  }
+
+  body.view-comprehensive .comp-mod-btn {
+    padding: 0.36rem 0.72rem;
+    font-size: 0.84rem;
+    min-block-size: 36px;
+  }
+
+  body.view-comprehensive .comp-sub-controls {
+    flex-wrap: nowrap;
+  }
+}
+
+body.view-comprehensive .comp-arena-card {
+  flex: 1 1 0;
+  min-block-size: 0;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(0.55rem, 1.4dvh, 1rem) clamp(0.65rem, 1.8vw, 1.25rem);
+  overflow: hidden;
+}
+
+body.view-comprehensive .comp-question-stage {
+  flex: 1 1 0;
+  min-block-size: 0;
+  justify-content: space-evenly;
+  gap: clamp(0.35rem, 1.1dvh, 0.85rem);
+  margin-block-start: clamp(0.35rem, 1dvh, 0.75rem);
+  overflow: hidden;
+}
+
+body.view-comprehensive .comp-question-stage:has(#comp-coach-box:not([hidden])) {
+  justify-content: flex-start;
+  overflow-y: auto;
+  padding-inline-end: 2px;
+}
+
+body.view-comprehensive .comp-prompt-bar {
+  padding: clamp(0.45rem, 1.1dvh, 0.75rem) clamp(0.65rem, 1.4vw, 0.95rem);
+  align-items: center;
+  flex-shrink: 0;
+}
+
+body.view-comprehensive .comp-q-prompt {
+  font-size: clamp(0.92rem, min(3.4vw, 2.5dvh), 1.16rem);
+  line-height: 1.38;
+}
+
+body.view-comprehensive .comp-q-visual {
+  flex: 0 1 auto;
+  min-block-size: 0;
+  padding: clamp(0.1rem, 0.5dvh, 0.35rem) 0;
+}
+
+body.view-comprehensive .comp-q-visual svg {
+  max-block-size: clamp(68px, 23dvh, 195px);
+  inline-size: auto;
+  max-inline-size: 100%;
+}
+
+body.view-comprehensive .comp-tap-grid {
+  grid-template-columns: repeat(3, clamp(46px, 9.5dvh, 76px));
+  grid-template-rows: repeat(3, clamp(46px, 9.5dvh, 76px));
+  gap: 5px;
+  padding: 6px;
+}
+
+body.view-comprehensive .comp-grid-cell {
+  font-size: clamp(1.3rem, 3.2dvh, 1.85rem);
+}
+
+body.view-comprehensive .comp-big-eq {
+  font-size: clamp(1.3rem, 3.6dvh, 1.9rem);
+  padding: clamp(0.32rem, 0.9dvh, 0.55rem) clamp(0.75rem, 2vw, 1.2rem);
+}
+
+body.view-comprehensive .comp-eq-blank {
+  inline-size: clamp(34px, 5.5dvh, 44px);
+  block-size: clamp(34px, 5.5dvh, 44px);
+}
+
+body.view-comprehensive .comp-opt-btn {
+  min-block-size: clamp(42px, 7.6dvh, 62px);
+  padding: clamp(0.38rem, 1dvh, 0.75rem) 0.55rem;
+}
+
+body.view-comprehensive .comp-opt-btn svg {
+  max-block-size: clamp(34px, 7dvh, 58px);
+  inline-size: auto;
+}
+
+body.view-comprehensive .comp-opt-lbl {
+  font-size: clamp(0.88rem, 2.2dvh, 1.06rem);
+}
+
+body.view-comprehensive .comp-feedback:empty {
+  display: none;
+}
+
+body.view-comprehensive .comp-action-bar {
+  flex-shrink: 0;
+}
+
+body.view-comprehensive .comp-action-bar .btn {
+  min-block-size: clamp(36px, 5.6dvh, 44px);
+  padding: 0.34rem 0.9rem;
+  font-size: clamp(0.82rem, 2dvh, 0.94rem);
+}
+
+/* 手机竖屏（含 360x520 / 390x580 矮竖屏）：预留底部 Tab 栏并紧凑排布，零上下滚动 */
+@media (max-width: 639px) and (orientation: portrait) {
+  body.view-comprehensive .app-main {
+    padding: 0.24rem 0.4rem calc(56px + env(safe-area-inset-bottom, 0px));
+  }
+
+  body.view-comprehensive .comp-header-bar {
+    gap: 0.26rem;
+  }
+
+  body.view-comprehensive .comp-mod-btn {
+    padding: 0.26rem 0.58rem;
+    font-size: 0.76rem;
+    min-block-size: 30px;
+  }
+
+  body.view-comprehensive .comp-sub-controls {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 0.26rem;
+  }
+
+  body.view-comprehensive .comp-sub-controls::-webkit-scrollbar {
+    display: none;
+  }
+
+  body.view-comprehensive .comp-sub-controls .chip-btn,
+  body.view-comprehensive .comp-sub-controls .btn-sm {
+    flex-shrink: 0;
+    padding: 0.22rem 0.48rem;
+    font-size: 0.72rem;
+    min-block-size: 28px;
+  }
+
+  body.view-comprehensive .comp-arena-card .quiz-progress-bar {
+    display: none;
+  }
+
+  body.view-comprehensive .comp-arena-card {
+    padding: 0.45rem 0.52rem 0.5rem;
+    border-radius: 14px;
+  }
+
+  body.view-comprehensive .comp-opt-grid {
+    gap: 0.45rem;
+  }
+
+  @media (max-height: 620px) {
+    body.view-comprehensive .comp-q-visual svg {
+      max-block-size: 16dvh;
+    }
+
+    body.view-comprehensive .comp-tap-grid {
+      grid-template-columns: repeat(3, 42px);
+      grid-template-rows: repeat(3, 42px);
+      gap: 4px;
+      padding: 4px;
+    }
+
+    body.view-comprehensive .comp-opt-btn {
+      min-block-size: 38px;
+      padding: 0.28rem 0.4rem;
+    }
+
+    body.view-comprehensive .comp-action-bar .btn {
+      min-block-size: 32px;
+      padding: 0.24rem 0.75rem;
+    }
+  }
+}
+
+/* 矮横屏手机（如 844x390 / 667x375）：综合练习自动切为左右双栏舞台，一屏看完零滚动 */
+@media (max-height: 520px) and (orientation: landscape) {
+  body.view-comprehensive .app-main {
+    padding: 0.22rem 0.5rem;
+  }
+
+  body.view-comprehensive .comp-header-bar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.35rem;
+  }
+
+  body.view-comprehensive .comp-mod-tabs,
+  body.view-comprehensive .comp-sub-controls {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 0.25rem;
+  }
+
+  body.view-comprehensive .comp-mod-btn,
+  body.view-comprehensive .comp-sub-controls .chip-btn,
+  body.view-comprehensive .comp-sub-controls .btn-sm {
+    flex-shrink: 0;
+    padding: 0.18rem 0.48rem;
+    font-size: 0.72rem;
+    min-block-size: 26px;
+  }
+
+  body.view-comprehensive .comp-arena-card {
+    padding: 0.38rem 0.65rem;
+  }
+
+  body.view-comprehensive .comp-arena-card .quiz-progress-bar {
+    display: none;
+  }
+
+  body.view-comprehensive .comp-question-stage:not(:has(#comp-coach-box:not([hidden]))) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    grid-template-rows: auto 1fr auto;
+    column-gap: 0.75rem;
+    row-gap: 0.35rem;
+    align-items: center;
+    margin-block-start: 0.3rem;
+  }
+
+  body.view-comprehensive .comp-question-stage:not(:has(#comp-coach-box:not([hidden]))) .comp-prompt-bar {
+    grid-column: 1;
+    grid-row: 1;
+    padding: 0.32rem 0.55rem;
+  }
+
+  body.view-comprehensive .comp-question-stage:not(:has(#comp-coach-box:not([hidden]))) .comp-q-visual {
+    grid-column: 1;
+    grid-row: 2 / span 2;
+  }
+
+  body.view-comprehensive .comp-question-stage:not(:has(#comp-coach-box:not([hidden]))) .comp-options {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  body.view-comprehensive .comp-question-stage:not(:has(#comp-coach-box:not([hidden]))) .comp-action-bar {
+    grid-column: 2;
+    grid-row: 3;
+  }
+
+  body.view-comprehensive .comp-opt-grid,
+  body.view-comprehensive .comp-opt-grid.cols-3,
+  body.view-comprehensive .comp-opt-grid.cols-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.38rem;
+  }
+
+  body.view-comprehensive .comp-opt-btn {
+    min-block-size: 40px;
+    padding: 0.25rem 0.4rem;
+  }
+
+  body.view-comprehensive .comp-q-visual svg {
+    max-block-size: 132px;
+  }
+
+  body.view-comprehensive .comp-tap-grid {
+    grid-template-columns: repeat(3, 46px);
+    grid-template-rows: repeat(3, 46px);
+    gap: 4px;
+    padding: 4px;
+  }
+}
+
 /* ==================== 精准 A4 打印样式 (@media print) ==================== */
 
 @page {
@@ -8841,20 +9740,31 @@ dialog::backdrop {
   #panel-diagnosis,
   #panel-reminder,
   #panel-exam,
+  #panel-parent-home,
+  #panel-parent-ai,
   #parent-subnav {
     display: none !important;
   }
 
-  /* 默认打印口算题单；处于综合试卷打印模式时只打印综合试卷 */
+  /* 默认打印口算题单；处于综合试卷或 AI 定制卷打印模式时只打印对应卷 */
   #panel-print {
     display: block !important;
   }
 
-  body.print-target-exam #panel-print {
+  body.print-target-exam #panel-print,
+  body.print-target-ai #panel-print {
     display: none !important;
   }
 
   body.print-target-exam #panel-exam {
+    display: block !important;
+  }
+
+  body.print-target-ai #panel-parent-ai {
+    display: block !important;
+  }
+
+  body.print-target-ai .pai-workspace {
     display: block !important;
   }
 

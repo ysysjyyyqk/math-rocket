@@ -189,6 +189,29 @@ AUDIT_JS = """(() => {
 })()"""
 
 
+COMP_AUDIT_JS = """(() => {
+  const r = el => el ? el.getBoundingClientRect() : null;
+  const card = r(document.querySelector('.comp-arena-card'));
+  const prompt = r(document.querySelector('#comp-q-prompt'));
+  const actionBar = r(document.querySelector('.comp-action-bar'));
+  const opts = [...document.querySelectorAll('#comp-options .comp-opt-btn')].map(el => el.getBoundingClientRect());
+  const grid = r(document.querySelector('.comp-tap-grid'));
+  const bodyBg = getComputedStyle(document.body).backgroundColor;
+  const anyOptClipped = opts.some(o => o.bottom > card.bottom + 2 || o.right > card.right + 2);
+  const gridClipped = grid ? (grid.bottom > card.bottom + 2 || grid.right > card.right + 2) : false;
+  return {
+    vw: window.innerWidth,
+    vh: window.innerHeight,
+    sw: document.documentElement.scrollWidth,
+    sh: document.documentElement.scrollHeight,
+    bodyBg,
+    promptClipped: prompt ? (prompt.top < card.top - 1) : false,
+    actionClipped: actionBar ? (actionBar.bottom > card.bottom + 2) : false,
+    anyOptClipped,
+    gridClipped,
+  };
+})()"""
+
 SCENARIOS = [
     # (name, width, height, mobile, click_hint, dark_mode)
     ("mobile_390x580_clean", 390, 580, True, False, False),
@@ -197,6 +220,17 @@ SCENARIOS = [
     ("mobile_844x390_landscape_hint", 844, 390, True, True, True),
     ("tablet_1280x720_landscape_hint", 1280, 720, True, True, True),
     ("tablet_720x1280_portrait_hint", 720, 1280, True, True, False),
+    ("desktop_1440x900_hint", 1440, 900, False, True, False),
+]
+
+COMP_SCENARIOS = [
+    ("comp_mobile_390x844_portrait", 390, 844, True),
+    ("comp_mobile_390x580_short", 390, 580, True),
+    ("comp_mobile_360x520_tiny", 360, 520, True),
+    ("comp_mobile_844x390_landscape", 844, 390, True),
+    ("comp_tablet_1280x720_landscape", 1280, 720, True),
+    ("comp_tablet_720x1280_portrait", 720, 1280, True),
+    ("comp_desktop_1440x900", 1440, 900, False),
 ]
 
 
@@ -304,6 +338,51 @@ def main() -> int:
             if errs:
                 failures.append(f"{name}: {', '.join(errs)}")
 
+        print(f"[UI-GATE] 开始「🧩 综合练习」多端横竖屏一屏零滚动验收...")
+        for name, w, h, mobile in COMP_SCENARIOS:
+            cdp.console_errors.clear()
+            cdp.call(
+                "Emulation.setDeviceMetricsOverride",
+                {"width": w, "height": h, "deviceScaleFactor": 2, "mobile": mobile},
+            )
+            cdp.call("Emulation.setTouchEmulationEnabled", {"enabled": mobile})
+            cdp.call(
+                "Emulation.setEmulatedMedia",
+                {"features": [{"name": "prefers-color-scheme", "value": "light"}]},
+            )
+            cdp.call("Page.navigate", {"url": base_url})
+            time.sleep(0.65)
+            cdp.call("Runtime.evaluate", {"expression": "document.querySelector('[data-tab=\"comprehensive\"]').click()"})
+            time.sleep(0.25)
+
+            res = cdp.call("Runtime.evaluate", {"returnByValue": True, "expression": COMP_AUDIT_JS})
+            m = res["result"]["value"]
+
+            shot = cdp.call("Page.captureScreenshot", {"format": "png"})
+            (OUT_DIR / f"{name}.png").write_bytes(base64.b64decode(shot["data"]))
+
+            errs: list[str] = []
+            if m["sw"] > m["vw"]:
+                errs.append(f"横向溢出({m['sw']}>{m['vw']})")
+            if m["sh"] > m["vh"]:
+                errs.append(f"纵向溢出({m['sh']}>{m['vh']})")
+            if m["promptClipped"]:
+                errs.append("题目被顶部裁切")
+            if m["anyOptClipped"] or m["gridClipped"]:
+                errs.append("选项或九宫格被底部裁切")
+            if m["actionClipped"]:
+                errs.append("底部操作按钮被裁切")
+            if cdp.console_errors:
+                errs.append(f"JS异常({'; '.join(cdp.console_errors)})")
+
+            status = "PASS" if not errs else "FAIL"
+            print(
+                f"  [{status}] {name:30s} {w}x{h} | sw={m['sw']}/{m['vw']} sh={m['sh']}/{m['vh']}"
+                + (f" | 原因: {', '.join(errs)}" if errs else "")
+            )
+            if errs:
+                failures.append(f"{name}: {', '.join(errs)}")
+
         cdp.close()
     finally:
         chrome.terminate()
@@ -317,7 +396,7 @@ def main() -> int:
         print("\n[UI-GATE] 验收未通过，已拦截发布！", file=sys.stderr)
         return 1
 
-    print("\n[UI-GATE] 全部 6 组真机视口 & 深色模式验收通过！可以正式发布。")
+    print(f"\n[UI-GATE] 全部 {len(SCENARIOS) + len(COMP_SCENARIOS)} 组真机视口（算术 + 综合 + 深色模式）一屏零滚动验收通过！可以正式发布。")
     return 0
 
 

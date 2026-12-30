@@ -135,20 +135,22 @@
 
   /* ==================== 顶部导航（小朋友空间 vs 家长区双视角） ==================== */
 
-  const PARENT_TABS = new Set(['print', 'exam', 'diagnosis', 'reminder']);
-  let lastParentTab = 'print';
+  const PARENT_TABS = new Set(['parent-home', 'parent-ai', 'print', 'exam', 'diagnosis', 'reminder']);
+  let lastParentTab = 'parent-home';
 
   function switchTab(tabName) {
     let target = tabName;
     if (target === 'parent') {
-      target = lastParentTab || 'print';
+      target = lastParentTab || 'parent-home';
     }
     const isParent = PARENT_TABS.has(target);
     if (isParent) lastParentTab = target;
 
     document.body.classList.toggle('view-practice', target === 'practice');
+    document.body.classList.toggle('view-comprehensive', target === 'comprehensive');
     document.body.classList.toggle('is-parent-mode', isParent);
     document.body.classList.toggle('print-target-exam', target === 'exam');
+    document.body.classList.toggle('print-target-ai', target === 'parent-ai');
     if (target !== 'practice') {
       setKidFocusMode(false);
     } else {
@@ -157,6 +159,9 @@
 
     const parentNav = $('#parent-subnav');
     if (parentNav) parentNav.hidden = !isParent;
+
+    const goAiBtn = $('#btn-parent-go-ai');
+    if (goAiBtn) goAiBtn.hidden = !isParent || target === 'parent-ai';
 
     $$('.tab-btn').forEach((btn) => {
       const active = isParent ? (btn.dataset.tab === 'parent') : (btn.dataset.tab === target);
@@ -178,6 +183,10 @@
 
     if (target === 'cabin') {
       renderCabinView();
+    } else if (target === 'parent-home') {
+      renderParentHome();
+    } else if (target === 'parent-ai') {
+      ensureParentAiWelcome();
     } else if (target === 'exam') {
       if (!currentExamData) regenerateExamPaper();
       else renderExamPaper();
@@ -597,6 +606,7 @@
     }
     updateHeaderStats();
     document.body.classList.remove('print-target-exam');
+    document.body.classList.remove('print-target-ai');
     window.print();
   }
 
@@ -947,6 +957,512 @@
     } finally {
       hideAiWaitOverlay();
       if (btn) btn.disabled = false;
+    }
+  }
+
+  /* ==================== 家长端「⚡ 快捷首页」与独立「🤖 AI 助手」 ==================== */
+
+  const parentAi = {
+    history: [], // [{ role: 'user'|'ai', text }]
+    busy: false,
+    latestPayload: null,
+    latestArithProblems: [],
+    showAnswer: true,
+    welcomed: false,
+  };
+
+  const AI_TPL_LABELS = {
+    story_apply: '🦕 生成趣味故事应用题（6道 + 12道口算热身）',
+    weak_boost: '🎯 按当前薄弱点生成定制补差卷',
+    exam_traps: '🔥 生成考前 10 分钟易错排雷卷',
+    one_to_many: '🔁 生成「一题多变」举一反三专项卷',
+    oral_chat: '🚗 生成 3 分钟亲子口头思维题（免打印）',
+  };
+
+  function renderParentHome() {
+    const stageMeta = (MathEngine.STAGE_META && MathEngine.STAGE_META[state.lastStage || 'carry20']) || { title: '20以内进位加' };
+    const weakList = MathEngine.getWeakAndSlowFacts(state);
+    const todayProg = MathEngine.getTodayGoalProgress(state);
+    const sumEl = $('#phome-status-summary');
+    if (sumEl) {
+      const child = state.childName ? `${state.childName}` : '小朋友';
+      sumEl.textContent = `${child}今日已完成 ${todayProg.online} 题 · 连续打卡 ${MathEngine.getStreakDays(state)} 天 · 已识别 ${weakList.length} 道需加强算式。点下方卡片即可 1 秒出卷！`;
+    }
+    const dailyDesc = $('#phome-daily-arith-desc');
+    if (dailyDesc) {
+      const stgLabel = stageMeta.shortName || stageMeta.name || '20以内进位加';
+      dailyDesc.textContent = `按当前「${stgLabel}」+ 薄弱题，1 秒生成 18 题填空引导 A4 卷`;
+    }
+    const weakDesc = $('#phome-weak-desc');
+    if (weakDesc) {
+      weakDesc.textContent = weakList.length > 0
+        ? `已发现 ${weakList.length} 道慢题/错题（如 ${weakList.slice(0, 2).map((w) => w.id).join('、')}），一键生成举一反三巩固卷`
+        : '自动精选一年级高频进退位易错算式，生成针对性巩固题单';
+    }
+  }
+
+  function runParentQuickAction(actionKey) {
+    if (actionKey === 'daily-arith') {
+      const stg = state.lastStage && MathEngine.STAGE_META[state.lastStage] ? state.lastStage : 'carry20';
+      printConfig.stage = stg;
+      printConfig.hintMode = 'branch-blank';
+      printConfig.count = 18;
+      printConfig.cols = 3;
+      printConfig.copies = 1;
+      printConfig.boostWeak = true;
+      $$('#panel-print .stage-chip').forEach((c) => c.classList.toggle('is-selected', c.dataset.stage === stg));
+      const rBlank = $('input[name="hint-mode"][value="branch-blank"]');
+      if (rBlank) {
+        rBlank.checked = true;
+        $$('.hint-mode-list .radio-card').forEach((card) => card.classList.toggle('is-checked', card.contains(rBlank)));
+      }
+      if ($('#select-count')) $('#select-count').value = '18';
+      if ($('#select-cols')) $('#select-cols').value = '3';
+      syncPrintSubOptions();
+      regeneratePrintSheet();
+      switchTab('print');
+    } else if (actionKey === 'standard-exam') {
+      examConfig.mode = 'full';
+      examConfig.difficulty = 'standard';
+      examConfig.showAnswerKey = true;
+      if ($('#exam-select-mode')) $('#exam-select-mode').value = 'full';
+      const rStd = $('input[name="exam-difficulty"][value="standard"]');
+      if (rStd) {
+        rStd.checked = true;
+        $$('#panel-exam .hint-mode-list .radio-card').forEach((c) => c.classList.toggle('is-checked', c.contains(rStd)));
+      }
+      regenerateExamPaper();
+      switchTab('exam');
+    } else if (actionKey === 'weak-arith') {
+      printConfig.stage = 'weak';
+      printConfig.hintMode = 'branch-blank';
+      printConfig.count = 18;
+      printConfig.cols = 3;
+      $$('#panel-print .stage-chip').forEach((c) => c.classList.toggle('is-selected', c.dataset.stage === 'weak'));
+      syncPrintSubOptions();
+      regeneratePrintSheet();
+      switchTab('print');
+    } else if (actionKey === 'open-diagnosis') {
+      switchTab('diagnosis');
+    }
+  }
+
+  function ensureParentAiWelcome() {
+    if (parentAi.welcomed) return;
+    parentAi.welcomed = true;
+    const box = $('#pai-messages');
+    if (!box) return;
+    box.innerHTML = '';
+    appendParentAiBubble('ai', {
+      reply: '你好！我是数学小飞船 AI 教学助手。直接点上方一键模板，或者发一句话告诉我需求（比如「明天考钟表和 20 以内退位减，出 15 分钟恐龙故事巩固卷」），我会调度精准引擎 + 现编应用题（自动验算答案），生成可打印 A4 卷或直接派发给孩子平板练！',
+      followups: ['🦕 恐龙故事应用题卷', '🎯 按薄弱点出巩固卷', '🚗 车上口头思维题'],
+    });
+  }
+
+  function appendParentAiBubble(role, payload) {
+    const box = $('#pai-messages');
+    if (!box) return;
+    const msgEl = document.createElement('div');
+    msgEl.className = `pai-msg pai-msg--${role}`;
+
+    if (role === 'user') {
+      msgEl.innerHTML = `<div class="pai-bubble">${escHtml(payload.text || '')}</div>`;
+    } else {
+      const hasSheet = payload.action_type === 'ai_sheet' && Array.isArray(payload.ai_problems) && payload.ai_problems.length > 0;
+      const hasOral = payload.action_type === 'oral_cards' && Array.isArray(payload.ai_problems) && payload.ai_problems.length > 0;
+      const hasDispatchable = Array.isArray(payload.ai_problems) && payload.ai_problems.some((p) => Array.isArray(p.options) && p.options.length >= 2);
+
+      let actionCardHtml = '';
+      if (hasSheet) {
+        const arithCnt = (payload.arith_config && payload.arith_config.count) || 12;
+        actionCardHtml = `
+          <div class="pai-action-card">
+            <div class="pai-ac-head">
+              <strong>📄 ${escHtml(payload.action_title || 'AI 定制混合巩固卷')}</strong>
+              <span class="tag tag-green">✅ 答案已硬校验</span>
+            </div>
+            <p class="pai-ac-meta">包含：${arithCnt} 道精准口算热身 + ${payload.ai_problems.length} 道 AI 鲜活情境应用题（右侧已生成 A4 预览）</p>
+            <div class="pai-ac-btns">
+              <button type="button" class="btn btn-sm btn-primary" data-pai-exec="print-ai">🖨️ 立即打印 A4 卷</button>
+              ${hasDispatchable ? '<button type="button" class="btn btn-sm btn-accent" data-pai-exec="dispatch-kid">🚀 派给孩子平板做</button>' : ''}
+            </div>
+          </div>
+        `;
+      } else if (hasOral) {
+        actionCardHtml = `
+          <div class="pai-action-card">
+            <div class="pai-ac-head">
+              <strong>🚗 ${escHtml(payload.action_title || '亲子口头思维问答卡')}</strong>
+              <span class="tag tag-blue">免打印 · ${payload.ai_problems.length} 题</span>
+            </div>
+            <p class="pai-ac-meta">右侧已展开问答卡片（附家长引导话术），直接拿着手机就能随口和孩子互动！</p>
+          </div>
+        `;
+      } else if (payload.action_type === 'print_arith') {
+        const stg = (payload.arith_config && payload.arith_config.stage) || 'carry20';
+        actionCardHtml = `
+          <div class="pai-action-card">
+            <strong>🖨️ ${escHtml(payload.action_title || '定制口算题单')}</strong>
+            <div class="pai-ac-btns">
+              <button type="button" class="btn btn-sm btn-primary" data-pai-exec="open-arith" data-stage="${escHtml(stg)}">🖨️ 打开并打印口算题单</button>
+              <button type="button" class="btn btn-sm btn-accent" data-pai-exec="go-kid-arith" data-stage="${escHtml(stg)}">⚡ 让孩子平板直接练</button>
+            </div>
+          </div>
+        `;
+      } else if (payload.action_type === 'print_exam' || payload.action_type === 'kid_comp') {
+        const mod = (payload.exam_config && payload.exam_config.mode) || 'full';
+        const diff = (payload.exam_config && payload.exam_config.difficulty) || 'standard';
+        actionCardHtml = `
+          <div class="pai-action-card">
+            <strong>📝 ${escHtml(payload.action_title || '综合思维专项方案')}</strong>
+            <div class="pai-ac-btns">
+              <button type="button" class="btn btn-sm btn-primary" data-pai-exec="open-exam" data-mode="${escHtml(mod)}" data-diff="${escHtml(diff)}">📝 生成对应 A4 综合卷</button>
+              <button type="button" class="btn btn-sm btn-accent" data-pai-exec="go-kid-comp" data-mode="${escHtml(mod === 'full' ? 'all' : mod)}">🧩 派发孩子综合闯关</button>
+            </div>
+          </div>
+        `;
+      } else if (payload.action_type === 'kid_practice') {
+        const stg = (payload.kid_task && payload.kid_task.stage) || 'carry20';
+        actionCardHtml = `
+          <div class="pai-action-card">
+            <strong>⚡ ${escHtml(payload.action_title || '平板口算闯关方案')}</strong>
+            <div class="pai-ac-btns">
+              <button type="button" class="btn btn-sm btn-primary" data-pai-exec="go-kid-arith" data-stage="${escHtml(stg)}">🚀 立即切换孩子平板闯关</button>
+            </div>
+          </div>
+        `;
+      }
+
+      const followupsHtml = Array.isArray(payload.followups) && payload.followups.length > 0
+        ? `<div class="pai-followups">${payload.followups.map((f) => `<button type="button" class="chip-btn" data-pai-followup="${escHtml(f)}">${escHtml(f)}</button>`).join('')}</div>`
+        : '';
+
+      msgEl.innerHTML = `
+        <div class="pai-bubble">
+          <p class="pai-reply-txt">${escHtml(payload.reply || '')}</p>
+          ${actionCardHtml}
+          ${followupsHtml}
+        </div>
+      `;
+    }
+
+    box.appendChild(msgEl);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function renderAiCustomPreview() {
+    const wrapper = $('#ai-sheet-wrapper');
+    const metaEl = $('#pai-preview-meta');
+    const dispatchBtn = $('#btn-pai-dispatch-kid');
+    const toggleAnsBtn = $('#btn-pai-toggle-ans');
+    const printBtn = $('#btn-pai-print');
+    if (!wrapper || !parentAi.latestPayload) return;
+
+    const data = parentAi.latestPayload;
+    const probs = data.ai_problems || [];
+    const hasDispatchable = probs.some((p) => Array.isArray(p.options) && p.options.length >= 2);
+    if (dispatchBtn) dispatchBtn.hidden = !hasDispatchable;
+
+    if (data.action_type === 'oral_cards') {
+      if (toggleAnsBtn) toggleAnsBtn.hidden = true;
+      if (printBtn) printBtn.hidden = true;
+      if (metaEl) metaEl.textContent = `🚗 亲子口头思维卡 · ${probs.length} 道题（免打印，随时随口问）`;
+      wrapper.innerHTML = `
+        <div class="pai-oral-deck">
+          <div class="pai-oral-head">
+            <h3>🚗 ${escHtml(data.action_title || '3 分钟亲子口头思维题')}</h3>
+            <p>不需要纸笔，念给小朋友听，再点每张卡片看参考答案与家长引导话术：</p>
+          </div>
+          ${probs.map((p, idx) => `
+            <div class="card pai-oral-card">
+              <div class="pai-oral-top">
+                <span class="tag tag-blue">第 ${idx + 1} 题 · ${escHtml(p.category || '思维问答')}</span>
+              </div>
+              <p class="pai-oral-q">${escHtml(p.prompt)}</p>
+              <details class="pai-oral-ans">
+                <summary>👁️ 查看答案与引导话术</summary>
+                <div class="pai-oral-ans-body">
+                  <p><strong>参考答案：</strong>${escHtml(p.answer_text || '')}${p.equation ? `（<code>${escHtml(p.equation)}</code>）` : ''}</p>
+                  <p><strong>怎么讲给孩子听：</strong>${escHtml(p.explain || '')}</p>
+                  ${p.parent_tip ? `<p><strong>家长小贴士：</strong>${escHtml(p.parent_tip)}</p>` : ''}
+                </div>
+              </details>
+            </div>
+          `).join('')}
+        </div>
+      `;
+      return;
+    }
+
+    // AI 混合定制 A4 打印卷（第一大题：程序精准算术热身；第二大题：Gemini 4 现编且经算式硬校验的情境应用题）
+    const arithProbs = parentAi.latestArithProblems || [];
+    const childName = (state.childName || '').trim();
+    const today = MathEngine.getTodayStr();
+    const title = data.action_title || '一年级数学 · AI 定制巩固卷';
+    if (toggleAnsBtn) toggleAnsBtn.hidden = false;
+    if (printBtn) printBtn.hidden = false;
+    const ansLbl = $('#pai-toggle-ans-lbl');
+    if (ansLbl) ansLbl.textContent = parentAi.showAnswer ? '隐藏答案页' : '显示答案页';
+    if (metaEl) metaEl.textContent = `A4 混合定制卷预览 · ${arithProbs.length} 道精准口算 + ${probs.length} 道 AI 情境题`;
+
+    const arithHtml = arithProbs.length > 0
+      ? `
+        <div class="ex-section">
+          <div class="ex-sec-title">一、算术精准热身（共 ${arithProbs.length} 题，要求又快又准！）</div>
+          <div class="ex-oral-grid">
+            ${arithProbs.map((p) => {
+              const expr = p.kind === 'make10-blank'
+                ? `${p.a} + (　) = 10`
+                : (p.kind === 'unknown-add-right' ? `${p.a} + (　) = ${p.b}`
+                  : (p.kind === 'unknown-sub-right' ? `${p.a} − (　) = ${p.b}`
+                    : `${p.a} ${p.op === '-' ? '−' : '+'} ${p.b} = `));
+              return `<div class="ex-oral-item">${escHtml(expr)}<span class="ex-oral-line"></span></div>`;
+            }).join('')}
+          </div>
+        </div>
+      `
+      : '';
+
+    const wordHtml = `
+      <div class="ex-section">
+        <div class="ex-sec-title">${arithProbs.length > 0 ? '二' : '一'}、趣味情境解决问题（共 ${probs.length} 题，先圈数字再列算式）</div>
+        <div class="pai-a4-word-list">
+          ${probs.map((p, i) => `
+            <div class="pai-a4-word-item">
+              <div class="pai-a4-q"><strong>${i + 1}、</strong><span class="pai-a4-cat">[${escHtml(p.category || '应用题')}]</span> ${escHtml(p.prompt)}</div>
+              <div class="pai-a4-workline">
+                <span>列式：__________________________</span>
+                <span>口答：共（　　）${escHtml(p.unit || '')}</span>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+
+    const answerPageHtml = parentAi.showAnswer
+      ? `
+        <article class="a4-sheet exam-sheet answer-sheet" aria-label="AI 定制卷家长参考答案">
+          <div class="sheet-header">
+            <h2 class="sheet-title">${escHtml(title)} — 家长参考答案与辅导要点</h2>
+            <span class="sheet-brand-tag">答案已自动算式校验</span>
+          </div>
+          ${arithProbs.length > 0 ? `
+            <div class="ex-ans-block">
+              <h4>一、算术精准热身答案</h4>
+              <div class="pai-ans-arith-grid">
+                ${arithProbs.map((p, idx) => `<span>${idx + 1}) ${escHtml(p.displayLeft || `${p.a}${p.op === '-' ? '−' : '+'}${p.b}`)} = <strong>${escHtml(p.ansSymbol || p.ans)}</strong></span>`).join('')}
+              </div>
+            </div>
+          ` : ''}
+          <div class="ex-ans-block">
+            <h4>${arithProbs.length > 0 ? '二' : '一'}、趣味情境应用题解析与家长提示</h4>
+            <div class="ex-ans-grid">
+              ${probs.map((p, idx) => `
+                <div class="ex-ans-item">
+                  <div class="ex-ans-head"><strong>第 ${idx + 1} 题：</strong><span>${escHtml(p.equation || p.answer_text)}（答：${escHtml(p.answer_text)}）</span></div>
+                  <div class="ex-ans-exp">${escHtml(p.explain)} ${p.parent_tip ? `｜家长引导：${escHtml(p.parent_tip)}` : ''}</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </article>
+      `
+      : '';
+
+    wrapper.innerHTML = `
+      <article class="a4-sheet exam-sheet" aria-label="${escHtml(title)}">
+        <div class="exam-header">
+          <div class="exam-head-top">
+            <h2 class="exam-title">${escHtml(title)}</h2>
+            <span class="exam-diff-badge">✨ AI 定制混合卷</span>
+          </div>
+          <div class="exam-meta-row">
+            <span>姓名：${childName ? escHtml(childName) : '________'}</span>
+            <span>日期：${escHtml(today)}</span>
+            <span>用时：____ 分 ____ 秒</span>
+            <span>奖励：☆ ☆ ☆ ☆ ☆</span>
+          </div>
+        </div>
+        ${arithHtml}
+        ${wordHtml}
+        <div class="sheet-footer">
+          <span>家长签字：______________</span>
+          <span>数学小飞船 · AI 情境定制 + 程序算式校验</span>
+        </div>
+      </article>
+      ${answerPageHtml}
+    `;
+  }
+
+  function buildOfflineCopilotFallback(templateId, userMsg) {
+    const stg = templateId === 'weak_boost' ? 'weak' : (state.lastStage || 'carry20');
+    const isOral = templateId === 'oral_chat';
+    return {
+      reply: isOral
+        ? '当前为离线本地模式，已为你准备好 4 道一年级高频亲子口头思维题（联网部署到服务器后将由 Gemini 4 每次现场原创不重样题目）。'
+        : '当前为离线本地模式，已先用本站精准引擎为你组好「口算热身 + 经典思维应用题」混合卷；连接 AI 后端后将由 Gemini 4 按你的要求实时原创不重样故事题！',
+      action_type: isOral ? 'oral_cards' : 'ai_sheet',
+      action_title: isOral ? '3 分钟亲子口头思维题（本地精选）' : '一年级数学混合巩固卷（本地精选）',
+      arith_config: { stage: stg, count: 12, hint_mode: 'branch-blank' },
+      exam_config: { mode: 'full', difficulty: 'standard' },
+      kid_task: { target: 'practice', stage: stg, comp_module: 'all', comp_diff: 'standard' },
+      ai_problems: [
+        {
+          category: '逆向求原来',
+          prompt: '乐乐搭积木用了 7 块蓝色积木，盒子里还剩 8 块蓝色积木。盒子里原来一共有几块蓝色积木？',
+          equation: '7 + 8 = 15',
+          answer_num: 15,
+          answer_text: '15 块',
+          unit: '块',
+          explain: '把用掉的 7 块和剩下的 8 块合起来：7 + 8 = 15 块。',
+          parent_tip: '提醒孩子看到“用了、还剩、求原来”要把两部分合起来用加法。',
+          options: [
+            { label: '13 块', correct: false },
+            { label: '14 块', correct: false },
+            { label: '15 块', correct: true },
+            { label: '16 块', correct: false },
+          ],
+        },
+        {
+          category: '排队思维',
+          prompt: '小朋友排队领太空贴纸，朵朵前面有 6 人，后面有 5 人。这一队一共有多少人？',
+          equation: '6 + 5 + 1 = 12',
+          answer_num: 12,
+          answer_text: '12 人',
+          unit: '人',
+          explain: '前面 6 人 + 后面 5 人 + 朵朵自己 1 人 = 12 人。',
+          parent_tip: '画小圆圈标出朵朵，最容易记住别漏算自己！',
+          options: [
+            { label: '10 人', correct: false },
+            { label: '11 人', correct: false },
+            { label: '12 人', correct: true },
+            { label: '13 人', correct: false },
+          ],
+        },
+        {
+          category: '移多补少',
+          prompt: '哥哥有 14 颗星星贴纸，妹妹有 8 颗。哥哥给妹妹几颗，两人的贴纸就同样多？',
+          equation: '14 − 8 = 6',
+          answer_num: 3,
+          answer_text: '3 颗',
+          unit: '颗',
+          explain: '哥哥比妹妹多 14 − 8 = 6 颗，把多出的 6 颗分一半（3 颗）给妹妹，两人都是 11 颗。',
+          parent_tip: '先算多几颗，再分一半，避免把 6 颗全给出去。',
+          options: [
+            { label: '2 颗', correct: false },
+            { label: '3 颗', correct: true },
+            { label: '4 颗', correct: false },
+            { label: '6 颗', correct: false },
+          ],
+        },
+        {
+          category: '比多少',
+          prompt: '桌上有 13 个草莓和 6 个蓝莓，草莓比蓝莓多几个？',
+          equation: '13 − 6 = 7',
+          answer_num: 7,
+          answer_text: '7 个',
+          unit: '个',
+          explain: '求多几个用减法：13 − 6 = 7（破十法：10−6=4，4+3=7）。',
+          parent_tip: '可结合「破十法」让孩子口述计算过程。',
+          options: [
+            { label: '6 个', correct: false },
+            { label: '7 个', correct: true },
+            { label: '8 个', correct: false },
+            { label: '9 个', correct: false },
+          ],
+        },
+      ],
+      followups: ['换成恐龙故事', '生成标准综合卷', '打开学情诊断'],
+    };
+  }
+
+  async function sendParentAiTask({ message = '', templateId = '' } = {}) {
+    if (parentAi.busy) return;
+    switchTab('parent-ai');
+    ensureParentAiWelcome();
+
+    const displayUserText = (message || '').trim() || AI_TPL_LABELS[templateId] || '请帮我定制一份练习卷';
+    appendParentAiBubble('user', { text: displayUserText });
+    parentAi.history.push({ role: 'user', text: displayUserText });
+
+    const sendBtn = $('#btn-pai-send');
+    parentAi.busy = true;
+    if (sendBtn) sendBtn.disabled = true;
+
+    let cancelled = false;
+    const aiReady = Boolean(ApiClient && ApiClient.isAiAvailable());
+    if (aiReady) {
+      showAiWaitOverlay('weekly', () => {
+        cancelled = true;
+      });
+    }
+
+    try {
+      let res;
+      if (aiReady) {
+        const weakFacts = MathEngine.getWeakAndSlowFacts(state).slice(0, 8).map((w) => w.id);
+        res = await ApiClient.askParentCopilot({
+          message: (message || '').trim(),
+          template_id: templateId || '',
+          history: parentAi.history.slice(-6),
+          child_context: {
+            child_name: state.childName || '小朋友',
+            grade: '一年级',
+            last_stage: state.lastStage || 'carry20',
+            weak_facts: weakFacts,
+            comp_stats: state.compStats || {},
+            streak_days: MathEngine.getStreakDays(state),
+          },
+        });
+      } else {
+        res = buildOfflineCopilotFallback(templateId, message);
+      }
+      if (cancelled) return;
+
+      parentAi.history.push({ role: 'ai', text: res.reply || '' });
+      parentAi.latestPayload = res;
+      if (res.action_type === 'ai_sheet') {
+        const ac = res.arith_config || { stage: 'carry20', count: 12 };
+        parentAi.latestArithProblems = MathEngine.generateProblems(ac.stage || 'carry20', ac.count || 12, { boostWeak: true }, state);
+        renderAiCustomPreview();
+      } else if (res.action_type === 'oral_cards') {
+        parentAi.latestArithProblems = [];
+        renderAiCustomPreview();
+      }
+      appendParentAiBubble('ai', res);
+      ReminderKit.playSound('match', state.soundEnabled);
+    } catch (err) {
+      if (!cancelled) {
+        appendParentAiBubble('ai', {
+          reply: `抱歉，AI 暂时开小差了（${err.message || '网络波动'}）。你可以重试一下，或直接去「🖨️ 算术题单 / 📝 综合出卷」一键生成！`,
+          action_type: 'chat_only',
+          followups: ['重试一次', '生成标准综合卷'],
+        });
+      }
+    } finally {
+      hideAiWaitOverlay();
+      parentAi.busy = false;
+      if (sendBtn) sendBtn.disabled = false;
+    }
+  }
+
+  function handleAiSheetPrint() {
+    if (!parentAi.latestPayload) return;
+    document.body.classList.remove('print-target-exam');
+    document.body.classList.add('print-target-ai');
+    MathEngine.recordPrintOrPaperCheckin(state);
+    updateHeaderStats();
+    window.print();
+  }
+
+  function dispatchAiProblemsToKid() {
+    const data = parentAi.latestPayload;
+    if (!data || !Array.isArray(data.ai_problems) || !compHubApi || !compHubApi.startCustomQuestions) return;
+    const ok = compHubApi.startCustomQuestions(data.ai_problems, data.action_title || 'AI 定制思维特训');
+    if (ok) {
+      switchTab('comprehensive');
+      ReminderKit.playSound('celebrate', state.soundEnabled);
     }
   }
 
@@ -3135,6 +3651,89 @@
       refreshDiagnosisView();
     });
 
+    // 家长快捷首页与独立 AI 助手绑定
+    $('#btn-parent-go-ai')?.addEventListener('click', () => {
+      ReminderKit.playSound('tap', state.soundEnabled);
+      switchTab('parent-ai');
+    });
+    $('#btn-phome-timer')?.addEventListener('click', () => switchTab('reminder'));
+    $$('[data-pquick]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ReminderKit.playSound('tap', state.soundEnabled);
+        runParentQuickAction(btn.dataset.pquick);
+      });
+    });
+    $$('[data-ai-tpl]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ReminderKit.playSound('tap', state.soundEnabled);
+        sendParentAiTask({ templateId: btn.dataset.aiTpl });
+      });
+    });
+    $('#phome-ai-quickform')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const inp = $('#phome-ai-input');
+      const val = (inp?.value || '').trim();
+      if (!val) {
+        switchTab('parent-ai');
+        return;
+      }
+      inp.value = '';
+      sendParentAiTask({ message: val });
+    });
+    $('#pai-chat-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const inp = $('#pai-chat-input');
+      const val = (inp?.value || '').trim();
+      if (!val) return;
+      inp.value = '';
+      sendParentAiTask({ message: val });
+    });
+    $('#btn-pai-photo')?.addEventListener('click', openPhotoScanDialog);
+    $('#btn-pai-clear')?.addEventListener('click', () => {
+      parentAi.history = [];
+      parentAi.welcomed = false;
+      ensureParentAiWelcome();
+    });
+    $('#btn-pai-print')?.addEventListener('click', handleAiSheetPrint);
+    $('#btn-pai-dispatch-kid')?.addEventListener('click', dispatchAiProblemsToKid);
+    $('#btn-pai-toggle-ans')?.addEventListener('click', () => {
+      parentAi.showAnswer = !parentAi.showAnswer;
+      renderAiCustomPreview();
+    });
+    $('#pai-messages')?.addEventListener('click', (e) => {
+      const fuBtn = e.target.closest('[data-pai-followup]');
+      if (fuBtn) {
+        ReminderKit.playSound('tap', state.soundEnabled);
+        sendParentAiTask({ message: fuBtn.dataset.paiFollowup });
+        return;
+      }
+      const exBtn = e.target.closest('[data-pai-exec]');
+      if (!exBtn) return;
+      const act = exBtn.dataset.paiExec;
+      if (act === 'print-ai') {
+        handleAiSheetPrint();
+      } else if (act === 'dispatch-kid') {
+        dispatchAiProblemsToKid();
+      } else if (act === 'open-arith') {
+        const stg = exBtn.dataset.stage || 'carry20';
+        printConfig.stage = stg;
+        $$('#panel-print .stage-chip').forEach((c) => c.classList.toggle('is-selected', c.dataset.stage === stg));
+        syncPrintSubOptions();
+        regeneratePrintSheet();
+        switchTab('print');
+      } else if (act === 'go-kid-arith') {
+        const stg = exBtn.dataset.stage || 'carry20';
+        if ($('#quiz-stage-select')) $('#quiz-stage-select').value = stg;
+        switchTab('practice');
+        startQuizSession();
+      } else if (act === 'open-exam') {
+        jumpToModulePrint(exBtn.dataset.mode || 'full', exBtn.dataset.diff || 'standard');
+      } else if (act === 'go-kid-comp') {
+        switchTab('comprehensive');
+        if (compHubApi) compHubApi.selectModule(exBtn.dataset.mode || 'all');
+      }
+    });
+
     // 学情诊断与举一反三操作
     $('#btn-diag-refresh').addEventListener('click', refreshDiagnosisView);
     $('#btn-diag-paper-review')?.addEventListener('click', openPaperReviewDialog);
@@ -3821,7 +4420,7 @@
           if (choice === 'print') {
             jumpToModulePrint(moduleKey === 'all' ? 'full' : moduleKey);
           } else if (choice === 'focus-weak' && weakestModule && compHubApi) {
-            compHubApi.jumpToModule(weakestModule.key);
+            compHubApi.selectModule(weakestModule.key);
           } else if (compHubApi) {
             compHubApi.startSession();
           }

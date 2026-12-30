@@ -35,6 +35,7 @@ from server.gemini_ai import (
     generate_weekly_parent_advice,
     get_ai_status,
     is_ai_enabled,
+    run_parent_copilot,
     scan_exam_photo,
     synthesize_teacher_tts,
 )
@@ -189,6 +190,13 @@ class AiWeeklyAdviceReq(BaseModel):
     weak_facts: list[str] = Field(default_factory=list)
     comp_stats: dict[str, Any] = Field(default_factory=dict)
     streak_days: int = Field(default=0, ge=0)
+
+
+class AiParentCopilotReq(BaseModel):
+    message: str = Field(default="", max_length=500)
+    template_id: str = Field(default="", max_length=32)
+    history: list[dict[str, str]] = Field(default_factory=list)
+    child_context: dict[str, Any] = Field(default_factory=dict)
 
 
 def _parse_prefs(raw: str | None) -> dict[str, Any]:
@@ -418,6 +426,22 @@ def ai_weekly_advice(req: AiWeeklyAdviceReq, request: Request) -> dict[str, Any]
     _guard_ai(request, max_per_min=15)
     try:
         return generate_weekly_parent_advice(req.model_dump())
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from None
+
+
+@app.post("/api/ai/parent-copilot")
+def ai_parent_copilot(req: AiParentCopilotReq, request: Request) -> dict[str, Any]:
+    _guard_ai(request, max_per_min=20)
+    try:
+        return run_parent_copilot(
+            message=req.message,
+            template_id=req.template_id,
+            history=req.history,
+            child_context=req.child_context,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
     except Exception as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from None
 

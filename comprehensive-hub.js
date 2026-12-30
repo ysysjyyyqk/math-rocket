@@ -1544,6 +1544,45 @@
         ctx.gridPlacedCell = '';
         renderQuestion();
       },
+      startCustomQuestions(aiProblems, customTitle = 'AI 定制思维特训') {
+        const list = (Array.isArray(aiProblems) ? aiProblems : [])
+          .filter((p) => p && p.prompt && Array.isArray(p.options) && p.options.length >= 2)
+          .map((p) => ({
+            module: 'apply',
+            kindKey: 'storyReverseOrMove',
+            type: 'choice',
+            badge: `🤖 ${p.category || 'AI 定制题'}`,
+            prompt: p.prompt,
+            speakText: p.prompt,
+            visualHtml: '',
+            options: p.options.map((o, idx) => ({
+              id: String(idx),
+              label: o.label,
+              correct: Boolean(o.correct),
+            })),
+            coachTitle: p.equation ? `参考算式：${p.equation}` : '💡 思路小提示',
+            coachText: `${p.explain || ''}${p.parent_tip ? `（${p.parent_tip}）` : ''}`.trim() || '一步步圈出关键数字再算哦！',
+          }));
+        if (!list.length) return false;
+        ctx.moduleKey = 'all';
+        $$('[data-comp-mod]').forEach((b) => {
+          const active = b.dataset.compMod === 'all';
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-pressed', String(active));
+        });
+        ctx.questions = list;
+        ctx.idx = 0;
+        ctx.results = [];
+        ctx.hadWrong = false;
+        ctx.usedCoach = false;
+        ctx.answered = false;
+        ctx.cubeExploded = false;
+        ctx.gridPlacedCell = '';
+        renderQuestion();
+        const badgeEl = $('#comp-q-badge');
+        if (badgeEl && customTitle) badgeEl.textContent = `🤖 ${customTitle}`;
+        return true;
+      },
     };
     return hubInstance;
   }

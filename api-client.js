@@ -422,6 +422,13 @@
     });
   }
 
+  async function askParentCopilot(payload) {
+    return request('/api/ai/parent-copilot', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
   global.ApiClient = {
     isBackendAvailable: () => backendAvailable,
     isAiAvailable: () => backendAvailable && aiEnabled,
@@ -455,5 +462,6 @@
     askAiVoiceQA,
     scanExamPhoto,
     fetchAiWeeklyAdvice,
+    askParentCopilot,
   };
 })(window);
