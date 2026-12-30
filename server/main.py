@@ -359,6 +359,45 @@ def _guard_ai(request: Request, max_per_min: int = 45) -> None:
         raise HTTPException(status_code=429, detail="请求太频繁啦，休息几秒再试吧")
 
 
+def _build_wav_response(wav_bytes: bytes, request: Request) -> Response:
+    """支持 iOS Safari <audio> 所需的 HTTP Range (206 Partial Content) 字节范围响应。"""
+    total = len(wav_bytes)
+    base_headers = {
+        "Accept-Ranges": "bytes",
+        "Cache-Control": "public, max-age=86400",
+    }
+    range_hdr = request.headers.get("range", "").strip()
+    if range_hdr.startswith("bytes="):
+        try:
+            spec = range_hdr[6:].split(",")[0].strip()
+            start_s, end_s = spec.split("-", 1)
+            start = int(start_s) if start_s else 0
+            end = int(end_s) if end_s else total - 1
+            start = max(0, min(start, total - 1))
+            end = max(start, min(end, total - 1))
+            chunk = wav_bytes[start : end + 1]
+            return Response(
+                content=chunk,
+                status_code=206,
+                media_type="audio/wav",
+                headers={
+                    **base_headers,
+                    "Content-Range": f"bytes {start}-{end}/{total}",
+                    "Content-Length": str(len(chunk)),
+                },
+            )
+        except Exception:
+            pass
+    return Response(
+        content=wav_bytes,
+        media_type="audio/wav",
+        headers={
+            **base_headers,
+            "Content-Length": str(total),
+        },
+    )
+
+
 @app.post("/api/ai/tts")
 def ai_tts(req: AiTtsReq, request: Request) -> Response:
     _guard_ai(request, max_per_min=60)
@@ -368,11 +407,20 @@ def ai_tts(req: AiTtsReq, request: Request) -> Response:
         raise HTTPException(status_code=400, detail=str(exc)) from None
     except Exception as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from None
-    return Response(
-        content=wav_bytes,
-        media_type="audio/wav",
-        headers={"Cache-Control": "public, max-age=86400"},
-    )
+    return _build_wav_response(wav_bytes, request)
+
+
+@app.get("/api/ai/tts")
+def ai_tts_get(text: str, request: Request, style: str = "read") -> Response:
+    """支持 <audio src="/api/ai/tts?..."> 在移动端点击事件内 0ms 同步发起播放，避免异步 fetch 丢失手势授权。"""
+    _guard_ai(request, max_per_min=60)
+    try:
+        wav_bytes = synthesize_teacher_tts(text[:280], style=style[:16])
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from None
+    return _build_wav_response(wav_bytes, request)
 
 
 @app.post("/api/ai/tutor")

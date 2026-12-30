@@ -396,12 +396,17 @@
     return arrBuf;
   }
 
+  const prefetchedTtsUrls = new Set();
+
   function prefetchAiTts(text, style = 'read') {
     const clean = String(text || '').trim().slice(0, 280);
     if (!clean || !aiEnabled) return;
-    const key = `${style}|${clean}`;
-    if (ttsBufferCache.has(key)) return;
-    fetchAiTtsArrayBuffer(clean, style).catch(() => {});
+    const url = `/api/ai/tts?text=${encodeURIComponent(clean)}&style=${encodeURIComponent(style)}`;
+    if (prefetchedTtsUrls.has(url)) return;
+    prefetchedTtsUrls.add(url);
+    if (prefetchedTtsUrls.size > 60) prefetchedTtsUrls.clear();
+    // 预热与 <audio src> 完全一致的 GET 路径，同时命中服务端磁盘缓存 + 浏览器 HTTP 缓存
+    fetch(url, { credentials: 'same-origin' }).catch(() => {});
   }
 
   async function askAiTutor(payload) {

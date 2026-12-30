@@ -8850,6 +8850,108 @@ dialog::backdrop {
   to { transform: scale(0.96); }
 }
 
+/* 顶部 Top-Layer 灵动语音声波胶囊（准备语音 / 正在朗读时清晰可见，浮于一切弹窗之上） */
+.tts-status-toast {
+  position: fixed;
+  inset-block-start: max(10px, env(safe-area-inset-top, 10px));
+  inset-inline: 0;
+  margin-inline: auto;
+  inline-size: fit-content;
+  max-inline-size: calc(100vw - 24px);
+  z-index: 9999;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.44rem 0.72rem 0.44rem 0.82rem;
+  border-radius: 999px;
+  border: 2px solid #93c5fd;
+  background: linear-gradient(135deg, #ffffff 0%, #eff6ff 100%);
+  color: #1e3a8a;
+  font-size: 0.86rem;
+  font-weight: 800;
+  box-shadow: 0 10px 28px rgb(30 58 138 / 0.22);
+  animation: ttsToastPop 0.22s ease;
+}
+
+.tts-status-toast.is-playing {
+  border-color: #34d399;
+  background: linear-gradient(135deg, #ffffff 0%, #ecfdf5 100%);
+  color: #065f46;
+}
+
+.tts-rocket-ico {
+  font-size: 1.05rem;
+  animation: ttsRocketWiggle 0.9s ease-in-out infinite alternate;
+}
+
+.tts-eq-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2.5px;
+  block-size: 15px;
+}
+
+.tts-eq-bars i {
+  display: block;
+  inline-size: 3px;
+  block-size: 6px;
+  border-radius: 999px;
+  background: #2563eb;
+  animation: ttsEqDance 0.75s ease-in-out infinite alternate;
+}
+
+.tts-status-toast.is-playing .tts-eq-bars i {
+  background: #10b981;
+}
+
+.tts-eq-bars i:nth-child(2) { animation-delay: 0.14s; }
+.tts-eq-bars i:nth-child(3) { animation-delay: 0.28s; }
+.tts-eq-bars i:nth-child(4) { animation-delay: 0.42s; }
+.tts-eq-bars i:nth-child(5) { animation-delay: 0.56s; }
+
+.tts-stop-btn {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  border-radius: 999px;
+  padding: 0.16rem 0.52rem;
+  font-size: 0.76rem;
+  font-weight: 800;
+  min-block-size: 26px;
+  cursor: pointer;
+}
+
+@keyframes ttsToastPop {
+  from { opacity: 0; transform: translateY(-10px) scale(0.95); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes ttsRocketWiggle {
+  from { transform: translateY(1px) rotate(-6deg); }
+  to { transform: translateY(-2px) rotate(6deg); }
+}
+
+@keyframes ttsEqDance {
+  from { block-size: 4px; opacity: 0.65; }
+  to { block-size: 15px; opacity: 1; }
+}
+
+/* 原生 Top-Layer AI 飞船动画弹窗（即使从帮助弹窗内点击，也永远浮在最上层！） */
+dialog.ai-wait-dialog {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  max-inline-size: min(92vw, 390px);
+  inline-size: min(92vw, 390px);
+  overflow: visible;
+}
+
+dialog.ai-wait-dialog::backdrop {
+  background: rgb(15 23 42 / 0.42);
+  backdrop-filter: blur(5px);
+}
+
 /* AI 弹窗内部即时加载脉动卡片（用户点击「换个故事 / 一步步带我算」瞬间可见） */
 .comp-ai-reply.is-loading {
   background: linear-gradient(135deg, #eff6ff, #fffbeb);

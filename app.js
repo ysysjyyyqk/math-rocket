@@ -797,7 +797,12 @@
       idx = (idx + 1) % preset.phrases.length;
       if (subEl) subEl.textContent = preset.phrases[idx];
     }, 2100);
-    overlay.hidden = false;
+    // 使用原生 <dialog>.showModal()，确保飞船动画永远浮在帮助弹窗、拍错题弹窗最顶层！
+    if (typeof overlay.showModal === 'function') {
+      if (!overlay.open) overlay.showModal();
+    } else {
+      overlay.hidden = false;
+    }
   }
 
   function hideAiWaitOverlay() {
@@ -805,7 +810,12 @@
     aiWaitState.timerId = null;
     aiWaitState.onCancel = null;
     const overlay = $('#ai-wait-overlay');
-    if (overlay) overlay.hidden = true;
+    if (!overlay) return;
+    if (typeof overlay.close === 'function' && overlay.open) {
+      overlay.close();
+    } else {
+      overlay.hidden = true;
+    }
   }
 
   window.AiWaitOverlay = { show: showAiWaitOverlay, hide: hideAiWaitOverlay };
@@ -3812,6 +3822,9 @@
       const cb = aiWaitState.onCancel;
       hideAiWaitOverlay();
       if (cb) cb();
+    });
+    $('#btn-tts-stop')?.addEventListener('click', () => {
+      if (ReminderKit && ReminderKit.stopSpeaking) ReminderKit.stopSpeaking();
     });
 
     if (photoScanDialogEl) {

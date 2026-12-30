@@ -78,9 +78,34 @@
     }
   }
 
-  // 44 字节极小合法静音 WAV（用于在点击同步栈内解锁单一持久化 <audio>，
-  // 关键优势：iPhone 侧边静音键拨到静音时 Web Audio 会被静音，但已解锁的 <audio> 仍可清晰播放！）
-  const SILENT_WAV_URI = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=';
+  // 构造真正合法的 50ms 静音 PCM WAV（400 帧 @ 8000Hz mono 16-bit），
+  // 彻底解决 0 字节 WAV 在 iOS Safari 解码失败导致 <audio> 无法解锁的坑！
+  let silentWavBlobUrl = '';
+  function getSilentWavUrl() {
+    if (silentWavBlobUrl) return silentWavBlobUrl;
+    const sampleRate = 8000;
+    const numSamples = 400; // 50ms
+    const dataBytes = numSamples * 2;
+    const buf = new ArrayBuffer(44 + dataBytes);
+    const dv = new DataView(buf);
+    const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(off + i, s.charCodeAt(i)); };
+    writeStr(0, 'RIFF');
+    dv.setUint32(4, 36 + dataBytes, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    dv.setUint32(16, 16, true);
+    dv.setUint16(20, 1, true); // PCM
+    dv.setUint16(22, 1, true); // mono
+    dv.setUint32(24, sampleRate, true);
+    dv.setUint32(28, sampleRate * 2, true);
+    dv.setUint16(32, 2, true);
+    dv.setUint16(34, 16, true);
+    writeStr(36, 'data');
+    dv.setUint32(40, dataBytes, true);
+    silentWavBlobUrl = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+    return silentWavBlobUrl;
+  }
+
   let sharedTtsAudio = null;
   let sharedTtsUnlocked = false;
   let activeTtsBlobUrl = '';
@@ -88,13 +113,46 @@
   let activeTtsAbort = null;
   let activeSpeakTriggerBtn = null;
   let activeSpeakOrigHtml = '';
+  let activeSpeakSessionId = 0;
+
+  function showTtsToast(mode, text) {
+    const toast = document.getElementById('tts-status-toast');
+    const lbl = document.getElementById('tts-toast-label');
+    if (!toast || !lbl) return;
+    if (!mode) {
+      toast.classList.remove('is-loading', 'is-playing');
+      try {
+        if (typeof toast.hidePopover === 'function' && toast.matches(':popover-open')) {
+          toast.hidePopover();
+        }
+      } catch { /* ignore */ }
+      toast.hidden = true;
+      return;
+    }
+    lbl.textContent = text || (mode === 'loading' ? '老师正在清清嗓子…' : '老师正在温柔朗读…');
+    toast.classList.toggle('is-loading', mode === 'loading');
+    toast.classList.toggle('is-playing', mode === 'playing');
+    toast.hidden = false;
+    try {
+      if (typeof toast.showPopover === 'function' && !toast.matches(':popover-open')) {
+        toast.showPopover();
+      }
+    } catch { /* ignore */ }
+  }
 
   function getSharedAudioEl() {
     if (!sharedTtsAudio) {
-      sharedTtsAudio = new Audio();
-      sharedTtsAudio.setAttribute('playsinline', '');
-      sharedTtsAudio.setAttribute('webkit-playsinline', '');
-      sharedTtsAudio.preload = 'auto';
+      let el = document.getElementById('math-rocket-tts-audio');
+      if (!el) {
+        el = document.createElement('audio');
+        el.id = 'math-rocket-tts-audio';
+        el.setAttribute('playsinline', '');
+        el.setAttribute('webkit-playsinline', '');
+        el.preload = 'auto';
+        el.style.display = 'none';
+        document.body.appendChild(el);
+      }
+      sharedTtsAudio = el;
     }
     return sharedTtsAudio;
   }
@@ -108,9 +166,10 @@
       activeSpeakTriggerBtn = null;
       activeSpeakOrigHtml = '';
     }
+    showTtsToast(null);
   }
 
-  function unlockAudioForMobile() {
+  function unlockAudioForMobile(forceAudioEl = true) {
     const ctx = ensureAudioCtx();
     try {
       if (ctx && ctx.state === 'suspended') {
@@ -127,13 +186,14 @@
       // ignore
     }
 
-    // 同步解锁单一持久化 <audio>（iPhone 即使打开静音开关也能播出老师声音！）
-    try {
-      const a = getSharedAudioEl();
-      if (!sharedTtsUnlocked || a.paused) {
-        a.src = SILENT_WAV_URI;
+    // 仅在尚未解锁时，于真实用户点击手势内播放 50ms 合法静音 WAV 解锁持久 <audio>
+    // （iPhone 侧边静音键打开时 Web Audio 会被静音，但已解锁的 <audio> 仍可大声播出！）
+    if (forceAudioEl && !sharedTtsUnlocked) {
+      try {
+        const a = getSharedAudioEl();
         a.muted = false;
         a.volume = 1;
+        a.src = getSilentWavUrl();
         const p = a.play();
         if (p && typeof p.then === 'function') {
           p.then(() => {
@@ -142,9 +202,9 @@
         } else {
           sharedTtsUnlocked = true;
         }
+      } catch {
+        // ignore
       }
-    } catch {
-      // ignore
     }
     return ctx;
   }
@@ -153,12 +213,13 @@
   ['touchstart', 'pointerdown', 'click'].forEach((evt) => {
     window.addEventListener(evt, () => {
       if (!sharedTtsUnlocked) {
-        unlockAudioForMobile();
+        unlockAudioForMobile(true);
       }
     }, { passive: true, once: true });
   });
 
   function stopSpeaking() {
+    activeSpeakSessionId += 1;
     if (activeTtsAbort) {
       try { activeTtsAbort.abort(); } catch { /* ignore */ }
       activeTtsAbort = null;
@@ -169,9 +230,10 @@
     }
     if (sharedTtsAudio) {
       try {
-        sharedTtsAudio.pause();
+        sharedTtsAudio.onplaying = null;
         sharedTtsAudio.onended = null;
         sharedTtsAudio.onerror = null;
+        sharedTtsAudio.pause();
       } catch { /* ignore */ }
     }
     if (activeTtsBlobUrl) {
@@ -184,7 +246,7 @@
     clearSpeakBtnState();
   }
 
-  function speakLocalZh(text) {
+  function speakLocalZh(text, sid) {
     if (!('speechSynthesis' in window)) {
       clearSpeakBtnState();
       return false;
@@ -198,8 +260,16 @@
       const voices = window.speechSynthesis.getVoices();
       const zhVoice = voices.find((v) => v.lang && v.lang.toLowerCase().includes('zh'));
       if (zhVoice) utter.voice = zhVoice;
-      utter.onend = clearSpeakBtnState;
-      utter.onerror = clearSpeakBtnState;
+      utter.onstart = () => {
+        if (sid !== activeSpeakSessionId) return;
+        showTtsToast('playing', '老师正在朗读…');
+      };
+      utter.onend = () => {
+        if (sid === activeSpeakSessionId) clearSpeakBtnState();
+      };
+      utter.onerror = () => {
+        if (sid === activeSpeakSessionId) clearSpeakBtnState();
+      };
       window.speechSynthesis.speak(utter);
       return true;
     } catch {
@@ -235,83 +305,91 @@
   }
 
   /**
-   * 中文语音朗读（iPhone/安卓防静音版：同步解锁持久 <audio> + WebAudio → 极速 Gemini 女老师 TTS → 本地回退）
+   * 中文语音朗读（iPhone/安卓终极防静音版）：
+   * 1. 在点击手势同步栈内直接给持久化 <audio> 赋 GET /api/ai/tts?... 并立刻 .play()（0ms 同步拉流，iOS 100% 放行且不受静音键屏蔽！）
+   * 2. 顶部同步浮现灵动声波动画胶囊（准备中 → 朗读中 → 结束自动收起）
+   * 3. 任何异常自动降级到 Web Audio / 浏览器本地语音
    */
   function speakZh(text, opts = {}) {
-    const clean = String(text || '').trim();
+    const clean = String(text || '').trim().slice(0, 280);
     if (!clean) return false;
     stopSpeaking();
+    const sid = activeSpeakSessionId;
 
     const triggerBtn = opts.triggerEl || (document.activeElement && document.activeElement.tagName === 'BUTTON' ? document.activeElement : null);
     if (triggerBtn && !opts.silentBtn) {
       activeSpeakTriggerBtn = triggerBtn;
       activeSpeakOrigHtml = triggerBtn.innerHTML;
       triggerBtn.classList.add('is-loading-tts');
-      triggerBtn.textContent = '⏳ 语音中…';
+      triggerBtn.textContent = '⏳ 准备语音…';
     }
-
-    // 同步解锁持久 <audio> 与 AudioContext，确保 iPhone 静音键下及异步 fetch 后仍清晰出声
-    const ctx = unlockAudioForMobile();
 
     const style = opts.style || 'read';
     const api = global.ApiClient;
-    if (api && typeof api.isAiAvailable === 'function' && api.isAiAvailable() && typeof api.fetchAiTtsArrayBuffer === 'function' && opts.forceLocal !== true) {
-      const controller = new AbortController();
-      activeTtsAbort = controller;
-      const timeoutId = setTimeout(() => {
-        if (!controller.signal.aborted) controller.abort();
-      }, 10000);
+    const aiReady = Boolean(api && typeof api.isAiAvailable === 'function' && api.isAiAvailable() && opts.forceLocal !== true);
 
-      api.fetchAiTtsArrayBuffer(clean, style, controller.signal)
-        .then(async (arrBuf) => {
-          clearTimeout(timeoutId);
-          if (controller.signal.aborted || !arrBuf) return;
-          if (activeSpeakTriggerBtn === triggerBtn && triggerBtn) {
-            triggerBtn.classList.remove('is-loading-tts');
-            triggerBtn.classList.add('is-speaking');
-            triggerBtn.textContent = '🔊 朗读中…';
-          }
+    if (aiReady) {
+      showTtsToast('loading', '老师正在清清嗓子，马上开讲…');
+      // 同时唤醒 Web Audio 备用（但不覆盖即将赋值的 sharedTtsAudio.src！）
+      const ctx = unlockAudioForMobile(false);
 
-          // 优先使用已解锁的单一持久 <audio> 播放（iPhone 静音开关打开时也能正常出声！）
-          try {
-            const a = getSharedAudioEl();
-            const blobUrl = URL.createObjectURL(new Blob([arrBuf], { type: 'audio/wav' }));
-            activeTtsBlobUrl = blobUrl;
-            a.src = blobUrl;
-            a.currentTime = 0;
-            a.onended = () => {
-              if (activeTtsBlobUrl === blobUrl) {
-                URL.revokeObjectURL(blobUrl);
-                activeTtsBlobUrl = '';
-              }
-              clearSpeakBtnState();
-            };
-            a.onerror = () => {
-              clearSpeakBtnState();
-            };
-            await a.play();
-            return;
-          } catch {
-            // 若持久 <audio> 被拦截，降级到已解锁的 Web Audio
-          }
+      const directUrl = `/api/ai/tts?text=${encodeURIComponent(clean)}&style=${encodeURIComponent(style)}`;
+      const a = getSharedAudioEl();
+      a.muted = false;
+      a.volume = 1;
 
-          if (ctx) {
-            try {
-              await playArrayBufferViaWebAudio(ctx, arrBuf, clearSpeakBtnState);
-              return;
-            } catch {
-              // 继续回退本地语音
-            }
-          }
-          if (!controller.signal.aborted) speakLocalZh(clean);
-        })
-        .catch(() => {
-          clearTimeout(timeoutId);
-          if (activeSpeakTriggerBtn === triggerBtn && triggerBtn) {
-            triggerBtn.classList.remove('is-loading-tts');
-          }
-          if (!controller.signal.aborted) speakLocalZh(clean);
-        });
+      const onStarted = () => {
+        if (sid !== activeSpeakSessionId) return;
+        sharedTtsUnlocked = true;
+        if (activeSpeakTriggerBtn === triggerBtn && triggerBtn) {
+          triggerBtn.classList.remove('is-loading-tts');
+          triggerBtn.classList.add('is-speaking');
+          triggerBtn.textContent = '🔊 朗读中…';
+        }
+        showTtsToast('playing', '老师正在温柔朗读…');
+      };
+
+      const fallbackToWebAudioOrLocal = () => {
+        if (sid !== activeSpeakSessionId) return;
+        if (ctx && typeof api.fetchAiTtsArrayBuffer === 'function') {
+          const controller = new AbortController();
+          activeTtsAbort = controller;
+          api.fetchAiTtsArrayBuffer(clean, style, controller.signal)
+            .then(async (arrBuf) => {
+              if (sid !== activeSpeakSessionId || !arrBuf) return;
+              onStarted();
+              await playArrayBufferViaWebAudio(ctx, arrBuf, () => {
+                if (sid === activeSpeakSessionId) clearSpeakBtnState();
+              });
+            })
+            .catch(() => {
+              if (sid === activeSpeakSessionId) speakLocalZh(clean, sid);
+            });
+        } else {
+          speakLocalZh(clean, sid);
+        }
+      };
+
+      a.onplaying = onStarted;
+      a.onended = () => {
+        if (sid === activeSpeakSessionId) clearSpeakBtnState();
+      };
+      a.onerror = () => {
+        if (sid === activeSpeakSessionId) fallbackToWebAudioOrLocal();
+      };
+
+      // 关键：在用户点击同步调用栈内立刻赋值 src 并调用 play()（绝不先 set currentTime！）
+      try {
+        a.src = directUrl;
+        const playPromise = a.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+          playPromise.catch(() => {
+            if (sid === activeSpeakSessionId) fallbackToWebAudioOrLocal();
+          });
+        }
+      } catch {
+        fallbackToWebAudioOrLocal();
+      }
       return true;
     }
 
@@ -320,7 +398,8 @@
       triggerBtn.classList.add('is-speaking');
       triggerBtn.textContent = '🔊 朗读中…';
     }
-    return speakLocalZh(clean);
+    showTtsToast('playing', '正在朗读题目…');
+    return speakLocalZh(clean, sid);
   }
 
   /**
