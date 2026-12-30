@@ -30,7 +30,7 @@ from typing import Any
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 TTS_CACHE_DIR = Path(os.environ.get("MATH_ROCKET_TTS_CACHE", str(ROOT_DIR / "data" / "tts_cache")))
-MAX_TTS_CACHE_FILES = 300
+MAX_TTS_CACHE_FILES = 2500
 
 GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 
@@ -249,11 +249,94 @@ def _pcm16_to_wav(pcm_bytes: bytes, sample_rate: int = 24000, channels: int = 1,
 
 def _prune_tts_cache() -> None:
     try:
-        files = sorted(TTS_CACHE_DIR.glob("*.wav"), key=lambda p: p.stat().st_mtime)
+        files = sorted(
+            [*TTS_CACHE_DIR.glob("*.mp3"), *TTS_CACHE_DIR.glob("*.wav")],
+            key=lambda p: p.stat().st_mtime,
+        )
         if len(files) > MAX_TTS_CACHE_FILES:
             for p in files[: len(files) - MAX_TTS_CACHE_FILES]:
                 p.unlink(missing_ok=True)
     except OSError:
+        pass
+
+
+try:
+    import lameenc  # type: ignore
+except Exception:  # pragma: no cover - 未安装时自动回退 WAV
+    lameenc = None
+
+TTS_MP3_BITRATE = int(os.environ.get("MATH_ROCKET_TTS_KBPS", "40"))
+
+
+def _pcm16_to_mp3(pcm_bytes: bytes, sample_rate: int = 24000) -> bytes | None:
+    """把 Gemini 返回的 16bit PCM 压成 40kbps MP3（体积只有 WAV 的 1/10，手机弱网也能秒开）。"""
+    if lameenc is None:
+        return None
+    try:
+        enc = lameenc.Encoder()
+        enc.set_bit_rate(TTS_MP3_BITRATE)
+        enc.set_in_sample_rate(sample_rate)
+        enc.set_channels(1)
+        enc.set_quality(5)
+        return bytes(enc.encode(pcm_bytes) + enc.flush())
+    except Exception:
+        return None
+
+
+def audio_mime_for(data: bytes) -> str:
+    if data[:4] == b"RIFF":
+        return "audio/wav"
+    return "audio/mpeg"
+
+
+_TTS_SPLIT_RE = re.compile(r"[^。！？!?；;\n]+[。！？!?；;\n]*")
+
+
+def split_tts_chunks(text: str, min_len: int = 10, max_len: int = 46) -> list[str]:
+    """按句切分朗读文本（首句尽量短，让老师更快开口；后续句在播放前一句时并行生成）。
+
+    注意：前端 reminder.js 的 splitTtsChunks 与此算法保持一致。
+    """
+    clean = re.sub(r"\s+", " ", (text or "").strip())[:280]
+    if not clean:
+        return []
+    pieces: list[str] = []
+    for seg in _TTS_SPLIT_RE.findall(clean):
+        seg = seg.strip()
+        if not seg:
+            continue
+        while len(seg) > max_len:
+            cut = max(seg.rfind("，", 0, max_len), seg.rfind(",", 0, max_len))
+            cut = cut + 1 if cut >= min_len else max_len
+            pieces.append(seg[:cut].strip())
+            seg = seg[cut:].strip()
+        if seg:
+            pieces.append(seg)
+    merged: list[str] = []
+    for p in pieces:
+        if merged and len(merged[-1]) < min_len and len(merged[-1]) + len(p) <= max_len:
+            merged[-1] = merged[-1] + p
+        else:
+            merged.append(p)
+    if len(merged) >= 2 and len(merged[-1]) < 4:
+        merged[-2] = merged[-2] + merged[-1]
+        merged.pop()
+    return merged or [clean]
+
+
+def prewarm_tts_chunks(chunks: list[str], style: str = "coach") -> None:
+    """后台并行预生成整段讲解的每一句语音（与前端请求共用并发去重锁与磁盘缓存）。"""
+    for ch in chunks[:6]:
+        threading.Thread(
+            target=lambda c=ch: _safe_tts(c, style),
+            daemon=True,
+        ).start()
+
+
+def _safe_tts(text: str, style: str) -> None:
+    try:
+        synthesize_teacher_tts(text, style=style)
+    except Exception:
         pass
 
 
@@ -279,9 +362,10 @@ def synthesize_teacher_tts(text: str, style: str = "read") -> bytes:
     )
 
     style_key = style if style in ("read", "coach", "praise") else "read"
-    cache_hash = hashlib.sha256(f"{TTS_VOICE_NAME}|{style_key}|{spoken}".encode("utf-8")).hexdigest()[:28]
+    fmt = "mp3" if lameenc is not None else "wav"
+    cache_hash = hashlib.sha256(f"{TTS_VOICE_NAME}|{style_key}|{fmt}{TTS_MP3_BITRATE}|{spoken}".encode("utf-8")).hexdigest()[:28]
     TTS_CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    cache_path = TTS_CACHE_DIR / f"{cache_hash}.wav"
+    cache_path = TTS_CACHE_DIR / f"{cache_hash}.{fmt}"
     if cache_path.exists():
         try:
             cache_path.touch(exist_ok=True)
@@ -340,18 +424,18 @@ def synthesize_teacher_tts(text: str, style: str = "read") -> bytes:
                     if inline and inline.get("data"):
                         raw_audio = base64.b64decode(inline["data"])
                         mime = str(inline.get("mimeType") or "").lower()
-                        if "wav" in mime:
-                            wav_bytes = raw_audio
-                        else:
-                            rate_m = re.search(r"rate=(\d+)", mime)
-                            sr = int(rate_m.group(1)) if rate_m else 24000
-                            wav_bytes = _pcm16_to_wav(raw_audio, sample_rate=sr)
+                        rate_m = re.search(r"rate=(\d+)", mime)
+                        sr = int(rate_m.group(1)) if rate_m else 24000
+                        pcm = raw_audio[44:] if ("wav" in mime and raw_audio[:4] == b"RIFF") else raw_audio
+                        out_bytes = _pcm16_to_mp3(pcm, sample_rate=sr) if fmt == "mp3" else None
+                        if not out_bytes:
+                            out_bytes = raw_audio if "wav" in mime else _pcm16_to_wav(raw_audio, sample_rate=sr)
                         try:
-                            cache_path.write_bytes(wav_bytes)
+                            cache_path.write_bytes(out_bytes)
                             _prune_tts_cache()
                         except OSError:
                             pass
-                        return wav_bytes
+                        return out_bytes
             except Exception as exc:
                 last_err = exc
                 continue
@@ -412,7 +496,6 @@ def generate_kid_tutor(
         hit = _tutor_cache.get(cache_key)
         if hit:
             return dict(hit)
-
     payload = {
         "systemInstruction": {"parts": [{"text": task_instruction}]},
         "contents": [{"parts": [{"text": user_msg}]}],
@@ -433,6 +516,9 @@ def generate_kid_tutor(
     title = str(data.get("title") or "").strip() or ("🪜 一步步想一想" if mode == "socratic" else "🦄 魔法老师讲故事")
     tip = str(data.get("tip") or "").strip() or "慢慢想，你一定可以的！"
     result = {"title": title, "reply": reply, "tip": tip, "mode": mode, "theme": theme}
+    # 返回前就在后台并行生成每句讲解语音，前端拿到文字的同时老师已经在“清嗓子”
+    result["tts_chunks"] = split_tts_chunks(f"{reply} {tip}".strip())
+    prewarm_tts_chunks(result["tts_chunks"], "coach")
     with _tutor_cache_lock:
         if len(_tutor_cache) >= MAX_TUTOR_CACHE:
             _tutor_cache.pop(next(iter(_tutor_cache)))
@@ -487,9 +573,13 @@ def answer_kid_voice_qa(
         timeout=30,
     )
     data = _parse_json_safe(_extract_text(resp))
+    reply_txt = str(data.get("reply") or "").strip() or f"老师听到了！这道题这样想：{coach_text}"
+    chunks = split_tts_chunks(reply_txt)
+    prewarm_tts_chunks(chunks, "coach")
     return {
         "transcript": str(data.get("transcript") or "").strip(),
-        "reply": str(data.get("reply") or "").strip() or f"老师听到了！这道题这样想：{coach_text}",
+        "reply": reply_txt,
+        "tts_chunks": chunks,
     }
 
 

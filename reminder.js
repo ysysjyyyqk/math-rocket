@@ -115,29 +115,95 @@
   let activeSpeakOrigHtml = '';
   let activeSpeakSessionId = 0;
 
+  function getToastHost() {
+    // 模态 <dialog> 打开时其外部元素会被浏览器设为 inert（点不动），所以把语音胶囊搬进最上层的弹窗里，「停」才能点
+    const open = Array.from(document.querySelectorAll('dialog[open]')).filter((d) => d.id !== 'ai-wait-overlay');
+    return open.length ? open[open.length - 1] : document.body;
+  }
+
   function showTtsToast(mode, text) {
     const toast = document.getElementById('tts-status-toast');
     const lbl = document.getElementById('tts-toast-label');
     if (!toast || !lbl) return;
+    const isOpen = () => {
+      try { return toast.matches(':popover-open'); } catch { return false; }
+    };
     if (!mode) {
       toast.classList.remove('is-loading', 'is-playing');
       try {
-        if (typeof toast.hidePopover === 'function' && toast.matches(':popover-open')) {
-          toast.hidePopover();
-        }
+        if (typeof toast.hidePopover === 'function' && isOpen()) toast.hidePopover();
       } catch { /* ignore */ }
       toast.hidden = true;
       return;
     }
-    lbl.textContent = text || (mode === 'loading' ? '老师正在清清嗓子…' : '老师正在温柔朗读…');
+    lbl.textContent = text || (mode === 'loading' ? '老师准备中…' : '老师朗读中…');
     toast.classList.toggle('is-loading', mode === 'loading');
     toast.classList.toggle('is-playing', mode === 'playing');
+    const host = getToastHost();
+    if (toast.parentElement !== host) {
+      try {
+        if (typeof toast.hidePopover === 'function' && isOpen()) toast.hidePopover();
+      } catch { /* ignore */ }
+      host.appendChild(toast);
+    }
     toast.hidden = false;
     try {
-      if (typeof toast.showPopover === 'function' && !toast.matches(':popover-open')) {
-        toast.showPopover();
-      }
+      if (typeof toast.showPopover === 'function' && !isOpen()) toast.showPopover();
     } catch { /* ignore */ }
+  }
+
+  // 承载语音胶囊的弹窗关闭时，把胶囊搬回页面并继续显示（语音未停）
+  document.addEventListener('close', (e) => {
+    const toast = document.getElementById('tts-status-toast');
+    if (!toast || !(e.target instanceof HTMLDialogElement) || !e.target.contains(toast)) return;
+    const mode = toast.classList.contains('is-playing') ? 'playing' : (toast.classList.contains('is-loading') ? 'loading' : '');
+    const label = document.getElementById('tts-toast-label')?.textContent || '';
+    try {
+      if (typeof toast.hidePopover === 'function' && toast.matches(':popover-open')) toast.hidePopover();
+    } catch { /* ignore */ }
+    document.body.appendChild(toast);
+    if (mode) setTimeout(() => showTtsToast(mode, label), 0);
+  }, true);
+
+  const TTS_SPLIT_RE = /[^。！？!?；;\n]+[。！？!?；;\n]*/g;
+
+  /** 按句切分（与后端 server/gemini_ai.py split_tts_chunks 保持一致）：首句短、先开口，后面的句子边播边生成 */
+  function splitTtsChunks(text, minLen = 10, maxLen = 46) {
+    const clean = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 280);
+    if (!clean) return [];
+    const pieces = [];
+    (clean.match(TTS_SPLIT_RE) || [clean]).forEach((raw) => {
+      let seg = raw.trim();
+      if (!seg) return;
+      while (seg.length > maxLen) {
+        let cut = Math.max(seg.lastIndexOf('，', maxLen - 1), seg.lastIndexOf(',', maxLen - 1));
+        cut = cut >= minLen ? cut + 1 : maxLen;
+        pieces.push(seg.slice(0, cut).trim());
+        seg = seg.slice(cut).trim();
+      }
+      if (seg) pieces.push(seg);
+    });
+    const merged = [];
+    pieces.forEach((p) => {
+      const last = merged[merged.length - 1];
+      if (last !== undefined && last.length < minLen && last.length + p.length <= maxLen) {
+        merged[merged.length - 1] = last + p;
+      } else {
+        merged.push(p);
+      }
+    });
+    if (merged.length >= 2 && merged[merged.length - 1].length < 4) {
+      merged[merged.length - 2] += merged.pop();
+    }
+    return merged.length ? merged : [clean];
+  }
+
+  /** 静默预热一段话的全部句子语音（服务端并发去重 + 磁盘缓存，点「读题」时秒出声） */
+  function prefetchSpeech(text, style = 'read', chunks = null) {
+    const api = global.ApiClient;
+    if (!api || typeof api.prefetchAiTts !== 'function' || !api.isAiAvailable()) return;
+    const list = Array.isArray(chunks) && chunks.length ? chunks : splitTtsChunks(text);
+    list.slice(0, 6).forEach((c) => api.prefetchAiTts(c, style));
   }
 
   function getSharedAudioEl() {
@@ -329,14 +395,20 @@
     const aiReady = Boolean(api && typeof api.isAiAvailable === 'function' && api.isAiAvailable() && opts.forceLocal !== true);
 
     if (aiReady) {
-      showTtsToast('loading', '老师正在清清嗓子，马上开讲…');
-      // 同时唤醒 Web Audio 备用（但不覆盖即将赋值的 sharedTtsAudio.src！）
-      const ctx = unlockAudioForMobile(false);
+      showTtsToast('loading', '老师准备中…');
+      unlockAudioForMobile(false);
 
-      const directUrl = `/api/ai/tts?text=${encodeURIComponent(clean)}&style=${encodeURIComponent(style)}`;
+      // 按句分段：第 1 句一生成就开播，其余句子同时在服务器并行生成，大幅缩短“开口前”的等待
+      const chunks = Array.isArray(opts.chunks) && opts.chunks.length ? opts.chunks.slice(0, 8) : splitTtsChunks(clean);
+      const urlFor = (t) => `/api/ai/tts?text=${encodeURIComponent(t)}&style=${encodeURIComponent(style)}`;
+      if (typeof api.prefetchAiTts === 'function') {
+        chunks.slice(1).forEach((c) => api.prefetchAiTts(c, style));
+      }
+
       const a = getSharedAudioEl();
       a.muted = false;
       a.volume = 1;
+      let curIdx = 0;
 
       const onStarted = () => {
         if (sid !== activeSpeakSessionId) return;
@@ -346,50 +418,41 @@
           triggerBtn.classList.add('is-speaking');
           triggerBtn.textContent = '🔊 朗读中…';
         }
-        showTtsToast('playing', '老师正在温柔朗读…');
+        showTtsToast('playing', chunks.length > 1 ? `老师朗读中 ${curIdx + 1}/${chunks.length}` : '老师朗读中…');
       };
 
-      const fallbackToWebAudioOrLocal = () => {
+      const fallbackFrom = (i) => {
+        if (sid !== activeSpeakSessionId || i !== curIdx) return;
+        speakLocalZh(chunks.slice(i).join(''), sid);
+      };
+
+      const playIdx = (i) => {
         if (sid !== activeSpeakSessionId) return;
-        if (ctx && typeof api.fetchAiTtsArrayBuffer === 'function') {
-          const controller = new AbortController();
-          activeTtsAbort = controller;
-          api.fetchAiTtsArrayBuffer(clean, style, controller.signal)
-            .then(async (arrBuf) => {
-              if (sid !== activeSpeakSessionId || !arrBuf) return;
-              onStarted();
-              await playArrayBufferViaWebAudio(ctx, arrBuf, () => {
-                if (sid === activeSpeakSessionId) clearSpeakBtnState();
-              });
-            })
-            .catch(() => {
-              if (sid === activeSpeakSessionId) speakLocalZh(clean, sid);
+        if (i >= chunks.length) {
+          clearSpeakBtnState();
+          return;
+        }
+        curIdx = i;
+        if (i > 0) showTtsToast('loading', `准备下一句 ${i + 1}/${chunks.length}`);
+        try {
+          // 关键：首句在用户点击同步调用栈内立刻赋值 src 并 play()；后续句复用同一个已解锁的 <audio>
+          a.src = urlFor(chunks[i]);
+          const p = a.play();
+          if (p && typeof p.catch === 'function') {
+            p.catch((err) => {
+              if (err && err.name === 'AbortError') return;
+              fallbackFrom(i);
             });
-        } else {
-          speakLocalZh(clean, sid);
+          }
+        } catch {
+          fallbackFrom(i);
         }
       };
 
       a.onplaying = onStarted;
-      a.onended = () => {
-        if (sid === activeSpeakSessionId) clearSpeakBtnState();
-      };
-      a.onerror = () => {
-        if (sid === activeSpeakSessionId) fallbackToWebAudioOrLocal();
-      };
-
-      // 关键：在用户点击同步调用栈内立刻赋值 src 并调用 play()（绝不先 set currentTime！）
-      try {
-        a.src = directUrl;
-        const playPromise = a.play();
-        if (playPromise && typeof playPromise.catch === 'function') {
-          playPromise.catch(() => {
-            if (sid === activeSpeakSessionId) fallbackToWebAudioOrLocal();
-          });
-        }
-      } catch {
-        fallbackToWebAudioOrLocal();
-      }
+      a.onended = () => playIdx(curIdx + 1);
+      a.onerror = () => fallbackFrom(curIdx);
+      playIdx(0);
       return true;
     }
 
@@ -535,6 +598,8 @@
   global.ReminderKit = {
     playSound,
     speakZh,
+    prefetchSpeech,
+    splitTtsChunks,
     stopSpeaking,
     unlockAudio: unlockAudioForMobile,
     getNotificationStatus,

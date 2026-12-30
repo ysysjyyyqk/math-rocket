@@ -14,7 +14,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
-  <link rel="stylesheet" href="styles.css?v=20261230i">
+  <link rel="stylesheet" href="styles.css?v=20261230j">
 </head>
 <body class="view-home">
   <!-- 极简顶栏（仅在首页菜单/秘籍/太空舱/家长模式显示；进入做题专注模式时自动完全隐藏！） -->
@@ -782,12 +782,18 @@
           </div>
         </div>
 
-        <!-- 顶部：8 大秘籍招式图鉴卡（桌面 4×2 规整卡片网，手机紧凑切换） -->
+        <!-- 顶部：8 大秘籍招式图鉴卡（桌面 4×2 规整卡片网，手机单行横滑选招） -->
         <div class="secret-deck-grid" id="learn-secret-deck" role="group" aria-label="选择要学习的口算提速秘籍"></div>
 
+        <!-- 手机端紧凑双页切换（看演示 / 试3题），告别超长上下滑动；平板/桌面双栏同屏自动隐藏 -->
+        <div class="mobile-subtabs" id="learn-mobile-tabs" role="tablist" aria-label="切换动画演示与当场试3题">
+          <button type="button" class="msub-btn is-active" role="tab" aria-selected="true" data-learn-pane="demo">🎬 看动画演示</button>
+          <button type="button" class="msub-btn" role="tab" aria-selected="false" data-learn-pane="trial">⚡ 当场试 3 题</button>
+        </div>
+
         <!-- 核心工作台：黄金比例双栏（左：本招专属互动演示台；右：当场 3 题验招 / 闪电消消乐） -->
-        <div class="learn-workbench" id="learn-workbench">
-          <div class="card learn-demo-card">
+        <div class="learn-workbench" id="learn-workbench" data-active-pane="demo">
+          <div class="card learn-demo-card" data-learn-pane="demo">
             <div class="learn-wb-head">
               <div class="learn-wb-top">
                 <h3 id="learn-active-title">🤝 第01招 · 凑十好朋友</h3>
@@ -801,7 +807,7 @@
             <div id="learn-demo-stage" class="learn-demo-stage"></div>
           </div>
 
-          <div class="card learn-trial-card" id="learn-trial-panel"></div>
+          <div class="card learn-trial-card" id="learn-trial-panel" data-learn-pane="trial"></div>
         </div>
       </div>
     </section>
@@ -1052,7 +1058,7 @@
 
     <!-- ==================== 视图 3B：小朋友专属「🪐 我的太空舱」 ==================== -->
     <section class="tab-panel" id="panel-cabin" hidden aria-labelledby="cabin-heading">
-      <div class="cabin-container">
+      <div class="cabin-container" id="cabin-container" data-active-pane="dress">
         <div class="subpage-back-row">
           <button type="button" class="btn btn-sm btn-ghost back-home-btn" data-tab="home">← 返回首页菜单</button>
         </div>
@@ -1090,8 +1096,15 @@
           <button type="button" class="btn btn-accent" id="btn-use-shield">🛡️ 立刻修补连胜</button>
         </div>
 
+        <!-- 手机端太空舱 3 分区一键切换（告别长滚动；平板/桌面全部展开自动隐藏） -->
+        <div class="mobile-subtabs" id="cabin-mobile-tabs" role="tablist" aria-label="太空舱分区切换">
+          <button type="button" class="msub-btn is-active" role="tab" aria-selected="true" data-cabin-pane="dress">🚀 换装背景</button>
+          <button type="button" class="msub-btn" role="tab" aria-selected="false" data-cabin-pane="stickers">🌟 14天贴纸</button>
+          <button type="button" class="msub-btn" role="tab" aria-selected="false" data-cabin-pane="route">🌌 航行路线</button>
+        </div>
+
         <!-- 3. 装扮区：专属飞船换装 + 护眼太空主题 -->
-        <div class="cabin-dress-grid">
+        <div class="cabin-dress-grid" data-cabin-pane="dress">
           <div class="card">
             <div class="card-head">
               <h3>🚀 专属飞船换装</h3>
@@ -1127,7 +1140,7 @@
         </div>
 
         <!-- 4. 14 天星际贴纸簿 -->
-        <div class="card">
+        <div class="card" data-cabin-pane="stickers">
           <div class="card-head">
             <h3>🌟 14 天星际贴纸簿</h3>
             <span class="tag tag-green" id="cabin-shield-status">🛡️ 本周保护盾可用</span>
@@ -1136,7 +1149,7 @@
         </div>
 
         <!-- 5. 8 大星际航行站点 -->
-        <div class="card">
+        <div class="card" data-cabin-pane="route">
           <div class="card-head">
             <h3>🌌 8 大星际航行路线</h3>
             <span class="tag tag-blue" id="cabin-unlocked-count">已抵达 1 / 8 站</span>
@@ -1686,7 +1699,7 @@
     <span class="tts-rocket-ico" aria-hidden="true">🚀</span>
     <span class="tts-eq-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
     <span class="tts-toast-label" id="tts-toast-label">老师正在清清嗓子…</span>
-    <button type="button" class="tts-stop-btn" id="btn-tts-stop" aria-label="停止朗读">⏹ 停</button>
+    <button type="button" class="tts-stop-btn" id="btn-tts-stop" aria-label="停止朗读">⏹ 停止</button>
   </div>
 
   <!-- 原生 Top-Layer 可爱飞船动画等待弹窗（永远浮在帮助弹窗、拍错题弹窗最上层！） -->
@@ -1742,14 +1755,14 @@
     </div>
   </dialog>
 
-  <script defer src="math-engine.js?v=20261230i"></script>
-  <script defer src="svg-helpers.js?v=20261230i"></script>
-  <script defer src="exam-svg.js?v=20261230i"></script>
-  <script defer src="exam-engine.js?v=20261230i"></script>
-  <script defer src="comprehensive-hub.js?v=20261230i"></script>
-  <script defer src="reminder.js?v=20261230i"></script>
-  <script defer src="api-client.js?v=20261230i"></script>
-  <script defer src="learn-hub.js?v=20261230i"></script>
-  <script defer src="app.js?v=20261230i"></script>
+  <script defer src="math-engine.js?v=20261230j"></script>
+  <script defer src="svg-helpers.js?v=20261230j"></script>
+  <script defer src="exam-svg.js?v=20261230j"></script>
+  <script defer src="exam-engine.js?v=20261230j"></script>
+  <script defer src="comprehensive-hub.js?v=20261230j"></script>
+  <script defer src="reminder.js?v=20261230j"></script>
+  <script defer src="api-client.js?v=20261230j"></script>
+  <script defer src="learn-hub.js?v=20261230j"></script>
+  <script defer src="app.js?v=20261230j"></script>
 </body>
 </html>

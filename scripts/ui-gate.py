@@ -449,7 +449,8 @@ def main() -> int:
         print("\n[UI-GATE] 验收未通过，已拦截发布！", file=sys.stderr)
         return 1
 
-    print(f"\n[UI-GATE] 全部 {len(SCENARIOS) + len(COMP_SCENARIOS)} 组真机视口（算术 + 综合 + 深色模式）一屏零滚动验收通过！可以正式发布。")
+    total_cases = len(SCENARIOS) + len(COMP_SCENARIOS) + len(HOME_SCENARIOS)
+    print(f"\n[UI-GATE] 全部 {total_cases} 组真机视口（算术 + 综合 + 首页3页菜单 + 深色模式）一屏零滚动验收通过！可以正式发布。")
     return 0
 
 

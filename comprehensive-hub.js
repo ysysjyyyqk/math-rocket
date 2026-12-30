@@ -962,8 +962,9 @@
         textEl.textContent = res.reply || q.coachText;
         tipEl.textContent = res.tip ? `✨ ${res.tip}` : '';
         ctx.lastAiReplyText = `${res.reply || ''} ${res.tip || ''}`.trim();
+        ctx.lastAiChunks = Array.isArray(res.tts_chunks) ? res.tts_chunks : null;
         box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        speak(ctx.lastAiReplyText, 'coach', replayBtn);
+        speak(ctx.lastAiReplyText, 'coach', replayBtn, ctx.lastAiChunks);
       } catch {
         if (!cancelled) {
           box.classList.remove('is-loading');
@@ -1056,8 +1057,9 @@
             $('#comp-ai-reply-text').textContent = res.reply || q.coachText;
             $('#comp-ai-reply-tip').textContent = '点右边小喇叭可以再听一遍哦！';
             ctx.lastAiReplyText = res.reply || q.coachText;
+            ctx.lastAiChunks = Array.isArray(res.tts_chunks) ? res.tts_chunks : null;
             box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-            speak(ctx.lastAiReplyText, 'coach', replayBtn);
+            speak(ctx.lastAiReplyText, 'coach', replayBtn, ctx.lastAiChunks);
           } catch {
             if (!cancelled) {
               box.classList.remove('is-loading');
@@ -1096,9 +1098,9 @@
       }
     }
 
-    function speak(text, style = 'read', triggerEl = null) {
+    function speak(text, style = 'read', triggerEl = null, chunks = null) {
       if (global.ReminderKit && text) {
-        global.ReminderKit.speakZh(text, { style, triggerEl });
+        global.ReminderKit.speakZh(text, { style, triggerEl, chunks });
       }
     }
 
@@ -1266,9 +1268,9 @@
 
       if (ctx.autoSpeak) {
         speak(q.speakText || q.prompt);
-      } else if (global.ApiClient && typeof global.ApiClient.prefetchAiTts === 'function') {
+      } else if (global.ReminderKit && typeof global.ReminderKit.prefetchSpeech === 'function') {
         // 静默预热当前题语音缓存，点「🔊 读题」时秒出声
-        global.ApiClient.prefetchAiTts(q.speakText || q.prompt, 'read');
+        global.ReminderKit.prefetchSpeech(q.speakText || q.prompt, 'read');
       }
     }
 
@@ -1322,9 +1324,9 @@
         if (helpDlg && !helpDlg.open) {
           helpDlg.showModal();
         }
-        // 弹窗打开时顺手预热「听老师讲」语音，点一下秒出声
-        if (global.ApiClient && typeof global.ApiClient.prefetchAiTts === 'function') {
-          global.ApiClient.prefetchAiTts(`${q.coachTitle}。${q.coachText}`, 'coach');
+        // 弹窗打开时顺手预热「听老师讲」全部句子语音，点一下秒出声
+        if (global.ReminderKit && typeof global.ReminderKit.prefetchSpeech === 'function') {
+          global.ReminderKit.prefetchSpeech(`${q.coachTitle}。${q.coachText}`, 'coach');
         }
       }
     }
@@ -1538,7 +1540,7 @@
       toggleVoiceQuestion();
     });
     $('#btn-comp-ai-replay')?.addEventListener('click', (e) => {
-      if (ctx.lastAiReplyText) speak(ctx.lastAiReplyText, 'coach', e.currentTarget);
+      if (ctx.lastAiReplyText) speak(ctx.lastAiReplyText, 'coach', e.currentTarget, ctx.lastAiChunks);
     });
 
     $('#btn-comp-similar')?.addEventListener('click', () => {

@@ -30,6 +30,7 @@ from server.db import (
 )
 from server.gemini_ai import (
     answer_kid_voice_qa,
+    audio_mime_for,
     check_rate_limit,
     generate_kid_tutor,
     generate_weekly_parent_advice,
@@ -351,11 +352,11 @@ def ai_status() -> dict[str, Any]:
     return get_ai_status()
 
 
-def _guard_ai(request: Request, max_per_min: int = 45) -> None:
+def _guard_ai(request: Request, max_per_min: int = 45, bucket: str = "ai") -> None:
     if not is_ai_enabled():
         raise HTTPException(status_code=503, detail="当前未启用 AI 助教服务")
     client_ip = request.headers.get("x-forwarded-for", "").split(",")[0].strip() or (request.client.host if request.client else "local")
-    if not check_rate_limit(client_ip, max_per_min=max_per_min):
+    if not check_rate_limit(f"{client_ip}|{bucket}", max_per_min=max_per_min):
         raise HTTPException(status_code=429, detail="请求太频繁啦，休息几秒再试吧")
 
 
@@ -379,7 +380,7 @@ def _build_wav_response(wav_bytes: bytes, request: Request) -> Response:
             return Response(
                 content=chunk,
                 status_code=206,
-                media_type="audio/wav",
+                media_type=audio_mime_for(wav_bytes),
                 headers={
                     **base_headers,
                     "Content-Range": f"bytes {start}-{end}/{total}",
@@ -390,7 +391,7 @@ def _build_wav_response(wav_bytes: bytes, request: Request) -> Response:
             pass
     return Response(
         content=wav_bytes,
-        media_type="audio/wav",
+        media_type=audio_mime_for(wav_bytes),
         headers={
             **base_headers,
             "Content-Length": str(total),
@@ -400,7 +401,7 @@ def _build_wav_response(wav_bytes: bytes, request: Request) -> Response:
 
 @app.post("/api/ai/tts")
 def ai_tts(req: AiTtsReq, request: Request) -> Response:
-    _guard_ai(request, max_per_min=60)
+    _guard_ai(request, max_per_min=240, bucket="tts")
     try:
         wav_bytes = synthesize_teacher_tts(req.text, style=req.style)
     except ValueError as exc:
@@ -413,7 +414,7 @@ def ai_tts(req: AiTtsReq, request: Request) -> Response:
 @app.get("/api/ai/tts")
 def ai_tts_get(text: str, request: Request, style: str = "read") -> Response:
     """支持 <audio src="/api/ai/tts?..."> 在移动端点击事件内 0ms 同步发起播放，避免异步 fetch 丢失手势授权。"""
-    _guard_ai(request, max_per_min=60)
+    _guard_ai(request, max_per_min=240, bucket="tts")
     try:
         wav_bytes = synthesize_teacher_tts(text[:280], style=style[:16])
     except ValueError as exc:

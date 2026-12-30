@@ -102,6 +102,38 @@
   attachLightDismissFallback(photoScanDialogEl);
   const compHelpDialogEl = $('#comp-help-dialog');
   attachLightDismissFallback(compHelpDialogEl);
+  if (compHelpDialogEl) {
+    compHelpDialogEl.addEventListener('close', () => {
+      if (window.ReminderKit) ReminderKit.stopSpeaking();
+    });
+  }
+
+  // 手机端「秘籍 / 太空舱」分区切换（零长滚，一眼聚焦当前卡片）
+  $$('#learn-mobile-tabs [data-learn-pane]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const pane = btn.dataset.learnPane || 'demo';
+      const wb = $('#learn-workbench');
+      if (wb) wb.dataset.activePane = pane;
+      $$('#learn-mobile-tabs [data-learn-pane]').forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-selected', String(active));
+      });
+    });
+  });
+
+  $$('#cabin-mobile-tabs [data-cabin-pane]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const pane = btn.dataset.cabinPane || 'dress';
+      const cc = $('#cabin-container');
+      if (cc) cc.dataset.activePane = pane;
+      $$('#cabin-mobile-tabs [data-cabin-pane]').forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-selected', String(active));
+      });
+    });
+  });
 
   if (dialogEl) {
     dialogEl.addEventListener('close', () => {
@@ -167,6 +199,7 @@
   }
 
   function switchTab(tabName) {
+    if (window.ReminderKit) ReminderKit.stopSpeaking();
     let target = tabName || 'home';
     if (target === 'parent') {
       target = lastParentTab || 'parent-home';
@@ -2282,6 +2315,11 @@
     quiz.currentWrongInputs = [];
     quiz.firstErrorCode = '';
     quiz.firstWrongVal = null;
+
+    // 孩子在做题页时静默预热本题朗读语音，点「🔊 读题」几乎秒出声
+    if (document.body.classList.contains('view-practice') && ReminderKit.prefetchSpeech) {
+      ReminderKit.prefetchSpeech(formatSpokenQuestion(p), 'read');
+    }
 
     // 变号微提醒：当上一题与本题主符号相反时（+ ↔ −），让符号轻跳一下防粗心
     const currMainOp = (p.op === '+' || p.op === '-') ? p.op : '';
