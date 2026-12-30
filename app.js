@@ -45,6 +45,7 @@
     carryFocus: 'all',
     borrowMethod: 'break10', // 'break10' | 'flat10' | 'family'
     within10Op: 'mix',
+    within1001dFocus: 'under30', // 'under30' | 'all'
     hintMode: 'branch-blank',
     count: 18,
     cols: 3,
@@ -653,6 +654,8 @@
     $('#sub-carry-focus').hidden = printConfig.stage !== 'carry20';
     $('#sub-borrow-method').hidden = printConfig.stage !== 'borrow20';
     $('#sub-within10-op').hidden = printConfig.stage !== 'within10';
+    const sub1001d = $('#sub-within100-1d-focus');
+    if (sub1001d) sub1001d.hidden = printConfig.stage !== 'within100_1d';
 
     $$('input[name="hint-mode"]').forEach((r) => {
       r.checked = r.value === printConfig.hintMode;
@@ -664,6 +667,8 @@
     $('#select-carry-focus').value = printConfig.carryFocus;
     $('#select-borrow-method').value = printConfig.borrowMethod;
     $('#select-within10-op').value = printConfig.within10Op;
+    const sel1001d = $('#select-within100-1d-focus');
+    if (sel1001d) sel1001d.value = printConfig.within1001dFocus;
     $('#chk-chant-bar').checked = printConfig.showChantBar;
     $('#chk-boost-weak').checked = printConfig.boostWeak;
     $('#chk-answer-key').checked = printConfig.showAnswerKey;
@@ -689,6 +694,8 @@
       } else if (printConfig.borrowMethod === 'family') {
         title = '第4关 · 加减一家亲「一图四式」专项训练（记1组会4题）';
       }
+    } else if (printConfig.stage === 'within100_1d' && !overrideTitle && printConfig.within1001dFocus === 'under30') {
+      title = '第9关 · 30以内进退位入门过渡（15+8、16+9、23−8）';
     }
     return title;
   }
@@ -758,6 +765,7 @@
           {
             carryFocus: printConfig.carryFocus,
             within10Op: printConfig.within10Op,
+            within1001dFocus: printConfig.within1001dFocus,
             boostWeak: printConfig.boostWeak,
           },
           state
@@ -1408,7 +1416,7 @@
       }
       if ($('#select-count')) $('#select-count').value = '18';
       if ($('#select-cols')) $('#select-cols').value = '3';
-      syncPrintSubOptions();
+      syncPrintControlsFromConfig();
       regeneratePrintSheet();
       switchTab('print');
       setPrintStep(3, false);
@@ -1431,7 +1439,7 @@
       printConfig.count = 18;
       printConfig.cols = 3;
       $$('#panel-print .stage-chip').forEach((c) => c.classList.toggle('is-selected', c.dataset.stage === 'weak'));
-      syncPrintSubOptions();
+      syncPrintControlsFromConfig();
       regeneratePrintSheet();
       switchTab('print');
       setPrintStep(3, false);
@@ -4512,7 +4520,7 @@
         const stg = exBtn.dataset.stage || 'carry20';
         printConfig.stage = stg;
         $$('#panel-print .stage-chip').forEach((c) => c.classList.toggle('is-selected', c.dataset.stage === stg));
-        syncPrintSubOptions();
+        syncPrintControlsFromConfig();
         regeneratePrintSheet();
         switchTab('print');
       } else if (act === 'go-kid-arith') {
@@ -4632,6 +4640,11 @@
 
     $('#select-within10-op').addEventListener('change', (e) => {
       printConfig.within10Op = e.target.value;
+      regeneratePrintSheet();
+    });
+
+    $('#select-within100-1d-focus')?.addEventListener('change', (e) => {
+      printConfig.within1001dFocus = e.target.value;
       regeneratePrintSheet();
     });
 

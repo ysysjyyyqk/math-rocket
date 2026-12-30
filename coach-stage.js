@@ -1831,6 +1831,136 @@
     </svg>`;
   }
 
+  /**
+   * 两位数加一位数进位「动态枝形拆解图」（如 15 + 8：拆 15 为 10 和 5，先算 5+8=13，再算 10+13=?）
+   * 直接复用孩子刚练熟的 20 以内进位加，比一上来列竖式更直观！
+   */
+  function renderCarry100_1dBranchSVG(p, reveal) {
+    const a = p.a;
+    const b = p.b;
+    const tensVal = Math.floor(a / 10) * 10;
+    const ones = a % 10;
+    const onesSum = ones + b;
+
+    const aX = 52;
+    const opX = 92;
+    const bX = 126;
+    const eqX = 160;
+    const ansBoxX = 180;
+    const topY = 33;
+    const c1X = 30;
+    const c2X = 78;
+    const boxY = 60;
+    const bracketY = 104;
+    const midX = (c2X + bX) / 2;
+
+    const ansFill = reveal ? '#ecfdf5' : '#fffbeb';
+    const ansStroke = reveal ? '#10b981' : '#f59e0b';
+    const ansColor = reveal ? '#047857' : '#d97706';
+    const ansText = reveal ? String(p.ans) : '?';
+    const ansDash = reveal ? '' : 'stroke-dasharray="5 3"';
+
+    const eqChip = reveal
+      ? `<g class="cs-pop" style="--d:0.55s"><rect x="166" y="88" width="104" height="26" rx="13" fill="#ecfdf5" stroke="#10b981" stroke-width="1.8"/><text x="218" y="105" text-anchor="middle" fill="#047857" font-size="13" font-weight="900">${tensVal} + ${onesSum} = ${p.ans}</text></g>`
+      : `<g class="cs-pop" style="--d:0.78s"><rect x="168" y="88" width="100" height="26" rx="13" fill="#fff7ed" stroke="#fb923c" stroke-width="1.6"/><text x="218" y="105" text-anchor="middle" fill="#c2410c" font-size="13" font-weight="900">${tensVal} + ${onesSum} = ?</text></g>`;
+
+    return `<svg class="cs-svg" viewBox="0 0 280 122" aria-hidden="true">
+      <text x="${aX}" y="${topY}" text-anchor="middle" fill="#ea580c" font-size="27" font-weight="900">${a}</text>
+      <text x="${opX}" y="${topY - 1}" text-anchor="middle" fill="#475569" font-size="24" font-weight="900">+</text>
+      <text x="${bX}" y="${topY}" text-anchor="middle" fill="#0f172a" font-size="27" font-weight="900">${b}</text>
+      <text x="${eqX}" y="${topY - 1}" text-anchor="middle" fill="#475569" font-size="24" font-weight="900">=</text>
+      <g class="${reveal ? 'cs-hero-jump' : ''}" style="--d:0.45s">
+        <rect x="${ansBoxX}" y="8" width="66" height="33" rx="9" fill="${ansFill}" stroke="${ansStroke}" stroke-width="2.4" ${ansDash}/>
+        <text x="${ansBoxX + 33}" y="${topY - 1}" text-anchor="middle" fill="${ansColor}" font-size="24" font-weight="900">${ansText}</text>
+      </g>
+
+      <line x1="${aX}" y1="39" x2="${c1X}" y2="${boxY}" stroke="#64748b" stroke-width="2.2" stroke-linecap="round" class="cs-draw" style="--d:0.1s"/>
+      <line x1="${aX}" y1="39" x2="${c2X}" y2="${boxY}" stroke="#64748b" stroke-width="2.2" stroke-linecap="round" class="cs-draw" style="--d:0.15s"/>
+
+      <g class="cs-pop" style="--d:0.32s">
+        <rect x="${c1X - 20}" y="${boxY}" width="40" height="27" rx="7" fill="#fff7ed" stroke="#f59e0b" stroke-width="2"/>
+        <text x="${c1X}" y="${boxY + 19}" text-anchor="middle" fill="#b45309" font-size="17" font-weight="900">${tensVal}</text>
+      </g>
+      <g class="cs-pop" style="--d:0.22s">
+        <rect x="${c2X - 18}" y="${boxY}" width="36" height="27" rx="7" fill="#ecfdf5" stroke="#10b981" stroke-width="2.2"/>
+        <text x="${c2X}" y="${boxY + 19}" text-anchor="middle" fill="#047857" font-size="18" font-weight="900">${ones}</text>
+      </g>
+
+      <path d="M ${c2X} ${boxY + 27} L ${c2X} ${bracketY} L ${bX} ${bracketY} L ${bX} 41" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" class="cs-draw" style="--d:0.44s"/>
+      <g class="cs-pop" style="--d:0.62s">
+        <rect x="${midX - 20}" y="${bracketY - 12}" width="40" height="24" rx="12" fill="#d1fae5" stroke="#10b981" stroke-width="2"/>
+        <text x="${midX}" y="${bracketY + 5}" text-anchor="middle" fill="#047857" font-size="15.5" font-weight="900">${onesSum}</text>
+      </g>
+      ${eqChip}
+    </svg>`;
+  }
+
+  /**
+   * 两位数减一位数退位「动态枝形拆解图」（如 23 - 8：拆 23 为 10 和 13，先算 13-8=5，再算 10+5=?）
+   * 直接衔接 20 以内退位减，零门槛跨进 100 以内退位口算！
+   */
+  function renderBorrow100_1dBranchSVG(p, reveal) {
+    const a = p.a;
+    const b = p.b;
+    const a10 = Math.floor(a / 10);
+    const a1 = a % 10;
+    const borrowTen = (a10 - 1) * 10;
+    const teen = 10 + a1;
+    const onesDiff = teen - b;
+
+    const aX = 52;
+    const opX = 92;
+    const bX = 126;
+    const eqX = 160;
+    const ansBoxX = 180;
+    const topY = 33;
+    const c1X = 30;
+    const c2X = 78;
+    const boxY = 60;
+    const bracketY = 104;
+    const midX = (c2X + bX) / 2;
+
+    const ansFill = reveal ? '#ecfdf5' : '#fffbeb';
+    const ansStroke = reveal ? '#10b981' : '#f59e0b';
+    const ansColor = reveal ? '#047857' : '#d97706';
+    const ansText = reveal ? String(p.ans) : '?';
+    const ansDash = reveal ? '' : 'stroke-dasharray="5 3"';
+
+    const eqChip = reveal
+      ? `<g class="cs-pop" style="--d:0.55s"><rect x="168" y="88" width="100" height="26" rx="13" fill="#ecfdf5" stroke="#10b981" stroke-width="1.8"/><text x="218" y="105" text-anchor="middle" fill="#047857" font-size="13" font-weight="900">${borrowTen} + ${onesDiff} = ${p.ans}</text></g>`
+      : `<g class="cs-pop" style="--d:0.78s"><rect x="170" y="88" width="96" height="26" rx="13" fill="#fff7ed" stroke="#fb923c" stroke-width="1.6"/><text x="218" y="105" text-anchor="middle" fill="#c2410c" font-size="13" font-weight="900">${borrowTen} + ${onesDiff} = ?</text></g>`;
+
+    return `<svg class="cs-svg" viewBox="0 0 280 122" aria-hidden="true">
+      <text x="${aX}" y="${topY}" text-anchor="middle" fill="#ea580c" font-size="27" font-weight="900">${a}</text>
+      <text x="${opX}" y="${topY - 1}" text-anchor="middle" fill="#475569" font-size="24" font-weight="900">−</text>
+      <text x="${bX}" y="${topY}" text-anchor="middle" fill="#0f172a" font-size="27" font-weight="900">${b}</text>
+      <text x="${eqX}" y="${topY - 1}" text-anchor="middle" fill="#475569" font-size="24" font-weight="900">=</text>
+      <g class="${reveal ? 'cs-hero-jump' : ''}" style="--d:0.45s">
+        <rect x="${ansBoxX}" y="8" width="66" height="33" rx="9" fill="${ansFill}" stroke="${ansStroke}" stroke-width="2.4" ${ansDash}/>
+        <text x="${ansBoxX + 33}" y="${topY - 1}" text-anchor="middle" fill="${ansColor}" font-size="24" font-weight="900">${ansText}</text>
+      </g>
+
+      <line x1="${aX}" y1="39" x2="${c1X}" y2="${boxY}" stroke="#64748b" stroke-width="2.2" stroke-linecap="round" class="cs-draw" style="--d:0.1s"/>
+      <line x1="${aX}" y1="39" x2="${c2X}" y2="${boxY}" stroke="#64748b" stroke-width="2.2" stroke-linecap="round" class="cs-draw" style="--d:0.15s"/>
+
+      <g class="cs-pop" style="--d:0.32s">
+        <rect x="${c1X - 20}" y="${boxY}" width="40" height="27" rx="7" fill="#fff7ed" stroke="#f59e0b" stroke-width="2"/>
+        <text x="${c1X}" y="${boxY + 19}" text-anchor="middle" fill="#b45309" font-size="17" font-weight="900">${borrowTen}</text>
+      </g>
+      <g class="cs-pop" style="--d:0.22s">
+        <rect x="${c2X - 20}" y="${boxY}" width="40" height="27" rx="7" fill="#ecfdf5" stroke="#10b981" stroke-width="2.2"/>
+        <text x="${c2X}" y="${boxY + 19}" text-anchor="middle" fill="#047857" font-size="17" font-weight="900">${teen}</text>
+      </g>
+
+      <path d="M ${c2X} ${boxY + 27} L ${c2X} ${bracketY} L ${bX} ${bracketY} L ${bX} 41" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" class="cs-draw" style="--d:0.44s"/>
+      <g class="cs-pop" style="--d:0.62s">
+        <rect x="${midX - 20}" y="${bracketY - 12}" width="40" height="24" rx="12" fill="#d1fae5" stroke="#10b981" stroke-width="2"/>
+        <text x="${midX}" y="${bracketY + 5}" text-anchor="middle" fill="#047857" font-size="15.5" font-weight="900">${onesDiff}</text>
+      </g>
+      ${eqChip}
+    </svg>`;
+  }
+
   function renderMake10DotsSVG(big, small, need, rest, reveal) {
     // 左十格阵（big 蓝点 + need 飞入橙点 = 10），右框（rest 剩橙点）
     const cell = 24;
@@ -2279,6 +2409,86 @@
             badge: '✨ 第 3 级 · 答案揭晓',
             caption: `<em>${eqHint} = ${p.ans}</em> ✨`,
             stageHtml: renderUnknownBarSVG(p, true),
+            isReveal: true,
+            revealVal: ansLabel,
+          },
+        ],
+      };
+    }
+
+    // 7B. 两位数加一位数进位（如 15+8、16+9、28+5：第1级口算枝形拆解 → 第2级竖式对齐确认 → 第3级枝形揭晓）
+    if (a.method === 'carry100_1d') {
+      const tensVal = Math.floor(p.a / 10) * 10;
+      const ones = p.a % 10;
+      const onesSum = ones + p.b;
+      return {
+        title: `拆十口算：把 ${p.a} 分成 ${tensVal} 和 ${ones}！`,
+        mistakeHint,
+        rungs: [
+          {
+            badge: '💡 第 1 级 · 枝形图',
+            caption: `先算 <em>${ones} + ${p.b} = ${onesSum}</em>，再算 <em>${tensVal} + ${onesSum} = ?</em>`,
+            stageHtml: renderCarry100_1dBranchSVG(p, false),
+          },
+          {
+            badge: '🤝 第 2 级 · 竖式对齐',
+            caption: `个位先算 <em>${ones} + ${p.b}</em>，满十向十位进 1！`,
+            stageHtml: renderVerticalAnimSVG(p, false),
+            choice: {
+              prompt: `先算个位：${ones} + ${p.b} 等于几？`,
+              options: [
+                { label: `${onesSum}`, ok: true },
+                { label: `${onesSum - 1}`, ok: false },
+              ],
+              okMsg: `对啦！${ones}+${p.b}=${onesSum}，加上 ${tensVal} 就出答案啦 ✨`,
+              wrongMsg: `用刚才练熟的凑十法算一算 ${ones} + ${p.b} 哦～`,
+            },
+          },
+          {
+            badge: '✨ 第 3 级 · 答案揭晓',
+            caption: `<em>${p.a} + ${p.b} = ${p.ans}</em>（${ones}+${p.b}=${onesSum}，${tensVal}+${onesSum}=${p.ans}）`,
+            stageHtml: renderCarry100_1dBranchSVG(p, true),
+            isReveal: true,
+            revealVal: ansLabel,
+          },
+        ],
+      };
+    }
+
+    // 7C. 两位数减一位数退位（如 23-8、43-8：第1级口算枝形拆出十几减几 → 第2级借一当十确认 → 第3级枝形揭晓）
+    if (a.method === 'borrow100_1d') {
+      const a10 = Math.floor(p.a / 10);
+      const a1 = p.a % 10;
+      const borrowTen = (a10 - 1) * 10;
+      const teen = 10 + a1;
+      const onesDiff = teen - p.b;
+      return {
+        title: `拆十退位：把 ${p.a} 分成 ${borrowTen} 和 ${teen}！`,
+        mistakeHint,
+        rungs: [
+          {
+            badge: '💡 第 1 级 · 枝形图',
+            caption: `先算 <em>${teen} − ${p.b} = ${onesDiff}</em>，再算 <em>${borrowTen} + ${onesDiff} = ?</em>`,
+            stageHtml: renderBorrow100_1dBranchSVG(p, false),
+          },
+          {
+            badge: '🤝 第 2 级 · 借一当十',
+            caption: `借 1 当 10 变成 <em>${teen} − ${p.b}</em>，再加 ${borrowTen}！`,
+            stageHtml: renderVerticalAnimSVG(p, false),
+            choice: {
+              prompt: `先算退位：${teen} − ${p.b} 等于几？`,
+              options: [
+                { label: `${onesDiff}`, ok: true },
+                { label: `${onesDiff + 1}`, ok: false },
+              ],
+              okMsg: `真棒！${teen}−${p.b}=${onesDiff}，加上 ${borrowTen} 就出答案啦 ✨`,
+              wrongMsg: `用破十法想一想 ${teen} − ${p.b} 哦～`,
+            },
+          },
+          {
+            badge: '✨ 第 3 级 · 答案揭晓',
+            caption: `<em>${p.a} − ${p.b} = ${p.ans}</em>（${teen}−${p.b}=${onesDiff}，${borrowTen}+${onesDiff}=${p.ans}）`,
+            stageHtml: renderBorrow100_1dBranchSVG(p, true),
             isReveal: true,
             revealVal: ansLabel,
           },

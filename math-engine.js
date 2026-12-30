@@ -1156,11 +1156,17 @@
 
     if (stage === 'within100_1d') {
       // 第9关：两位数 ± 一位数进位/退位（20→100 最关键的课标桥接关！）
-      for (let a = 12; a <= 89; a++) {
+      // 支持 within1001dFocus: 'under30'（专攻 15+8、16+9、23-8 等 30 以内入门过渡） | 'all'（12~89 全范围）
+      const onlyUnder30 = options.within1001dFocus === 'under30';
+      const maxAddA = onlyUnder30 ? 28 : 89;
+      const maxAddSum = onlyUnder30 ? 30 : 98;
+      const maxSubA = onlyUnder30 ? 30 : 89;
+
+      for (let a = 12; a <= maxAddA; a++) {
         const a1 = a % 10;
         if (a1 >= 2) {
           for (let b = 10 - a1; b <= 9; b++) {
-            if (a + b <= 98) {
+            if (a + b <= maxAddSum) {
               pool.push({
                 id: `${a}+${b}`,
                 a,
@@ -1168,13 +1174,17 @@
                 op: '+',
                 ans: a + b,
                 kind: 'normal',
+                isUnder30: a + b <= 30,
                 displayLeft: `${a} + ${b} =`,
                 promptText: `${a} + ${b} = ?`,
               });
             }
           }
         }
-        if (a >= 21 && a1 <= 7) {
+      }
+      for (let a = 21; a <= maxSubA; a++) {
+        const a1 = a % 10;
+        if (a1 <= 7) {
           for (let b = a1 + 1; b <= 9; b++) {
             if (b >= 2) {
               pool.push({
@@ -1184,6 +1194,7 @@
                 op: '-',
                 ans: a - b,
                 kind: 'normal',
+                isUnder30: a <= 30,
                 displayLeft: `${a} - ${b} =`,
                 promptText: `${a} - ${b} = ?`,
               });
@@ -1308,6 +1319,42 @@
         const batch = selected.length === 0 ? base : shuffle(base);
         for (const item of batch) {
           if (selected.length >= count) break;
+          selected.push({ ...item });
+        }
+      }
+    } else if (stage === 'within100_1d' && options.within1001dFocus !== 'under30') {
+      // 第9关全范围出题时采用「阶梯起步」：前 40% 先出 30 以内入门过渡题（如 15+8、16+9、23-8）建立信心，再升到 31~89！
+      const starterCount = Math.max(2, Math.round(count * 0.4));
+      const starterPool = shuffle(pool.filter((p) => p.isUnder30));
+      const restPool = shuffle(pool.filter((p) => !p.isUnder30));
+      const usedFirstPass = new Set();
+
+      const pickBalanced = (src, needN) => {
+        const addList = src.filter((p) => p.op === '+');
+        const subList = src.filter((p) => p.op === '-');
+        let ai = 0, si = 0;
+        let picked = 0;
+        while (picked < needN && (ai < addList.length || si < subList.length)) {
+          const item = (picked % 2 === 0 && ai < addList.length)
+            ? addList[ai++]
+            : (si < subList.length ? subList[si++] : addList[ai++]);
+          if (item && !usedFirstPass.has(item.id)) {
+            usedFirstPass.add(item.id);
+            selected.push({ ...item });
+            picked += 1;
+          }
+        }
+      };
+
+      pickBalanced(starterPool, Math.min(starterCount, count));
+      if (selected.length < count) {
+        pickBalanced(restPool, count - selected.length);
+      }
+      while (selected.length < count) {
+        const extra = shuffle(pool);
+        for (const item of extra) {
+          if (selected.length >= count) break;
+          if (selected.length > 0 && selected[selected.length - 1].id === item.id && pool.length > 1) continue;
           selected.push({ ...item });
         }
       }
@@ -1463,17 +1510,17 @@
       }
     }
 
-    // 3. 2 道相邻变式轻探险题（确保每天 10 道题型丰富均匀，告别机械重复！）
+    // 3. 2 道相邻变式轻探险题（第 5~8 关自动融入 1~2 道「30以内跃迁」如 15+8、16+9、23-8，平滑跨越 20→100！）
     const daySeed = Number(today.replace(/-/g, '')) || 1;
     const varietyMap = {
       within10: ['make10', 'within10'],
       make10: ['within10', 'carry20'],
       carry20: ['unknown20', daySeed % 2 === 0 ? 'compare20' : 'chain20'],
       borrow20: ['unknown20', daySeed % 2 === 0 ? 'chain20' : 'compare20'],
-      mix20: ['unknown20', daySeed % 2 === 0 ? 'compare20' : 'chain20'],
-      unknown20: ['mix20', 'compare20'],
-      chain20: ['mix20', 'unknown20'],
-      compare20: ['mix20', 'chain20'],
+      mix20: ['under30_1d', daySeed % 2 === 0 ? 'unknown20' : 'compare20'],
+      unknown20: ['under30_1d', daySeed % 2 === 0 ? 'mix20' : 'compare20'],
+      chain20: ['under30_1d', daySeed % 2 === 0 ? 'under30_1d' : 'unknown20'],
+      compare20: ['under30_1d', daySeed % 2 === 0 ? 'under30_1d' : 'chain20'],
       within100_1d: ['mix20', 'within100_basic'],
       within100_basic: ['within100_1d', 'carry100'],
       carry100: ['within100_1d', 'borrow100'],
@@ -1483,12 +1530,20 @@
     const varietyPicked = [];
     for (const vStage of varietyStages) {
       if (varietyPicked.length >= 2) break;
-      const vCands = generateProblems(vStage, 5, { boostWeak: false }, state);
-      const vShort = (STAGE_META[vStage] && STAGE_META[vStage].shortName) || '变式探险';
+      const isUnder30Bridge = vStage === 'under30_1d';
+      const vCands = isUnder30Bridge
+        ? generateProblems('within100_1d', 6, { within1001dFocus: 'under30', boostWeak: false }, state)
+        : generateProblems(vStage, 5, { boostWeak: false }, state);
+      const vShort = isUnder30Bridge
+        ? '30以内跃迁'
+        : ((STAGE_META[vStage] && STAGE_META[vStage].shortName) || '变式探险');
       for (const vp of vCands) {
         if (usedIds.has(vp.id)) continue;
         usedIds.add(vp.id);
-        varietyPicked.push({ ...vp, reasonLabel: `🛸 星际变式 · ${vShort}` });
+        varietyPicked.push({
+          ...vp,
+          reasonLabel: isUnder30Bridge ? '🚀 30以内跃迁 · 试试看' : `🛸 星际变式 · ${vShort}`,
+        });
         break;
       }
     }

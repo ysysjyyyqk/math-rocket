@@ -14,7 +14,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
-  <link rel="stylesheet" href="styles.css?v=20261230t">
+  <link rel="stylesheet" href="styles.css?v=20261230u">
 </head>
 <body class="view-home is-home-3d">
   <!-- 极简顶栏（仅在首页菜单/秘籍/太空舱/家长模式显示；进入做题专注模式时自动完全隐藏！） -->
@@ -767,6 +767,15 @@
                 <option value="mix">加减混合</option>
                 <option value="add">只练10以内加法</option>
                 <option value="sub">只练10以内减法</option>
+              </select>
+            </div>
+
+            <!-- 阶段细化选项：两位数±一位数（30以内入门过渡 vs 100以内全范围） -->
+            <div class="sub-option" id="sub-within100-1d-focus" hidden>
+              <label for="select-within100-1d-focus">两位数±一位数范围聚焦</label>
+              <select id="select-within100-1d-focus">
+                <option value="under30">30 以内入门过渡（推荐：15+8、16+9、23−8）</option>
+                <option value="all">100 以内全范围（12~89 ± 一位数进退）</option>
               </select>
             </div>
 
@@ -2170,16 +2179,16 @@
     </div>
   </dialog>
 
-  <script defer src="math-engine.js?v=20261230t"></script>
-  <script defer src="svg-helpers.js?v=20261230t"></script>
-  <script defer src="exam-svg.js?v=20261230t"></script>
-  <script defer src="exam-engine.js?v=20261230t"></script>
-  <script defer src="coach-stage.js?v=20261230t"></script>
-  <script defer src="comprehensive-hub.js?v=20261230t"></script>
-  <script defer src="reminder.js?v=20261230t"></script>
-  <script defer src="api-client.js?v=20261230t"></script>
-  <script defer src="learn-hub.js?v=20261230t"></script>
-  <script type="module" src="space-3d.js?v=20261230t"></script>
-  <script defer src="app.js?v=20261230t"></script>
+  <script defer src="math-engine.js?v=20261230u"></script>
+  <script defer src="svg-helpers.js?v=20261230u"></script>
+  <script defer src="exam-svg.js?v=20261230u"></script>
+  <script defer src="exam-engine.js?v=20261230u"></script>
+  <script defer src="coach-stage.js?v=20261230u"></script>
+  <script defer src="comprehensive-hub.js?v=20261230u"></script>
+  <script defer src="reminder.js?v=20261230u"></script>
+  <script defer src="api-client.js?v=20261230u"></script>
+  <script defer src="learn-hub.js?v=20261230u"></script>
+  <script type="module" src="space-3d.js?v=20261230u"></script>
+  <script defer src="app.js?v=20261230u"></script>
 </body>
 </html>
