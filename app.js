@@ -1777,6 +1777,12 @@
   }
 
   function runParentQuickAction(actionKey) {
+    if (actionKey === 'secrets-card') {
+      if (window.LearnHub && typeof window.LearnHub.printSecretsSheet === 'function') {
+        window.LearnHub.printSecretsSheet();
+      }
+      return;
+    }
     if (actionKey === 'daily-arith') {
       const stg = state.lastStage && MathEngine.STAGE_META[state.lastStage] ? state.lastStage : 'carry20';
       printConfig.stage = stg;
@@ -2548,7 +2554,13 @@
     const planetFill = $('#cabin-planet-fill');
     const goBtn = $('#btn-cabin-go-daily');
 
-    if (shipEl) shipEl.textContent = ship;
+    if (shipEl) {
+      if (ship === '🚀') {
+        shipEl.innerHTML = `<img class="cabin-ship-3d-img" src="assets/map/rocket_3d.webp" alt="${escHtml(shipStation.shipName)}" width="66" height="66">`;
+      } else {
+        shipEl.textContent = ship;
+      }
+    }
     if (shipNameEl) shipNameEl.textContent = shipStation.shipName;
     if (starTotalEl) starTotalEl.textContent = `⭐ ${prog.stars}`;
     if (shipsStarEl) shipsStarEl.textContent = `⭐ ${prog.stars}`;

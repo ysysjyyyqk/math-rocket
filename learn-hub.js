@@ -1494,12 +1494,208 @@
     });
   }
 
+  /* ==================== 🖨️ 一键打印「一年级口算 8 大必杀招」A4 彩图秘籍卡 ==================== */
+
+  const PRINT_EXAMPLES = {
+    friends10: {
+      demo: '1↔9 · 2↔8 · 3↔7 · 4↔6 · 5↔5',
+      svg: `<svg viewBox="0 0 210 54" aria-hidden="true">
+        <g font-family="sans-serif" font-weight="800" font-size="13" text-anchor="middle">
+          <rect x="4" y="6" width="36" height="40" rx="8" fill="#fff7ed" stroke="#fb923c" stroke-width="1.5"/>
+          <text x="22" y="23" fill="#c2410c">1+9</text><text x="22" y="40" fill="#ea580c">=10</text>
+          <rect x="45" y="6" width="36" height="40" rx="8" fill="#eff6ff" stroke="#38bdf8" stroke-width="1.5"/>
+          <text x="63" y="23" fill="#0369a1">2+8</text><text x="63" y="40" fill="#0284c7">=10</text>
+          <rect x="86" y="6" width="36" height="40" rx="8" fill="#f0fdf4" stroke="#4ade80" stroke-width="1.5"/>
+          <text x="104" y="23" fill="#15803d">3+7</text><text x="104" y="40" fill="#16a34a">=10</text>
+          <rect x="127" y="6" width="36" height="40" rx="8" fill="#faf5ff" stroke="#c084fc" stroke-width="1.5"/>
+          <text x="145" y="23" fill="#7e22ce">4+6</text><text x="145" y="40" fill="#9333ea">=10</text>
+          <rect x="168" y="6" width="36" height="40" rx="8" fill="#fefce8" stroke="#facc15" stroke-width="1.5"/>
+          <text x="186" y="23" fill="#a16207">5+5</text><text x="186" y="40" fill="#ca8a04">=10</text>
+        </g>
+      </svg>`,
+    },
+    move10: {
+      demo: '例：8 + 5 → 把 5 分成 2 和 3 → 8+2=10 → 10+3=13',
+      svg: `<svg viewBox="0 0 210 56" aria-hidden="true">
+        <g font-family="sans-serif" font-weight="900" font-size="14" text-anchor="middle">
+          <text x="24" y="20" fill="#1e293b">8</text>
+          <text x="46" y="20" fill="#ea580c">+</text>
+          <text x="72" y="20" fill="#0284c7">5</text>
+          <text x="98" y="20" fill="#1e293b">=</text>
+          <rect x="112" y="5" width="34" height="22" rx="6" fill="#fef08a" stroke="#f59e0b" stroke-width="1.5"/>
+          <text x="129" y="21" fill="#b45309">13</text>
+          <path d="M72 24 L56 40 M72 24 L88 40" stroke="#0284c7" stroke-width="1.8" stroke-linecap="round"/>
+          <circle cx="56" cy="44" r="9" fill="#dbeafe" stroke="#38bdf8" stroke-width="1.4"/>
+          <text x="56" y="48" font-size="11" fill="#0369a1">2</text>
+          <circle cx="88" cy="44" r="9" fill="#ffedd5" stroke="#fb923c" stroke-width="1.4"/>
+          <text x="88" y="48" font-size="11" fill="#c2410c">3</text>
+          <path d="M24 25 Q38 48 47 44" fill="none" stroke="#16a34a" stroke-width="1.8" stroke-dasharray="3 2"/>
+          <text x="174" y="44" font-size="11" fill="#15803d">8+2=10</text>
+        </g>
+      </svg>`,
+    },
+    fast98: {
+      demo: '例：9 + 6 → 6 减 1 变 15；8 + 5 → 5 减 2 变 13',
+      svg: `<svg viewBox="0 0 210 54" aria-hidden="true">
+        <g font-family="sans-serif" font-weight="800" font-size="12" text-anchor="middle">
+          <rect x="4" y="6" width="96" height="42" rx="9" fill="#fff7ed" stroke="#fb923c" stroke-width="1.5"/>
+          <text x="52" y="23" fill="#9a3412">9 + 6 = 15</text>
+          <text x="52" y="40" font-size="10.5" fill="#ea580c">小数 6−1=5 → 15</text>
+          <rect x="108" y="6" width="98" height="42" rx="9" fill="#eff6ff" stroke="#38bdf8" stroke-width="1.5"/>
+          <text x="157" y="23" fill="#075985">8 + 5 = 13</text>
+          <text x="157" y="40" font-size="10.5" fill="#0284c7">小数 5−2=3 → 13</text>
+        </g>
+      </svg>`,
+    },
+    doubles: {
+      demo: '例：6 + 7 = 6+6+1 = 13；6 + 8 = 7+7 = 14',
+      svg: `<svg viewBox="0 0 210 54" aria-hidden="true">
+        <g font-family="sans-serif" font-weight="800" font-size="12" text-anchor="middle">
+          <rect x="4" y="6" width="96" height="42" rx="9" fill="#fdf2f8" stroke="#f472b6" stroke-width="1.5"/>
+          <text x="52" y="23" fill="#9d174d">6 + 7 = 13</text>
+          <text x="52" y="40" font-size="10.5" fill="#db2777">6+6=12 再加 1</text>
+          <rect x="108" y="6" width="98" height="42" rx="9" fill="#faf5ff" stroke="#a855f7" stroke-width="1.5"/>
+          <text x="157" y="23" fill="#6b21a8">6 + 8 = 14</text>
+          <text x="157" y="40" font-size="10.5" fill="#7e22ce">移 1 变 7+7=14</text>
+        </g>
+      </svg>`,
+    },
+    borrow3: {
+      demo: '例：13 − 8 → 拆 10 和 3 → 10−8=2 → 2+3=5',
+      svg: `<svg viewBox="0 0 210 56" aria-hidden="true">
+        <g font-family="sans-serif" font-weight="900" font-size="14" text-anchor="middle">
+          <text x="26" y="20" fill="#dc2626">13</text>
+          <text x="52" y="20" fill="#475569">−</text>
+          <text x="72" y="20" fill="#1e293b">8</text>
+          <text x="96" y="20" fill="#1e293b">=</text>
+          <rect x="110" y="5" width="32" height="22" rx="6" fill="#dcfce7" stroke="#22c55e" stroke-width="1.5"/>
+          <text x="126" y="21" fill="#15803d">5</text>
+          <path d="M26 24 L14 40 M26 24 L42 40" stroke="#dc2626" stroke-width="1.8" stroke-linecap="round"/>
+          <circle cx="14" cy="44" r="9.5" fill="#fee2e2" stroke="#f87171" stroke-width="1.4"/>
+          <text x="14" y="48" font-size="10" fill="#b91c1c">10</text>
+          <circle cx="42" cy="44" r="9" fill="#fef3c7" stroke="#fbbf24" stroke-width="1.4"/>
+          <text x="42" y="48" font-size="11" fill="#b45309">3</text>
+          <text x="150" y="44" font-size="10.5" fill="#0f766e">10−8=2, 2+3=5</text>
+        </g>
+      </svg>`,
+    },
+    family4: {
+      demo: '例：7、8、15 → 7+8=15 · 8+7=15 · 15−7=8 · 15−8=7',
+      svg: `<svg viewBox="0 0 210 56" aria-hidden="true">
+        <g font-family="sans-serif" font-weight="800" text-anchor="middle">
+          <polygon points="44,8 14,48 74,48" fill="#fef9c3" stroke="#eab308" stroke-width="1.8" stroke-linejoin="round"/>
+          <text x="44" y="24" font-size="12" fill="#b45309">15</text>
+          <text x="26" y="45" font-size="11" fill="#1e293b">7</text>
+          <text x="62" y="45" font-size="11" fill="#1e293b">8</text>
+          <text x="145" y="22" font-size="11.5" fill="#0369a1">7+8=15   8+7=15</text>
+          <text x="145" y="43" font-size="11.5" fill="#c2410c">15−7=8   15−8=7</text>
+        </g>
+      </svg>`,
+    },
+    round10: {
+      demo: '例：15 + 19 → 15+20=35 → 多加1减1 → 34',
+      svg: `<svg viewBox="0 0 210 54" aria-hidden="true">
+        <g font-family="sans-serif" font-weight="800" font-size="11.5" text-anchor="middle">
+          <rect x="4" y="6" width="98" height="42" rx="9" fill="#eff6ff" stroke="#60a5fa" stroke-width="1.5"/>
+          <text x="53" y="22" fill="#1d4ed8">15 + 19 = 34</text>
+          <text x="53" y="40" font-size="10" fill="#2563eb">15+20−1 = 34</text>
+          <rect x="108" y="6" width="98" height="42" rx="9" fill="#f0fdf4" stroke="#4ade80" stroke-width="1.5"/>
+          <text x="157" y="22" fill="#15803d">34 − 19 = 15</text>
+          <text x="157" y="40" font-size="10" fill="#16a34a">34−20+1 = 15</text>
+        </g>
+      </svg>`,
+    },
+    chainpair: {
+      demo: '例：7 + 5 + 3 → 先算 7+3=10 → 10+5=15',
+      svg: `<svg viewBox="0 0 210 54" aria-hidden="true">
+        <g font-family="sans-serif" font-weight="800" font-size="12" text-anchor="middle">
+          <rect x="4" y="6" width="98" height="42" rx="9" fill="#fefce8" stroke="#facc15" stroke-width="1.5"/>
+          <text x="53" y="23" fill="#a16207">7 + 5 + 3</text>
+          <text x="53" y="40" font-size="10.5" fill="#ca8a04">(7+3)+5 = 15</text>
+          <rect x="108" y="6" width="98" height="42" rx="9" fill="#fdf2f8" stroke="#f472b6" stroke-width="1.5"/>
+          <text x="157" y="23" fill="#9d174d">14 − 6 − 4</text>
+          <text x="157" y="40" font-size="10.5" fill="#db2777">(14−4)−6 = 4</text>
+        </g>
+      </svg>`,
+    },
+  };
+
+  function buildSecretsPrintHtml() {
+    const today = MathEngine && typeof MathEngine.getTodayStr === 'function' ? MathEngine.getTodayStr() : '';
+    const cardsHtml = SECRETS.map((sec) => {
+      const ex = PRINT_EXAMPLES[sec.id] || { demo: sec.tagline, svg: '' };
+      return `
+        <article class="sp-card">
+          <div class="sp-card-head">
+            <span class="sp-num">${sec.icon} 第${sec.num}招</span>
+            <strong>${sec.title}</strong>
+            <span class="sp-tag">${sec.badge}</span>
+          </div>
+          <p class="sp-chant">🗣️ ${sec.chant}</p>
+          <div class="sp-svg-wrap">${ex.svg}</div>
+          <p class="sp-demo">${ex.demo}</p>
+        </article>
+      `;
+    }).join('');
+
+    return `
+      <div class="a4-sheet secrets-a4-sheet">
+        <header class="sp-header">
+          <div>
+            <h1>🚀 数学小飞船 · 一年级口算 8 大必杀招秘籍卡</h1>
+            <p class="sp-sub">贴在书桌前每天读一读 · 告别掰手指，口算又快又稳！</p>
+          </div>
+          <div class="sp-meta">
+            <span>小船长：__________</span>
+            <span>日期：${today || '____-__-__'}</span>
+          </div>
+        </header>
+        <div class="sp-grid">${cardsHtml}</div>
+        <footer class="sp-footer">
+          <span>🌟 每天 10 道口算 + 5 道综合思维，打开星际藏宝大地图收集全部 30 件星际宝物！</span>
+        </footer>
+      </div>
+    `;
+  }
+
+  function printSecretsSheet() {
+    let host = document.getElementById('secrets-print-sheet');
+    if (!host) {
+      host = document.createElement('section');
+      host.id = 'secrets-print-sheet';
+      host.className = 'secrets-print-host';
+      document.body.appendChild(host);
+    }
+    host.innerHTML = buildSecretsPrintHtml();
+    document.body.classList.remove('print-target-exam', 'print-target-ai');
+    document.body.classList.add('print-target-secrets');
+    const cleanup = () => {
+      document.body.classList.remove('print-target-secrets');
+      window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
+    setTimeout(() => {
+      window.print();
+      setTimeout(cleanup, 1200);
+    }, 60);
+  }
+
   function init({ getState, saveState, onJumpToStage, onPrefsChanged }) {
     hubState.getState = getState;
     hubState.saveState = saveState;
     hubState.onJumpToStage = onJumpToStage;
     hubState.onPrefsChanged = onPrefsChanged || null;
     bindHubEvents();
+    const printBtn = document.getElementById('btn-print-secrets');
+    if (printBtn && !printBtn.dataset.boundPrint) {
+      printBtn.dataset.boundPrint = '1';
+      printBtn.addEventListener('click', () => {
+        if (ReminderKit && hubState.getState) {
+          ReminderKit.playSound('tap', hubState.getState().soundEnabled);
+        }
+        printSecretsSheet();
+      });
+    }
     selectSecret('friends10');
   }
 
@@ -1507,6 +1703,7 @@
     SECRETS,
     init,
     selectSecret,
+    printSecretsSheet,
     refresh: () => renderSecretDeck(),
   };
 })(window);

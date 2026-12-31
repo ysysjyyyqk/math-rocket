@@ -14,7 +14,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
-  <link rel="stylesheet" href="styles.css?v=20261231c">
+  <link rel="stylesheet" href="styles.css?v=20261231d">
 </head>
 <body class="view-home is-home-3d">
   <!-- 极简顶栏（仅在首页菜单/秘籍/太空舱/家长模式显示；进入做题专注模式时自动完全隐藏！） -->
@@ -291,7 +291,7 @@
             <span class="hch-ico" aria-hidden="true">🌟</span>
             <div>
               <strong>全模块综合模拟（8题）</strong>
-              <small>四大题型混合闯关 · 适合每天综合练脑</small>
+              <small>4 大模块混搭闯关</small>
             </div>
             <span class="hch-go" aria-hidden="true">开始 ➔</span>
           </button>
@@ -397,6 +397,10 @@
               <button type="button" class="pcat-quick-btn" data-pquick="weak-arith">
                 <span>🎯 薄弱错题巩固卷</span>
                 <small id="phome-weak-desc">自动抓取慢题与错题</small>
+              </button>
+              <button type="button" class="pcat-quick-btn" data-pquick="secrets-card">
+                <span>🖨️ 口算 8 大必杀招秘籍卡</span>
+                <small>单页 A4 图解口诀 · 贴书桌前</small>
               </button>
             </div>
           </div>
@@ -1088,16 +1092,21 @@
     <!-- ==================== 视图 2：口算提速秘籍 · 8 大必杀招 ==================== -->
     <section class="tab-panel" id="panel-learn" hidden aria-labelledby="learn-heading">
       <div class="learn-container">
-        <div class="section-intro learn-hero-bar">
-          <div>
-            <button type="button" class="btn btn-sm btn-ghost back-home-btn" data-tab="home">← 返回首页菜单</button>
-            <h2 id="learn-heading">🧠 口算提速秘籍 · 8 大必杀招</h2>
-            <p>学会这 8 招，告别掰手指！点选任意一招看动画，再用右边「当场试 3 题」点亮你的招式徽章！</p>
+        <div class="section-intro learn-hero-bar is-kid-clean">
+          <div class="learn-hero-left">
+            <button type="button" class="btn btn-sm btn-secondary focus-back-btn" data-tab="home">← 首页</button>
+            <img class="learn-hero-3d-ico" src="assets/ui/ico_secrets.webp" alt="" width="48" height="48">
+            <div class="learn-hero-title-wrap">
+              <h2 id="learn-heading">口算秘籍 · 8大必杀招</h2>
+              <span class="learn-mastery-pill" id="learn-mastery-badge">🏅 0 / 8 招</span>
+            </div>
           </div>
           <div class="learn-hero-actions">
-            <span class="learn-mastery-pill" id="learn-mastery-badge">🏅 已掌握 0 / 8 招</span>
             <button type="button" class="btn btn-primary btn-sm" id="btn-speak-chant">
-              <span aria-hidden="true">🗣️</span> 念本招口诀
+              <span aria-hidden="true">🗣️</span> 念口诀
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-print-secrets" title="一键打印 A4 口算8大必杀招图解秘籍卡">
+              <span aria-hidden="true">🖨️</span> 一键打印秘籍
             </button>
           </div>
         </div>
@@ -1483,38 +1492,41 @@
             </div>
           </div>
 
-          <!-- 卡通飞船主舞台 -->
-          <div class="cabin-stage-card" id="cabin-hero-card">
-            <div class="cabin-stage-stars" aria-hidden="true"><span>✦</span><span>★</span><span>✦</span></div>
-            <div class="cabin-stage-avatars">
-              <button type="button" class="cabin-float-ship" id="cabin-ship-avatar" aria-label="点一点给小飞船加油">🚀</button>
-              <button type="button" class="cabin-pet-mini" id="cabin-pet-avatar" hidden aria-label="我的星际小伙伴">
-                <img id="cabin-pet-img" src="" alt="" width="44" height="44">
-              </button>
-            </div>
-            <div class="cabin-stage-info">
-              <strong class="cabin-ship-title" id="cabin-ship-name">经典小火箭</strong>
-              <div class="cabin-mini-gauges">
-                <div class="cabin-mini-gauge">
-                  <span id="cabin-daily-label">⚡ 0/15</span>
-                  <div class="cabin-mini-bar"><div class="cabin-mini-fill is-daily" id="cabin-daily-fill" style="inline-size:0%"></div></div>
-                </div>
-                <div class="cabin-mini-gauge">
-                  <span id="cabin-planet-label">☄️ 差10⭐</span>
-                  <div class="cabin-mini-bar"><div class="cabin-mini-fill is-planet" id="cabin-planet-fill" style="inline-size:0%"></div></div>
+          <!-- 绘本 3D 太空舱观景主舞台（Pixar 星空观景窗 + 3D 胖火箭 + 随行萌物） -->
+          <div class="cabin-stage-card is-pixar-deck" id="cabin-hero-card">
+            <div class="cabin-deck-top">
+              <div class="cabin-stage-avatars">
+                <button type="button" class="cabin-float-ship is-3d-ship" id="cabin-ship-avatar" aria-label="点一点给小飞船加油">
+                  <img class="cabin-ship-3d-img" src="assets/map/rocket_3d.webp" alt="经典小火箭" width="66" height="66">
+                </button>
+                <button type="button" class="cabin-pet-mini" id="cabin-pet-avatar" hidden aria-label="我的星际小伙伴">
+                  <img id="cabin-pet-img" src="" alt="" width="48" height="48">
+                </button>
+              </div>
+              <div class="cabin-stage-info">
+                <strong class="cabin-ship-title" id="cabin-ship-name">经典小火箭</strong>
+                <div class="cabin-mini-gauges">
+                  <div class="cabin-mini-gauge">
+                    <span id="cabin-daily-label">⚡ 0/15</span>
+                    <div class="cabin-mini-bar"><div class="cabin-mini-fill is-daily" id="cabin-daily-fill" style="inline-size:0%"></div></div>
+                  </div>
+                  <div class="cabin-mini-gauge">
+                    <span id="cabin-planet-label">☄️ 差10⭐</span>
+                    <div class="cabin-mini-bar"><div class="cabin-mini-fill is-planet" id="cabin-planet-fill" style="inline-size:0%"></div></div>
+                  </div>
                 </div>
               </div>
             </div>
-            <button type="button" class="cabin-go-jelly" id="btn-cabin-go-daily">🚀 出发</button>
+            <button type="button" class="cabin-go-jelly" id="btn-cabin-go-daily">🚀 去开宝箱</button>
           </div>
 
-          <!-- 藏宝舱大横幅 + 4 大卡通游戏模块入口 -->
+          <!-- 藏宝舱 3D 绘本横幅 + 4 大 3D 立体图标卡通入口 -->
           <button type="button" class="cabin-tile cabin-tile--hero is-vault" data-cabin-page="vault">
             <span class="cabin-tile-badge" id="cabin-tile-vault-badge">0 / 30</span>
-            <span class="cabin-tile-ico" aria-hidden="true">🎁</span>
+            <img class="cabin-tile-ico-img is-hero" src="assets/ui/ico_vault.webp" alt="" width="62" height="62">
             <div class="cabin-tile-copy">
               <strong>我的藏宝舱</strong>
-              <small>盲盒萌物图鉴 · 点开就能玩</small>
+              <small>点开玩盲盒萌物</small>
             </div>
             <span class="cabin-tile-arrow" aria-hidden="true">➔</span>
           </button>
@@ -1522,22 +1534,22 @@
           <div class="cabin-tile-grid" role="group" aria-label="选择太空舱功能模块">
             <button type="button" class="cabin-tile is-ships" data-cabin-page="ships">
               <span class="cabin-tile-badge" id="cabin-tile-ships-badge">1/8</span>
-              <span class="cabin-tile-ico" aria-hidden="true">🚀</span>
+              <img class="cabin-tile-ico-img" src="assets/ui/ico_ships.webp" alt="" width="58" height="58">
               <strong>换飞船</strong>
             </button>
             <button type="button" class="cabin-tile is-sky" data-cabin-page="sky">
               <span class="cabin-tile-badge" id="cabin-tile-sky-badge">☁️ 蓝天</span>
-              <span class="cabin-tile-ico" aria-hidden="true">🎨</span>
+              <img class="cabin-tile-ico-img" src="assets/ui/ico_sky.webp" alt="" width="58" height="58">
               <strong>换天空</strong>
             </button>
             <button type="button" class="cabin-tile is-stickers" data-cabin-page="stickers">
               <span class="cabin-tile-badge" id="cabin-tile-stickers-badge">14天</span>
-              <span class="cabin-tile-ico" aria-hidden="true">🌟</span>
+              <img class="cabin-tile-ico-img" src="assets/ui/ico_stickers.webp" alt="" width="58" height="58">
               <strong>贴纸簿</strong>
             </button>
             <button type="button" class="cabin-tile is-route" data-cabin-page="route">
               <span class="cabin-tile-badge" id="cabin-tile-route-badge">1/8站</span>
-              <span class="cabin-tile-ico" aria-hidden="true">🪐</span>
+              <img class="cabin-tile-ico-img" src="assets/ui/ico_planets.webp" alt="" width="58" height="58">
               <strong>星球图</strong>
             </button>
           </div>
@@ -2256,17 +2268,17 @@
     </div>
   </dialog>
 
-  <script defer src="math-engine.js?v=20261231c"></script>
-  <script defer src="treasure-vault.js?v=20261231c"></script>
-  <script defer src="star-map.js?v=20261231c"></script>
-  <script defer src="svg-helpers.js?v=20261231c"></script>
-  <script defer src="exam-svg.js?v=20261231c"></script>
-  <script defer src="exam-engine.js?v=20261231c"></script>
-  <script defer src="coach-stage.js?v=20261231c"></script>
-  <script defer src="comprehensive-hub.js?v=20261231c"></script>
-  <script defer src="reminder.js?v=20261231c"></script>
-  <script defer src="api-client.js?v=20261231c"></script>
-  <script defer src="learn-hub.js?v=20261231c"></script>
-  <script defer src="app.js?v=20261231c"></script>
+  <script defer src="math-engine.js?v=20261231d"></script>
+  <script defer src="treasure-vault.js?v=20261231d"></script>
+  <script defer src="star-map.js?v=20261231d"></script>
+  <script defer src="svg-helpers.js?v=20261231d"></script>
+  <script defer src="exam-svg.js?v=20261231d"></script>
+  <script defer src="exam-engine.js?v=20261231d"></script>
+  <script defer src="coach-stage.js?v=20261231d"></script>
+  <script defer src="comprehensive-hub.js?v=20261231d"></script>
+  <script defer src="reminder.js?v=20261231d"></script>
+  <script defer src="api-client.js?v=20261231d"></script>
+  <script defer src="learn-hub.js?v=20261231d"></script>
+  <script defer src="app.js?v=20261231d"></script>
 </body>
 </html>

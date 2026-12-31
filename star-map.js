@@ -117,11 +117,14 @@
     const safeTop = 54;
     const safeBottom = 148;
     const availH = Math.max(240, vh - safeTop - safeBottom);
-    // 5 座岛屿核心纵向跨度约 940px (y: 220..1160)，确保手机短屏也能完整看到全部 5 座岛！
-    fitScale = Math.min((vw - 6) / worldW, availH / 930);
-    fitScale = Math.max(0.32, Math.min(1.05, fitScale));
-    islandZoomScale = Math.max(fitScale * 1.95, Math.min(1.32, vw / 335));
-    maxScale = Math.max(1.45, islandZoomScale * 1.25);
+    const aspect = vw / Math.max(1, vh);
+    // 动态适配不同比例手机 / 折叠屏 / 平板：确保 5 岛核心 (740×910) 始终舒展饱满且零裁切
+    const widthFit = (vw + (aspect > 0.68 ? 16 : 6)) / worldW;
+    const heightFit = availH / (aspect > 0.68 ? 890 : 920);
+    fitScale = Math.min(widthFit, heightFit);
+    fitScale = Math.max(0.32, Math.min(1.12, fitScale));
+    islandZoomScale = Math.max(fitScale * 1.9, Math.min(1.36, vw / 330));
+    maxScale = Math.max(1.5, islandZoomScale * 1.25);
   }
 
   function isOverviewScale(sc = scale) {
@@ -838,12 +841,14 @@
     worldH = global.TreasureVault.MAP_WORLD.height;
 
     if (!initialized) {
-      const starDots = Array.from({ length: 42 }, (_, i) => {
-        const lx = (i * 197 + 43) % (worldW + 240);
-        const ly = (i * 131 + 29) % (worldH + 240);
-        const sz = (i % 3) + 2;
-        const delay = ((i % 7) * 0.45).toFixed(2);
-        return `<span class="smap-bg-star" style="left:${lx}px;top:${ly}px;width:${sz}px;height:${sz}px;animation-delay:${delay}s"></span>`;
+      const starTones = ['#ffffff', '#fef08a', '#bae6fd', '#f5d0fe'];
+      const starDots = Array.from({ length: 76 }, (_, i) => {
+        const lx = ((i * 19.7 + 3.7) % 98).toFixed(1);
+        const ly = ((i * 13.3 + 2.3) % 98).toFixed(1);
+        const sz = (i % 3) + 1.8;
+        const delay = ((i % 9) * 0.4).toFixed(2);
+        const col = starTones[i % starTones.length];
+        return `<span class="smap-bg-star" style="left:${lx}%;top:${ly}%;width:${sz}px;height:${sz}px;background:${col};animation-delay:${delay}s"></span>`;
       }).join('');
 
       containerEl.innerHTML = `
