@@ -13807,7 +13807,7 @@ body.view-comprehensive .comp-q-visual svg {
 
 
 /* ==========================================================================
-   🗺️ 星际藏宝大地图（5 大主题星云 × 30 宝箱点位 + 伴飞火箭 + 顶栏双锁徽章）
+   🗺️ 绘本级 5 岛星际藏宝大地图（1080手绘岛屿 + 透明3D宝箱火箭 + 安全区解锁浮卡）
    ========================================================================== */
 .home-star-map {
   position: absolute;
@@ -13817,10 +13817,7 @@ body.view-comprehensive .comp-q-visual svg {
   user-select: none;
   -webkit-user-select: none;
   cursor: grab;
-  background:
-    radial-gradient(circle at 22% 18%, rgb(59 130 246 / 0.24), transparent 42%),
-    radial-gradient(circle at 80% 72%, rgb(168 85 247 / 0.22), transparent 44%),
-    linear-gradient(180deg, #0b1338 0%, #141d52 48%, #0e163f 100%);
+  background: radial-gradient(circle at 50% 45%, #1c2459 0%, #10163b 62%, #090e29 100%);
 }
 .home-star-map.is-dragging { cursor: grabbing; }
 .home-star-map.is-paused *,
@@ -13853,36 +13850,45 @@ body.view-comprehensive .comp-q-visual svg {
   left: 0;
   will-change: transform;
 }
-.smap-routes-svg {
+.smap-bg-art {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+  object-fit: cover;
+  display: block;
   pointer-events: none;
+  border-radius: 42px;
+  box-shadow: 0 0 80px rgb(30 41 107 / 0.85);
 }
 
-/* 5 大主题星云发光岛群 + 6/6 满星彩虹环 */
-.smap-nebula {
+/* 5 座岛屿满星彩虹环 + 底部糖果铭牌 */
+.smap-nebulas {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+.smap-island-aura {
   position: absolute;
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  background: radial-gradient(circle, var(--neb-glow) 0%, rgb(15 23 42 / 0) 70%);
   pointer-events: none;
 }
-.smap-nebula-ring {
+.smap-island-rainbow {
   position: absolute;
-  inset: 14%;
+  inset: 4%;
   border-radius: 50%;
-  border: 2px dashed rgb(255 255 255 / 0.16);
+  opacity: 0;
+  transition: opacity 0.3s ease;
 }
-.smap-nebula.is-complete .smap-nebula-ring {
-  inset: 8%;
-  border: 3.5px solid transparent;
+.smap-island-aura.is-complete .smap-island-rainbow {
+  opacity: 0.92;
+  border: 4px solid transparent;
   background:
-    linear-gradient(#141d52, #141d52) padding-box,
+    linear-gradient(rgb(15 23 42 / 0), rgb(15 23 42 / 0)) padding-box,
     conic-gradient(#fde047, #fb7185, #c084fc, #38bdf8, #4ade80, #fde047) border-box;
-  opacity: 0.85;
-  filter: drop-shadow(0 0 16px rgb(253 224 71 / 0.55));
+  filter: drop-shadow(0 0 18px rgb(253 224 71 / 0.65));
   animation: smapRainbowSpin 12s linear infinite;
 }
 @keyframes smapRainbowSpin {
@@ -13891,44 +13897,49 @@ body.view-comprehensive .comp-q-visual svg {
 
 .smap-zone-badge {
   position: absolute;
-  left: 50%;
-  top: 50%;
   transform: translate(-50%, -50%);
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  padding: 0.24rem 0.7rem;
+  gap: 0.32rem;
+  padding: 0.22rem 0.68rem;
   border-radius: 999px;
-  background: rgb(15 23 42 / 0.62);
-  border: 1.5px solid rgb(255 255 255 / 0.26);
-  color: #f8fafc;
-  font-size: 0.78rem;
+  background: rgb(15 23 42 / 0.78);
+  border: 1.5px solid rgb(255 255 255 / 0.36);
+  color: #ffffff;
+  font-size: 0.76rem;
   font-weight: 900;
   white-space: nowrap;
+  box-shadow: 0 6px 14px rgb(4 9 30 / 0.45);
   backdrop-filter: blur(6px);
 }
 .smap-zone-badge strong {
   color: #fde047;
   font-size: 0.74rem;
 }
-.smap-nebula.is-complete .smap-zone-badge {
-  border-color: #fde047;
-  box-shadow: 0 0 14px rgb(253 224 71 / 0.4);
+.smap-zone-badge.is-complete {
+  background: linear-gradient(135deg, #f59e0b, #ec4899);
+  border-color: #fef08a;
+  box-shadow: 0 0 16px rgb(253 224 71 / 0.55);
 }
 
-/* 3 个绘本星空小彩蛋 */
+/* 3 个定制高清矢量星空小彩蛋（无系统黑框 Emoji） */
 .smap-egg {
   position: absolute;
   transform: translate(-50%, -50%);
   border: 0;
   background: transparent;
-  font-size: 1.9rem;
-  line-height: 1;
+  width: 46px;
+  height: 46px;
+  padding: 2px;
   cursor: pointer;
-  padding: 0.25rem;
-  filter: drop-shadow(0 4px 10px rgb(0 0 0 / 0.4));
+  filter: drop-shadow(0 5px 10px rgb(0 0 0 / 0.45));
   animation: cabinFloat 3.4s ease-in-out infinite;
   z-index: 3;
+}
+.smap-egg svg {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 .smap-egg.is-ufo { animation-duration: 3.1s; }
 .smap-egg.is-meteor { animation-duration: 2.7s; animation-delay: 0.6s; }
@@ -13938,11 +13949,11 @@ body.view-comprehensive .comp-q-visual svg {
 }
 @keyframes smapEggSpin {
   0% { transform: translate(-50%, -50%) scale(1) rotate(0deg); }
-  45% { transform: translate(-50%, -50%) scale(1.45) rotate(220deg); }
+  45% { transform: translate(-50%, -50%) scale(1.42) rotate(220deg); }
   100% { transform: translate(-50%, -50%) scale(1) rotate(360deg); }
 }
 
-/* 30 个宝箱 / 已安家萌物点位 */
+/* 30 个 3D 透明宝箱 / 已安家萌物点位 */
 .smap-nodes {
   position: absolute;
   inset: 0;
@@ -13954,8 +13965,8 @@ body.view-comprehensive .comp-q-visual svg {
   border: 0;
   background: transparent;
   padding: 0;
-  width: 78px;
-  height: 78px;
+  width: 66px;
+  height: 66px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -13964,56 +13975,57 @@ body.view-comprehensive .comp-q-visual svg {
   transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 .smap-node:active {
-  transform: translate(-50%, -50%) scale(0.92);
+  transform: translate(-50%, -50%) scale(0.9);
 }
-.smap-island-pad {
+.smap-node.is-selected {
+  z-index: 6;
+  transform: translate(-50%, -50%) scale(1.1);
+}
+.smap-ground-shadow {
   position: absolute;
-  bottom: 8px;
-  width: 66px;
-  height: 22px;
+  bottom: 6px;
+  width: 48px;
+  height: 14px;
   border-radius: 50%;
-  background: radial-gradient(circle at 50% 35%, rgb(147 197 253 / 0.55), rgb(59 130 246 / 0.22));
-  border: 1.5px solid rgb(255 255 255 / 0.3);
+  background: radial-gradient(circle, rgb(15 23 42 / 0.48) 0%, rgb(15 23 42 / 0) 72%);
   pointer-events: none;
 }
-.smap-island-pad.is-empty {
-  background: radial-gradient(circle at 50% 35%, rgb(255 255 255 / 0.22), rgb(99 102 241 / 0.18));
-  border-style: dashed;
-}
 
-.smap-chest-svg {
+.smap-chest-img {
   position: relative;
   z-index: 2;
   width: 56px;
   height: 56px;
-  filter: drop-shadow(0 6px 10px rgb(4 9 30 / 0.55));
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 5px 8px rgb(4 9 30 / 0.42));
   animation: smapChestIdle 3.2s ease-in-out infinite;
 }
 @keyframes smapChestIdle {
   0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-4px); }
+  50% { transform: translateY(-3px); }
 }
 
 .smap-node.is-recommended::before {
   content: '';
   position: absolute;
-  inset: 2px;
+  inset: -4px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgb(253 224 71 / 0.52) 0%, transparent 72%);
+  background: radial-gradient(circle, rgb(253 224 71 / 0.65) 0%, transparent 70%);
   animation: smapRecPulse 1.7s ease-in-out infinite;
   pointer-events: none;
 }
 @keyframes smapRecPulse {
-  0%, 100% { transform: scale(0.95); opacity: 0.7; }
-  50% { transform: scale(1.25); opacity: 1; }
+  0%, 100% { transform: scale(0.92); opacity: 0.72; }
+  50% { transform: scale(1.22); opacity: 1; }
 }
 
 .smap-node.is-half-unlocked::before {
   content: '';
   position: absolute;
-  inset: 0;
+  inset: -4px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgb(56 189 248 / 0.55) 0%, transparent 72%);
+  background: radial-gradient(circle, rgb(56 189 248 / 0.68) 0%, transparent 70%);
   animation: smapRecPulse 1.3s ease-in-out infinite;
   pointer-events: none;
 }
@@ -14021,11 +14033,11 @@ body.view-comprehensive .comp-q-visual svg {
 .smap-rec-tag,
 .smap-half-tag {
   position: absolute;
-  bottom: -11px;
+  bottom: -10px;
   z-index: 5;
-  padding: 0.1rem 0.48rem;
+  padding: 0.08rem 0.44rem;
   border-radius: 999px;
-  font-size: 0.68rem;
+  font-size: 0.66rem;
   font-weight: 900;
   white-space: nowrap;
   pointer-events: none;
@@ -14042,7 +14054,7 @@ body.view-comprehensive .comp-q-visual svg {
   border: 1.5px solid #bae6fd;
 }
 
-.smap-node.is-shaking .smap-chest-svg {
+.smap-node.is-shaking .smap-chest-img {
   animation: chestHit 0.46s ease !important;
 }
 .smap-node.is-just-homed {
@@ -14058,12 +14070,12 @@ body.view-comprehensive .comp-q-visual svg {
 .smap-toy-wrap {
   position: relative;
   z-index: 2;
-  width: 60px;
-  height: 60px;
+  width: 54px;
+  height: 54px;
   border-radius: 50%;
   background: #ffffff;
   border: 2.5px solid #fde047;
-  box-shadow: 0 6px 14px rgb(4 9 30 / 0.46);
+  box-shadow: 0 6px 14px rgb(4 9 30 / 0.42);
   padding: 3px;
   overflow: hidden;
   display: grid;
@@ -14071,7 +14083,7 @@ body.view-comprehensive .comp-q-visual svg {
 }
 .smap-node.is-rare .smap-toy-wrap {
   border-color: #f59e0b;
-  box-shadow: 0 0 0 3px rgb(253 224 71 / 0.4), 0 8px 18px rgb(245 158 11 / 0.45);
+  box-shadow: 0 0 0 3px rgb(253 224 71 / 0.45), 0 8px 18px rgb(245 158 11 / 0.45);
 }
 .smap-toy-wrap img {
   width: 100%;
@@ -14082,38 +14094,38 @@ body.view-comprehensive .comp-q-visual svg {
 .smap-node-name {
   position: relative;
   z-index: 3;
-  margin-top: 2px;
-  padding: 0.06rem 0.36rem;
+  margin-top: 1px;
+  padding: 0.05rem 0.34rem;
   border-radius: 999px;
-  background: rgb(15 23 42 / 0.76);
+  background: rgb(15 23 42 / 0.82);
   color: #f8fafc;
-  font-size: 0.66rem;
+  font-size: 0.64rem;
   font-weight: 800;
   white-space: nowrap;
-  max-width: 90px;
+  max-width: 84px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .smap-node-crown {
   position: absolute;
   top: -6px;
-  left: 4px;
+  left: 2px;
   z-index: 5;
-  font-size: 0.92rem;
+  font-size: 0.88rem;
   pointer-events: none;
 }
 .smap-greet-pop {
   position: absolute;
-  top: -12px;
-  right: 2px;
+  top: -10px;
+  right: 0;
   z-index: 5;
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
-  background: rgb(255 255 255 / 0.95);
+  background: rgb(255 255 255 / 0.96);
   display: grid;
   place-items: center;
-  font-size: 0.78rem;
+  font-size: 0.74rem;
   box-shadow: 0 4px 10px rgb(0 0 0 / 0.25);
   animation: smapGreetBob 2.8s ease-in-out infinite;
   pointer-events: none;
@@ -14123,41 +14135,37 @@ body.view-comprehensive .comp-q-visual svg {
   50% { transform: translateY(-5px) scale(1.1); }
 }
 
-/* 火箭 & 伴飞小伙伴 & 尾焰粒子 */
+/* 3D 透明胖火箭 & 伴飞小伙伴 & 星尘尾焰 */
 .smap-rocket {
   position: absolute;
   top: 0;
   left: 0;
   width: 64px;
-  height: 76px;
+  height: 64px;
   z-index: 8;
   pointer-events: none;
   will-change: transform;
-  filter: drop-shadow(0 8px 14px rgb(4 9 30 / 0.55));
+  filter: drop-shadow(0 8px 14px rgb(4 9 30 / 0.52));
 }
-.smap-rocket-svg {
+.smap-rocket-img {
   width: 100%;
   height: 100%;
+  object-fit: contain;
   display: block;
 }
-.smap-rocket:not(.is-flying) .smap-rocket-svg {
+.smap-rocket:not(.is-flying) .smap-rocket-img {
   animation: cabinFloat 2.4s ease-in-out infinite;
 }
-.smap-rocket.is-flying .smap-rocket-flame {
-  transform-origin: 36px 58px;
-  animation: smapFlameJet 0.16s ease-in-out infinite alternate;
-}
-@keyframes smapFlameJet {
-  from { transform: scaleY(0.92); }
-  to { transform: scaleY(1.38); }
+.smap-rocket.is-flying .smap-rocket-img {
+  transform: scale(1.08);
 }
 
 .smap-sidekick {
   position: absolute;
   top: 0;
   left: 0;
-  width: 40px;
-  height: 40px;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
   border: 2.5px solid #fde047;
   background: #ffffff;
@@ -14165,7 +14173,7 @@ body.view-comprehensive .comp-q-visual svg {
   z-index: 7;
   pointer-events: none;
   will-change: transform;
-  box-shadow: 0 0 14px rgb(253 224 71 / 0.55), 0 4px 10px rgb(0 0 0 / 0.35);
+  box-shadow: 0 0 14px rgb(253 224 71 / 0.6), 0 4px 10px rgb(0 0 0 / 0.35);
 }
 .smap-sidekick img {
   width: 100%;
@@ -14210,30 +14218,63 @@ body.view-comprehensive .comp-q-visual svg {
   100% { opacity: 0; transform: translate(calc(-50% + var(--bx)), calc(-50% + var(--by))) scale(1.25); }
 }
 
-/* 极简糖果解锁气泡（防误触 + 摇一摇线索 + 🔑 解锁按钮） */
-.smap-bubble {
+/* 视口安全区底部浮层解锁卡片（彻底零顶栏遮挡！完美适配所有手机浏览器短屏与横屏） */
+.smap-sheet {
   position: absolute;
-  z-index: 15;
-  width: 226px;
-  transform: translate(-50%, -100%);
-  padding: 0.72rem 0.78rem 0.75rem;
-  border-radius: 22px;
-  background: linear-gradient(165deg, #fffdf7 0%, #fff7ed 100%);
+  left: 50%;
+  bottom: calc(98px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 36;
+  width: min(92vw, 376px);
+  padding: 0.72rem 0.82rem 0.76rem;
+  border-radius: 24px;
+  background: linear-gradient(165deg, #fffdf8 0%, #fff6ea 100%);
   border: 2.5px solid #fbbf24;
-  box-shadow: 0 14px 32px rgb(4 9 30 / 0.52);
+  box-shadow: 0 16px 38px rgb(4 9 30 / 0.58), 0 0 0 3px rgb(253 224 71 / 0.22);
   color: #1e293b;
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
-  animation: smapBubblePop 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+  gap: 0.55rem;
+  animation: smapSheetUp 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
-.smap-bubble[hidden] { display: none !important; }
-.smap-bubble.is-below {
-  transform: translate(-50%, 0);
+.smap-sheet[hidden] { display: none !important; }
+@keyframes smapSheetUp {
+  from { opacity: 0; transform: translate(-50%, 18px) scale(0.94); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
 }
-@keyframes smapBubblePop {
-  from { opacity: 0; transform: translate(-50%, -88%) scale(0.84); }
-  to { opacity: 1; transform: translate(-50%, -100%) scale(1); }
+.space3d-stage.has-bubble-open .s3d-launch-wrap.is-map-fab,
+.space3d-stage.has-bubble-open .s3d-companion-pill {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(8px) scale(0.92);
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+.smap-sheet-row {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+.smap-sheet-thumb {
+  flex: 0 0 54px;
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 4px 8px rgb(180 83 9 / 0.24));
+}
+.smap-sheet-thumb.is-toy {
+  border-radius: 16px;
+  background: #ffffff;
+  border: 2px solid #fde68a;
+  padding: 3px;
+}
+.smap-sheet-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.24rem;
 }
 .smap-b-head {
   display: flex;
@@ -14241,10 +14282,18 @@ body.view-comprehensive .comp-q-visual svg {
   justify-content: space-between;
   gap: 0.35rem;
 }
+.smap-b-head-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
 .smap-b-zone {
-  font-size: 0.82rem;
+  font-size: 0.92rem;
   font-weight: 900;
   color: #9a3412;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .smap-b-shake,
 .smap-b-close {
@@ -14253,35 +14302,41 @@ body.view-comprehensive .comp-q-visual svg {
   color: #c2410c;
   border-radius: 999px;
   padding: 0.16rem 0.48rem;
-  font-size: 0.72rem;
+  font-size: 0.74rem;
   font-weight: 900;
   cursor: pointer;
 }
+.smap-b-close {
+  padding: 0.14rem 0.42rem;
+  color: #64748b;
+  border-color: #e2e8f0;
+}
 .smap-b-clue {
   margin: 0;
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 700;
-  line-height: 1.35;
+  line-height: 1.32;
   color: #475569;
-  background: rgb(255 255 255 / 0.88);
-  padding: 0.38rem 0.52rem;
-  border-radius: 12px;
-  border: 1px solid #fde68a;
+}
+.smap-sheet-foot {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
 }
 .smap-b-locks {
   display: flex;
-  gap: 0.35rem;
-  justify-content: center;
+  gap: 0.28rem;
+  flex: 0 0 auto;
 }
 .smap-lock-pill {
-  flex: 1 1 0;
   text-align: center;
-  padding: 0.22rem 0.3rem;
-  border-radius: 10px;
+  padding: 0.32rem 0.44rem;
+  border-radius: 11px;
   background: #f1f5f9;
   color: #334155;
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 900;
+  white-space: nowrap;
 }
 .smap-lock-pill.is-done {
   background: #dcfce7;
@@ -14296,15 +14351,16 @@ body.view-comprehensive .comp-q-visual svg {
   color: #b45309;
 }
 .smap-b-cta {
-  width: 100%;
+  flex: 1 1 auto;
   border: 0;
   border-radius: 14px;
-  padding: 0.58rem 0.7rem;
+  padding: 0.56rem 0.72rem;
   background: linear-gradient(180deg, #ff8a2b 0%, #ea580c 100%);
   color: #ffffff;
   font-size: 0.94rem;
   font-weight: 900;
   cursor: pointer;
+  white-space: nowrap;
   box-shadow: 0 4px 0 #c2410c, 0 8px 16px rgb(234 88 12 / 0.32);
 }
 .smap-b-cta:active {
@@ -14314,12 +14370,12 @@ body.view-comprehensive .comp-q-visual svg {
 .smap-b-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.38rem;
+  gap: 0.45rem;
 }
 .smap-b-btn {
-  border-radius: 12px;
-  padding: 0.44rem 0.32rem;
-  font-size: 0.76rem;
+  border-radius: 13px;
+  padding: 0.5rem 0.4rem;
+  font-size: 0.82rem;
   font-weight: 900;
   cursor: pointer;
   border: 1.5px solid #cbd5e1;
@@ -14336,7 +14392,7 @@ body.view-comprehensive .comp-q-visual svg {
 .smap-locate-btn {
   position: absolute;
   inset-inline-end: 0.85rem;
-  inset-block-end: 8.6rem;
+  inset-block-end: 8.4rem;
   z-index: 18;
   border: 2px solid #fde047;
   border-radius: 999px;
@@ -14359,6 +14415,7 @@ body.view-comprehensive .comp-q-visual svg {
 .s3d-launch-wrap.is-map-fab {
   width: auto;
   max-width: none;
+  transition: opacity 0.18s ease, transform 0.18s ease;
 }
 .s3d-launch-btn.is-map-fab {
   min-width: 172px;
@@ -14399,6 +14456,16 @@ body.view-comprehensive .comp-q-visual svg {
 }
 
 @media (max-height: 460px) {
+  .smap-sheet {
+    bottom: 66px;
+    padding: 0.48rem 0.68rem;
+    gap: 0.38rem;
+  }
+  .smap-sheet-thumb {
+    flex: 0 0 42px;
+    width: 42px;
+    height: 42px;
+  }
   .smap-locate-btn {
     inset-block-end: 6.4rem;
   }
