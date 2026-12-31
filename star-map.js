@@ -1,9 +1,10 @@
 /* ==========================================================================
-   star-map.js — 数学小飞船 · 「🗺️ 绘本级 5 岛星际藏宝大地图」60fps 互动引擎
-   - 1080×1080 手绘 3D 绘本 5 岛星际大地图（彩虹星桥相连，紧凑热闹）
-   - 5 色透明 3D Pixar 宝箱精灵 + 3D 胖火箭 + 随行小伙伴拖尾焰弧线伴飞
-   - 视口安全区底部浮层解锁卡片（绝不被顶栏/地址栏遮挡，任何短屏/横屏都清晰！）
-   - 摇一摇偷听主题线索 + 半路锁存徽标 + 6/6 岛屿彩虹皇冠光环 + 定制矢量彩蛋
+   star-map.js — 数学小飞船 · 「🗺️ 9:16 竖屏 5 岛全景缩放藏宝大地图」
+   - 专为手机与 iPad 触控打造：打开默认「🌍 5 岛全家福全景」完整呈现！
+   - 清爽全景视图：展示 5 座手绘岛屿、彩虹星桥、岛名进度与已安家萌物；
+     点击任意岛屿（或双指捏合放大），丝滑拉近特写并优雅弹出该岛 6 个 3D 宝箱！
+   - 支持单指拖拽 + 惯性滑行 + 原生双指捏合缩放（Pinch-to-Zoom）+ 右侧「🌍 全景 / + / −」按钮
+   - 3D 胖火箭 + 随行小伙伴拖尾焰弧线伴飞 + 摇盒语音线索 + 视口安全区底部解锁卡片
    ========================================================================== */
 
 (function (global) {
@@ -19,7 +20,9 @@
   let sidekickEl = null;
   let trailLayer = null;
   let bubbleEl = null;
-  let locateBtn = null;
+  let zoomOutBtn = null;
+  let zoomInBtn = null;
+  let zoomFitBtn = null;
 
   let callbacks = {
     getState: null,
@@ -31,22 +34,30 @@
     onSaveState: null,
   };
 
-  let worldW = 960;
-  let worldH = 960;
-  let camX = 0;
+  let worldW = 756;
+  let worldH = 1344;
+  let camX = 0; // 世界原点 (0,0) 在视口中的屏幕像素坐标
   let camY = 0;
+  let scale = 0.5;
+  let fitScale = 0.5;
+  let maxScale = 1.45;
+  let islandZoomScale = 1.1;
+
   let velX = 0;
   let velY = 0;
-  let isDragging = false;
+  const activePointers = new Map(); // pointerId -> { x, y }
   let dragMoved = false;
   let dragStartX = 0;
   let dragStartY = 0;
   let lastPtrX = 0;
   let lastPtrY = 0;
-  let activePointerId = null;
+  let pinchStartDist = 0;
+  let pinchStartScale = 1;
+  let pinchWorldMidX = 0;
+  let pinchWorldMidY = 0;
 
-  let rocketX = 480;
-  let rocketY = 488;
+  let rocketX = 378;
+  let rocketY = 696;
   let isFlying = false;
   let flyRafId = 0;
   let camRafId = 0;
@@ -65,7 +76,6 @@
     gold:   'assets/map/chest_gold.webp',
   };
 
-  // 定制高清矢量星空彩蛋（彻底告别各手机系统丑陋黑框 Emoji！）
   const EGG_SVGS = {
     ufo: `<svg viewBox="0 0 48 48" aria-hidden="true">
       <defs>
@@ -102,80 +112,126 @@
     };
   }
 
-  function clampCamera(x, y) {
+  function recomputeScaleBounds() {
     const { vw, vh } = getViewportSize();
-    const padX = 24;
-    const padTop = 36;
-    const padBottom = 110;
-    const minX = Math.min(padX, vw - worldW - padX);
-    const maxX = Math.max(padX, (vw - worldW) / 2);
-    const minY = Math.min(padTop, vh - worldH - padBottom);
-    const maxY = Math.max(padTop, (vh - worldH) / 2);
-    return {
-      x: Math.max(minX, Math.min(maxX, x)),
-      y: Math.max(minY, Math.min(maxY, y)),
-    };
+    const safeTop = 54;
+    const safeBottom = 148;
+    const availH = Math.max(240, vh - safeTop - safeBottom);
+    // 5 座岛屿核心纵向跨度约 940px (y: 220..1160)，确保手机短屏也能完整看到全部 5 座岛！
+    fitScale = Math.min((vw - 6) / worldW, availH / 930);
+    fitScale = Math.max(0.32, Math.min(1.05, fitScale));
+    islandZoomScale = Math.max(fitScale * 1.95, Math.min(1.32, vw / 335));
+    maxScale = Math.max(1.45, islandZoomScale * 1.25);
   }
 
-  function applyCamera() {
+  function isOverviewScale(sc = scale) {
+    return sc < fitScale * 1.32;
+  }
+
+  function clampCamera(x, y, sc = scale) {
+    const { vw, vh } = getViewportSize();
+    const scaledW = worldW * sc;
+    const scaledH = worldH * sc;
+    const padX = 28;
+    const padTop = 44;
+    const padBottom = 128;
+
+    let nx;
+    if (scaledW <= vw) {
+      nx = (vw - scaledW) * 0.5;
+    } else {
+      nx = Math.max(vw - scaledW - padX, Math.min(padX, x));
+    }
+
+    let ny;
+    if (scaledH <= vh) {
+      // 全景贴合屏幕时，把 5 岛核心垂直居中在顶栏与底栏之间
+      const safeMidY = 54 + (vh - 54 - 144) * 0.5;
+      ny = safeMidY - 680 * sc;
+    } else {
+      ny = Math.max(vh - scaledH - padBottom, Math.min(padTop, y));
+    }
+    return { x: nx, y: ny };
+  }
+
+  function applyTransform() {
     if (worldEl) {
-      worldEl.style.transform = `translate3d(${camX.toFixed(1)}px, ${camY.toFixed(1)}px, 0)`;
+      worldEl.style.transform = `translate3d(${camX.toFixed(1)}px, ${camY.toFixed(1)}px, 0) scale(${scale.toFixed(4)})`;
     }
     if (parallaxEl) {
-      parallaxEl.style.transform = `translate3d(${(camX * 0.22).toFixed(1)}px, ${(camY * 0.22).toFixed(1)}px, 0)`;
+      parallaxEl.style.transform = `translate3d(${(camX * 0.18).toFixed(1)}px, ${(camY * 0.18).toFixed(1)}px, 0)`;
     }
-    updateLocateVisibility();
+    const ov = isOverviewScale(scale);
+    if (containerEl) containerEl.classList.toggle('is-overview', ov);
+    if (zoomFitBtn) zoomFitBtn.hidden = ov;
   }
 
-  function updateLocateVisibility() {
-    if (!locateBtn || !containerEl) return;
-    if (activeSlotId) {
-      locateBtn.hidden = true;
-      return;
-    }
+  function animateCameraTo(targetScale, worldFocusX, worldFocusY, screenRatioY = 0.44, smooth = true, onDone = null) {
     const { vw, vh } = getViewportSize();
-    const rx = rocketX + camX;
-    const ry = rocketY + camY;
-    const outOfView = rx < 28 || rx > vw - 28 || ry < 64 || ry > vh - 135;
-    locateBtn.hidden = !outOfView;
-  }
+    const clampedSc = Math.max(fitScale, Math.min(maxScale, targetScale));
+    const rawX = vw * 0.5 - worldFocusX * clampedSc;
+    const rawY = vh * screenRatioY - worldFocusY * clampedSc;
+    const targetPos = clampCamera(rawX, rawY, clampedSc);
 
-  function centerOnWorldPoint(wx, wy, smooth = true, screenRatioY = 0.44) {
-    const { vw, vh } = getViewportSize();
-    const target = clampCamera(vw * 0.5 - wx, vh * screenRatioY - wy);
     cancelAnimationFrame(camRafId);
     cancelAnimationFrame(inertiaRafId);
+
     if (!smooth || isPaused) {
-      camX = target.x;
-      camY = target.y;
-      applyCamera();
+      scale = clampedSc;
+      camX = targetPos.x;
+      camY = targetPos.y;
+      applyTransform();
+      if (onDone) onDone();
       return;
     }
+
+    const startSc = scale;
     const startX = camX;
     const startY = camY;
     const startT = performance.now();
-    const dur = 460;
+    const dur = 440;
     function step(now) {
       const p = Math.min(1, (now - startT) / dur);
       const ease = 1 - Math.pow(1 - p, 3);
-      camX = startX + (target.x - startX) * ease;
-      camY = startY + (target.y - startY) * ease;
-      applyCamera();
-      if (p < 1) camRafId = requestAnimationFrame(step);
+      scale = startSc + (clampedSc - startSc) * ease;
+      camX = startX + (targetPos.x - startX) * ease;
+      camY = startY + (targetPos.y - startY) * ease;
+      applyTransform();
+      if (p < 1) {
+        camRafId = requestAnimationFrame(step);
+      } else if (onDone) {
+        onDone();
+      }
     }
     camRafId = requestAnimationFrame(step);
+  }
+
+  function zoomToOverview(smooth = true) {
+    closeBubble();
+    recomputeScaleBounds();
+    const { vh } = getViewportSize();
+    const safeMidRatio = (54 + (vh - 54 - 144) * 0.5) / vh;
+    animateCameraTo(fitScale, worldW * 0.5, 680, safeMidRatio, smooth);
+  }
+
+  function zoomToZone(zoneId, smooth = true, onDone = null) {
+    const tv = global.TreasureVault;
+    const z = tv && tv.ZONE_BY_ID.get(zoneId);
+    if (!z) return;
+    closeBubble();
+    recomputeScaleBounds();
+    animateCameraTo(islandZoomScale, z.cx, z.cy, 0.44, smooth, onDone);
   }
 
   function placeRocket(x, y, angleDeg = 0) {
     rocketX = x;
     rocketY = y;
     if (rocketEl) {
-      rocketEl.style.transform = `translate3d(${(x - 32).toFixed(1)}px, ${(y - 78).toFixed(1)}px, 0) rotate(${angleDeg.toFixed(1)}deg)`;
+      rocketEl.style.transform = `translate3d(${(x - 32).toFixed(1)}px, ${(y - 74).toFixed(1)}px, 0) rotate(${angleDeg.toFixed(1)}deg)`;
     }
     if (sidekickEl && !sidekickEl.hidden) {
-      sidekickEl.style.transform = `translate3d(${(x - 62).toFixed(1)}px, ${(y - 52).toFixed(1)}px, 0)`;
+      sidekickEl.style.transform = `translate3d(${(x - 60).toFixed(1)}px, ${(y - 50).toFixed(1)}px, 0)`;
     }
-    updateLocateVisibility();
   }
 
   function spawnTrailDot(x, y, gold = false) {
@@ -205,7 +261,7 @@
     });
   }
 
-  function flyRocketTo(slot, onArrive) {
+  function flyRocketTo(slot, onArrive, ensureZoomed = true) {
     if (!slot) return;
     const sx = rocketX;
     const sy = rocketY;
@@ -213,8 +269,9 @@
     const ty = slot.y;
     const dist = Math.hypot(tx - sx, ty - sy);
 
-    // 把目标宝箱平滑居中在「上半黄金聚焦区」(0.33)，为下方悬浮解锁卡留足呼吸空间！
-    centerOnWorldPoint(tx, ty, true, 0.33);
+    const targetScale = ensureZoomed ? Math.max(scale, islandZoomScale) : scale;
+    // 居中在「上半黄金聚焦区」(0.33)，为底部悬浮解锁卡留足呼吸空间！
+    animateCameraTo(targetScale, tx, ty, 0.33, true);
 
     if (dist < 16 || isPaused) {
       placeRocket(tx, ty, 0);
@@ -229,7 +286,7 @@
 
     const mx = (sx + tx) * 0.5;
     const my = Math.min(sy, ty) - Math.min(115, Math.max(44, dist * 0.28));
-    const dur = Math.min(720, Math.max(420, dist * 1.1));
+    const dur = Math.min(700, Math.max(400, dist * 1.05));
     const startT = performance.now();
     let lastTrailT = 0;
 
@@ -251,17 +308,17 @@
       rocketX = cur.x;
       rocketY = cur.y;
       if (rocketEl) {
-        rocketEl.style.transform = `translate3d(${(cur.x - 32).toFixed(1)}px, ${(cur.y - 78).toFixed(1)}px, 0) rotate(${ang.toFixed(1)}deg)`;
+        rocketEl.style.transform = `translate3d(${(cur.x - 32).toFixed(1)}px, ${(cur.y - 74).toFixed(1)}px, 0) rotate(${ang.toFixed(1)}deg)`;
       }
       if (sidekickEl && !sidekickEl.hidden) {
         const lagT = Math.max(0, t - 0.16);
         const sk = bezier(lagT);
-        sidekickEl.style.transform = `translate3d(${(sk.x - 22).toFixed(1)}px, ${(sk.y - 46).toFixed(1)}px, 0)`;
+        sidekickEl.style.transform = `translate3d(${(sk.x - 20).toFixed(1)}px, ${(sk.y - 44).toFixed(1)}px, 0)`;
         if (now - lastTrailT > 55) spawnTrailDot(sk.x, sk.y - 18, true);
       }
       if (now - lastTrailT > 55) {
         lastTrailT = now;
-        spawnTrailDot(cur.x, cur.y - 26, false);
+        spawnTrailDot(cur.x, cur.y - 24, false);
       }
 
       if (rawT < 1) {
@@ -283,7 +340,6 @@
     if (nodesLayer) {
       nodesLayer.querySelectorAll('.smap-node.is-selected').forEach((n) => n.classList.remove('is-selected'));
     }
-    updateLocateVisibility();
   }
 
   function shakeNodeAndWhisper(slot, speakIt = true) {
@@ -346,7 +402,6 @@
         </div>
       `;
       bubbleEl.hidden = false;
-      updateLocateVisibility();
       spawnBurstAt(slot.x, slot.y - 12, ['❤️', '⭐', '✨']);
       if (callbacks.onPlaySound) callbacks.onPlaySound('match');
       if (opts.speak !== false && callbacks.onSpeak) callbacks.onSpeak(owner.line);
@@ -397,7 +452,6 @@
       </div>
     `;
     bubbleEl.hidden = false;
-    updateLocateVisibility();
     if (opts.shake !== false) {
       shakeNodeAndWhisper(slot, opts.speak !== false);
     }
@@ -417,7 +471,7 @@
     closeBubble();
     flyRocketTo(slot, () => {
       openBubbleForSlot(slot, opts);
-    });
+    }, true);
   }
 
   function renderMap() {
@@ -430,24 +484,31 @@
     const activeQuest = tv.getActiveQuest(state);
     const comp = tv.getCompanion(state);
 
-    // 1. 渲染 5 座岛屿铭牌 + 6/6 满星彩虹皇冠光环
+    // 1. 渲染 5 座可点击岛屿热区（全景下点岛即丝滑放大展箱！）+ 6/6 彩虹环 + 岛名进度牌
     nebulasLayer.innerHTML = tv.MAP_ZONES.map((z) => {
       const zp = tv.getZoneProgress(state, z.id);
       const badgeTop = z.badgeY || (z.cy + z.ry);
+      const isRecZone = recSlot && recSlot.theme === z.id;
+      const isHalfZone = Boolean(activeQuest && activeQuest.theme === z.id && activeQuest.leg1Done && !activeQuest.leg2Done);
       return `
-        <div class="smap-island-aura is-${z.id}${zp.complete ? ' is-complete' : ''}"
-          style="left:${z.cx}px;top:${z.cy}px;width:${z.rx * 2}px;height:${z.ry * 2}px;--neb-color:${z.color};">
-          <div class="smap-island-rainbow" aria-hidden="true"></div>
-        </div>
-        <div class="smap-zone-badge is-${z.id}${zp.complete ? ' is-complete' : ''}"
-          style="left:${z.cx}px;top:${badgeTop}px;">
+        <button type="button" class="smap-island-hit is-${z.id}${zp.complete ? ' is-complete' : ''}${isRecZone ? ' is-rec-zone' : ''}"
+          data-zone-id="${z.id}"
+          style="left:${z.cx}px;top:${z.cy}px;width:${z.rx * 2}px;height:${z.ry * 2}px;--neb-color:${z.color};"
+          aria-label="放大进入${z.name}">
+          <span class="smap-island-rainbow" aria-hidden="true"></span>
+          ${isHalfZone ? '<span class="smap-ov-pill is-half">🔓 1/2 续开</span>' : (isRecZone ? '<span class="smap-ov-pill">✨ 点我探险</span>' : '')}
+        </button>
+        <button type="button" class="smap-zone-badge is-${z.id}${zp.complete ? ' is-complete' : ''}"
+          data-zone-id="${z.id}"
+          style="left:${z.cx}px;top:${badgeTop}px;"
+          aria-label="进入${z.name}">
           <span>${z.icon} ${z.shortName}</span>
           <strong>${zp.complete ? '👑 满星' : `${zp.owned}/${zp.total}`}</strong>
-        </div>
+        </button>
       `;
     }).join('');
 
-    // 2. 渲染 30 个 3D 透明宝箱 / 已安家萌物点位
+    // 2. 渲染 30 个点位：全景时仅保留已安家萌物（清爽看风景），拉近后优雅展开 6 个大号 3D 宝箱！
     const greetings = ['❤️', '🎵', '⭐', '✨'];
     let ownedGreetIdx = 0;
     nodesLayer.innerHTML = tv.MAP_SLOTS.map((s) => {
@@ -468,7 +529,7 @@
             ${owner.rare ? '<span class="smap-node-crown" aria-hidden="true">👑</span>' : ''}
             <span class="smap-ground-shadow" aria-hidden="true"></span>
             <span class="smap-toy-wrap anim-${owner.anim || 'bob'}">
-              <img src="${owner.img}" alt="${owner.name}" width="54" height="54" loading="lazy" draggable="false">
+              <img src="${owner.img}" alt="${owner.name}" width="52" height="52" loading="lazy" draggable="false">
             </span>
             <span class="smap-node-name">${owner.name}</span>
           </button>
@@ -482,12 +543,12 @@
           aria-label="${s.zoneName}神秘宝箱">
           ${isHalf ? '<span class="smap-half-tag">🔓 1/2</span>' : (isRec ? '<span class="smap-rec-tag">✨ 点我</span>' : '')}
           <span class="smap-ground-shadow" aria-hidden="true"></span>
-          <img class="smap-chest-img" src="${spriteSrc}" alt="" width="56" height="56" draggable="false">
+          <img class="smap-chest-img" src="${spriteSrc}" alt="" width="54" height="54" draggable="false">
         </button>
       `;
     }).join('');
 
-    // 3. 同步随行小伙伴图标
+    // 3. 随行小伙伴图标
     if (sidekickEl) {
       if (comp) {
         sidekickEl.hidden = false;
@@ -501,18 +562,15 @@
       }
     }
 
-    // 4. 首次渲染居中聚焦当前/推荐宝箱
+    // 4. 首次打开默认展示【🌍 9:16 五岛全景全家福】！
     const curSlot = tv.SLOT_BY_ID.get(tb.rocketSlotId) || recSlot || tv.MAP_SLOTS[0];
     if (!isFlying) {
       placeRocket(curSlot.x, curSlot.y, 0);
     }
     if (!hasCenteredOnce) {
       hasCenteredOnce = true;
-      const focusSlot = (activeQuest && activeQuest.leg1Done && !activeQuest.leg2Done && tv.SLOT_BY_ID.get(activeQuest.slotId))
-        || recSlot
-        || curSlot;
-      placeRocket(focusSlot.x, focusSlot.y, 0);
-      centerOnWorldPoint(focusSlot.x, focusSlot.y, false, 0.45);
+      recomputeScaleBounds();
+      zoomToOverview(false);
     }
   }
 
@@ -520,15 +578,26 @@
     cancelAnimationFrame(inertiaRafId);
     function tick() {
       if (Math.abs(velX) < 0.35 && Math.abs(velY) < 0.35) return;
-      const next = clampCamera(camX + velX, camY + velY);
+      const next = clampCamera(camX + velX, camY + velY, scale);
       camX = next.x;
       camY = next.y;
       velX *= 0.9;
       velY *= 0.9;
-      applyCamera();
+      applyTransform();
       inertiaRafId = requestAnimationFrame(tick);
     }
     inertiaRafId = requestAnimationFrame(tick);
+  }
+
+  function getPinchMetrics() {
+    const pts = Array.from(activePointers.values());
+    const dx = pts[1].x - pts[0].x;
+    const dy = pts[1].y - pts[0].y;
+    return {
+      dist: Math.hypot(dx, dy) || 1,
+      midX: (pts[0].x + pts[1].x) * 0.5,
+      midY: (pts[0].y + pts[1].y) * 0.5,
+    };
   }
 
   function handleBubbleClick(e) {
@@ -567,57 +636,112 @@
     if (!containerEl) return;
 
     containerEl.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('.space3d-hud-top, .space3d-bottom-ui, .smap-sheet, .smap-locate-btn')) return;
+      if (e.target.closest('.space3d-hud-top, .space3d-bottom-ui, .smap-sheet, .smap-zoom-ctrl')) return;
       cancelAnimationFrame(camRafId);
       cancelAnimationFrame(inertiaRafId);
-      activePointerId = e.pointerId;
-      isDragging = true;
-      dragMoved = false;
-      dragStartX = e.clientX;
-      dragStartY = e.clientY;
-      lastPtrX = e.clientX;
-      lastPtrY = e.clientY;
-      velX = 0;
-      velY = 0;
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (activePointers.size === 1) {
+        dragMoved = false;
+        dragStartX = e.clientX;
+        dragStartY = e.clientY;
+        lastPtrX = e.clientX;
+        lastPtrY = e.clientY;
+        velX = 0;
+        velY = 0;
+      } else if (activePointers.size === 2) {
+        dragMoved = true;
+        const pm = getPinchMetrics();
+        const rect = containerEl.getBoundingClientRect();
+        pinchStartDist = pm.dist;
+        pinchStartScale = scale;
+        pinchWorldMidX = (pm.midX - rect.left - camX) / scale;
+        pinchWorldMidY = (pm.midY - rect.top - camY) / scale;
+      }
     });
 
     window.addEventListener('pointermove', (e) => {
-      if (!isDragging || e.pointerId !== activePointerId) return;
-      const dx = e.clientX - lastPtrX;
-      const dy = e.clientY - lastPtrY;
-      if (!dragMoved && Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY) > 7) {
-        dragMoved = true;
-        containerEl.classList.add('is-dragging');
+      if (!activePointers.has(e.pointerId)) return;
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (activePointers.size === 2) {
+        const pm = getPinchMetrics();
+        const rect = containerEl.getBoundingClientRect();
+        const rawScale = pinchStartScale * (pm.dist / pinchStartDist);
+        const nextScale = Math.max(fitScale, Math.min(maxScale, rawScale));
+        const rawX = (pm.midX - rect.left) - pinchWorldMidX * nextScale;
+        const rawY = (pm.midY - rect.top) - pinchWorldMidY * nextScale;
+        const clamped = clampCamera(rawX, rawY, nextScale);
+        scale = nextScale;
+        camX = clamped.x;
+        camY = clamped.y;
+        applyTransform();
+        return;
       }
-      if (dragMoved) {
-        const next = clampCamera(camX + dx, camY + dy);
-        camX = next.x;
-        camY = next.y;
-        velX = dx * 0.85;
-        velY = dy * 0.85;
-        applyCamera();
+
+      if (activePointers.size === 1) {
+        const dx = e.clientX - lastPtrX;
+        const dy = e.clientY - lastPtrY;
+        if (!dragMoved && Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY) > 7) {
+          dragMoved = true;
+          containerEl.classList.add('is-dragging');
+        }
+        if (dragMoved) {
+          const next = clampCamera(camX + dx, camY + dy, scale);
+          camX = next.x;
+          camY = next.y;
+          velX = dx * 0.85;
+          velY = dy * 0.85;
+          applyTransform();
+        }
+        lastPtrX = e.clientX;
+        lastPtrY = e.clientY;
       }
-      lastPtrX = e.clientX;
-      lastPtrY = e.clientY;
     }, { passive: true });
 
-    const endDrag = (e) => {
-      if (!isDragging || (e && e.pointerId !== activePointerId)) return;
-      isDragging = false;
-      activePointerId = null;
-      containerEl.classList.remove('is-dragging');
-      if (dragMoved) {
-        startInertia();
-        setTimeout(() => { dragMoved = false; }, 60);
+    const endPtr = (e) => {
+      if (!activePointers.has(e.pointerId)) return;
+      activePointers.delete(e.pointerId);
+      if (activePointers.size === 1) {
+        const rem = Array.from(activePointers.values())[0];
+        lastPtrX = rem.x;
+        lastPtrY = rem.y;
+        velX = 0;
+        velY = 0;
+      } else if (activePointers.size === 0) {
+        containerEl.classList.remove('is-dragging');
+        if (dragMoved) {
+          startInertia();
+          setTimeout(() => { dragMoved = false; }, 70);
+        }
       }
     };
-    window.addEventListener('pointerup', endDrag);
-    window.addEventListener('pointercancel', endDrag);
+    window.addEventListener('pointerup', endPtr);
+    window.addEventListener('pointercancel', endPtr);
+
+    // 滚轮缩放（备用顺滑体验）
+    containerEl.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      cancelAnimationFrame(camRafId);
+      cancelAnimationFrame(inertiaRafId);
+      const rect = containerEl.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+      const wx = (px - camX) / scale;
+      const wy = (py - camY) / scale;
+      const factor = e.deltaY < 0 ? 1.12 : 0.89;
+      const nextScale = Math.max(fitScale, Math.min(maxScale, scale * factor));
+      const clamped = clampCamera(px - wx * nextScale, py - wy * nextScale, nextScale);
+      scale = nextScale;
+      camX = clamped.x;
+      camY = clamped.y;
+      applyTransform();
+    }, { passive: false });
 
     // 底部安全区浮层解锁卡片点击
     bubbleEl?.addEventListener('click', handleBubbleClick);
 
-    // 世界层点击（宝箱 / 彩蛋 / 空白处）
+    // 世界层点击（全景下点岛放大 / 近景下点箱飞过去 / 彩蛋 / 空白处）
     worldEl?.addEventListener('click', (e) => {
       if (dragMoved) return;
 
@@ -627,13 +751,14 @@
         egg.classList.remove('is-boing');
         void egg.offsetWidth;
         egg.classList.add('is-boing');
-        const ex = parseFloat(egg.style.left) || 480;
-        const ey = parseFloat(egg.style.top) || 480;
+        const ex = parseFloat(egg.style.left) || 378;
+        const ey = parseFloat(egg.style.top) || 680;
         spawnBurstAt(ex, ey, ['🌟', '✨', '💫', '🎉']);
         if (callbacks.onPlaySound) callbacks.onPlaySound('celebrate');
         return;
       }
 
+      // 点击已安家萌物或（放大状态下的）3D 宝箱
       const node = e.target.closest('[data-slot-id]');
       if (node) {
         e.stopPropagation();
@@ -641,21 +766,65 @@
         return;
       }
 
+      // 全景下点击任意岛屿或岛屿铭牌 -> 丝滑放大拉近这座岛并展开 6 个大号 3D 宝箱！
+      const zoneBtn = e.target.closest('[data-zone-id]');
+      if (zoneBtn) {
+        e.stopPropagation();
+        if (callbacks.onPlaySound) callbacks.onPlaySound('tap');
+        zoomToZone(zoneBtn.dataset.zoneId, true);
+        return;
+      }
+
       closeBubble();
     });
 
-    locateBtn?.addEventListener('click', (e) => {
+    // 右侧缩放控件：🌍 全景 / + / −
+    zoomFitBtn?.addEventListener('click', (e) => {
       e.stopPropagation();
       if (callbacks.onPlaySound) callbacks.onPlaySound('tap');
-      centerOnWorldPoint(rocketX, rocketY, true, 0.45);
+      zoomToOverview(true);
+    });
+    zoomInBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (callbacks.onPlaySound) callbacks.onPlaySound('tap');
+      if (isOverviewScale(scale)) {
+        const tv = global.TreasureVault;
+        const state = callbacks.getState && callbacks.getState();
+        const rec = tv && state ? tv.getRecommendedSlot(state) : null;
+        zoomToZone(rec ? rec.theme : 'pet', true);
+      } else {
+        const { vw, vh } = getViewportSize();
+        const wx = (vw * 0.5 - camX) / scale;
+        const wy = (vh * 0.44 - camY) / scale;
+        animateCameraTo(scale * 1.24, wx, wy, 0.44, true);
+      }
+    });
+    zoomOutBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (callbacks.onPlaySound) callbacks.onPlaySound('tap');
+      if (scale <= fitScale * 1.22) {
+        zoomToOverview(true);
+      } else {
+        const { vw, vh } = getViewportSize();
+        const wx = (vw * 0.5 - camX) / scale;
+        const wy = (vh * 0.44 - camY) / scale;
+        animateCameraTo(scale * 0.78, wx, wy, 0.44, true);
+      }
     });
 
     window.addEventListener('resize', () => {
       if (!initialized) return;
-      const next = clampCamera(camX, camY);
-      camX = next.x;
-      camY = next.y;
-      applyCamera();
+      const wasOv = isOverviewScale(scale);
+      recomputeScaleBounds();
+      if (wasOv) {
+        zoomToOverview(false);
+      } else {
+        scale = Math.max(fitScale, Math.min(maxScale, scale));
+        const next = clampCamera(camX, camY, scale);
+        camX = next.x;
+        camY = next.y;
+        applyTransform();
+      }
     });
   }
 
@@ -669,9 +838,9 @@
     worldH = global.TreasureVault.MAP_WORLD.height;
 
     if (!initialized) {
-      const starDots = Array.from({ length: 48 }, (_, i) => {
-        const lx = (i * 197 + 43) % (worldW + 180);
-        const ly = (i * 131 + 29) % (worldH + 180);
+      const starDots = Array.from({ length: 42 }, (_, i) => {
+        const lx = (i * 197 + 43) % (worldW + 240);
+        const ly = (i * 131 + 29) % (worldH + 240);
         const sz = (i % 3) + 2;
         const delay = ((i % 7) * 0.45).toFixed(2);
         return `<span class="smap-bg-star" style="left:${lx}px;top:${ly}px;width:${sz}px;height:${sz}px;animation-delay:${delay}s"></span>`;
@@ -680,12 +849,12 @@
       containerEl.innerHTML = `
         <div class="smap-parallax" id="smap-parallax" aria-hidden="true">${starDots}</div>
         <div class="smap-world" id="smap-world" style="width:${worldW}px;height:${worldH}px;">
-          <img class="smap-bg-art" src="assets/map/galaxy_map_bg.webp" alt="" width="${worldW}" height="${worldH}" draggable="false">
+          <img class="smap-bg-art" src="assets/map/galaxy_map_portrait.webp" alt="" width="${worldW}" height="${worldH}" draggable="false">
           <div class="smap-nebulas" id="smap-nebulas"></div>
           <div class="smap-eggs" aria-label="星空趣味彩蛋">
-            <button type="button" class="smap-egg is-ufo" data-smap-egg="ufo" style="left:480px;top:158px;" aria-label="迷你小飞碟彩蛋">${EGG_SVGS.ufo}</button>
-            <button type="button" class="smap-egg is-meteor" data-smap-egg="meteor" style="left:112px;top:492px;" aria-label="许愿流星彩蛋">${EGG_SVGS.star}</button>
-            <button type="button" class="smap-egg is-planet" data-smap-egg="planet" style="left:852px;top:492px;" aria-label="摇摆小星球彩蛋">${EGG_SVGS.planet}</button>
+            <button type="button" class="smap-egg is-ufo" data-smap-egg="ufo" style="left:555px;top:248px;" aria-label="迷你小飞碟彩蛋">${EGG_SVGS.ufo}</button>
+            <button type="button" class="smap-egg is-meteor" data-smap-egg="meteor" style="left:110px;top:675px;" aria-label="许愿流星彩蛋">${EGG_SVGS.star}</button>
+            <button type="button" class="smap-egg is-planet" data-smap-egg="planet" style="left:655px;top:730px;" aria-label="摇摆小星球彩蛋">${EGG_SVGS.planet}</button>
           </div>
           <div class="smap-trail-layer" id="smap-trail-layer" aria-hidden="true"></div>
           <div class="smap-nodes" id="smap-nodes"></div>
@@ -696,9 +865,16 @@
             <img class="smap-rocket-img" src="assets/map/rocket_3d.webp" alt="" width="64" height="64" draggable="false">
           </div>
         </div>
-        <!-- 视口安全区底部浮层解锁卡片（绝对零遮挡！） -->
+        <!-- 右侧轻巧缩放与一键回全景控件 -->
+        <div class="smap-zoom-ctrl" aria-label="地图缩放控制">
+          <button type="button" class="smap-zoom-pill" id="btn-smap-fit" hidden aria-label="回到 5 岛全景">🌍 全景</button>
+          <div class="smap-zoom-pair">
+            <button type="button" class="smap-zoom-btn" id="btn-smap-zoom-in" aria-label="放大地图">＋</button>
+            <button type="button" class="smap-zoom-btn" id="btn-smap-zoom-out" aria-label="缩小地图">－</button>
+          </div>
+        </div>
+        <!-- 视口安全区底部浮层解锁卡片（零遮挡！） -->
         <div class="smap-sheet" id="smap-bubble" hidden role="dialog" aria-label="宝箱解锁信息"></div>
-        <button type="button" class="smap-locate-btn" id="btn-smap-locate" hidden aria-label="回到小火箭位置">📍 找火箭</button>
       `;
 
       parallaxEl = containerEl.querySelector('#smap-parallax');
@@ -709,7 +885,9 @@
       rocketEl = containerEl.querySelector('#smap-rocket');
       sidekickEl = containerEl.querySelector('#smap-sidekick');
       bubbleEl = containerEl.querySelector('#smap-bubble');
-      locateBtn = containerEl.querySelector('#btn-smap-locate');
+      zoomFitBtn = containerEl.querySelector('#btn-smap-fit');
+      zoomInBtn = containerEl.querySelector('#btn-smap-zoom-in');
+      zoomOutBtn = containerEl.querySelector('#btn-smap-zoom-out');
 
       bindEvents();
       initialized = true;
@@ -732,7 +910,7 @@
       closeBubble();
       flyRocketTo(rec, () => {
         if (callbacks.onUnlockSlot) callbacks.onUnlockSlot(rec);
-      });
+      }, true);
     } else {
       handleSlotClick(rec.slotId);
     }
@@ -746,7 +924,8 @@
     const slot = tv.SLOT_BY_ID.get(slotId);
     if (!slot) return;
     placeRocket(slot.x, slot.y, 0);
-    centerOnWorldPoint(slot.x, slot.y, true, 0.45);
+    // 先拉近展示新萌物安家高光！
+    animateCameraTo(islandZoomScale, slot.x, slot.y, 0.44, true);
     setTimeout(() => {
       const node = nodesLayer && nodesLayer.querySelector(`[data-slot-id="${slot.slotId}"]`);
       if (node) {
@@ -756,7 +935,7 @@
       }
       spawnBurstAt(slot.x, slot.y - 12, zoneJustCompleted ? ['🌈', '👑', '🎉', '⭐', '✨', '💖'] : ['🎉', '⭐', '✨', '💛']);
       if (callbacks.onPlaySound) callbacks.onPlaySound('celebrate');
-    }, 280);
+    }, 300);
   }
 
   function togglePause() {
@@ -767,7 +946,7 @@
 
   function recenter() {
     if (!initialized) return;
-    centerOnWorldPoint(rocketX, rocketY, true, 0.45);
+    zoomToOverview(true);
   }
 
   global.StarMap = {
@@ -775,10 +954,14 @@
     refresh,
     flyToSlot: handleSlotClick,
     flyToRecommended,
+    zoomToZone,
+    zoomToOverview,
     celebrateNewHome,
     closeBubble,
     togglePause,
     recenter,
+    getScale: () => scale,
+    isOverview: () => isOverviewScale(scale),
     isInitialized: () => initialized,
   };
 })(window);

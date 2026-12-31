@@ -19,8 +19,8 @@
     { id: 'fairy', icon: '🧚', name: '魔法童话' },
   ];
 
-  // 紧凑绘本级 5 岛大地图虚拟世界尺寸（1:1 对齐 galaxy_map_bg.webp，手机一屏可见 2~3 座岛屿！）
-  const MAP_WORLD = { width: 960, height: 960 };
+  // 9:16 竖屏专属 5 岛全景绘本大地图坐标（1:1 像素对齐 galaxy_map_portrait.webp 756×1344）
+  const MAP_WORLD = { width: 756, height: 1344, safeCenterY: 672 };
 
   const MAP_ZONES = [
     {
@@ -28,11 +28,11 @@
       icon: '🐾',
       name: '星际萌宠湾',
       shortName: '萌宠湾',
-      cx: 480,
-      cy: 488,
-      badgeY: 586,
-      rx: 150,
-      ry: 108,
+      cx: 378,
+      cy: 696,
+      badgeY: 822,
+      rx: 148,
+      ry: 102,
       color: '#f472b6',
       glow: 'rgba(244, 114, 182, 0.34)',
       chestTone: 'pink',
@@ -47,11 +47,11 @@
       icon: '🦕',
       name: '奇幻恐龙谷',
       shortName: '恐龙谷',
-      cx: 242,
-      cy: 282,
-      badgeY: 386,
-      rx: 155,
-      ry: 110,
+      cx: 202,
+      cy: 432,
+      badgeY: 568,
+      rx: 146,
+      ry: 108,
       color: '#34d399',
       glow: 'rgba(52, 211, 153, 0.34)',
       chestTone: 'mint',
@@ -66,11 +66,11 @@
       icon: '🍰',
       name: '宇宙甜点岛',
       shortName: '甜点岛',
-      cx: 722,
-      cy: 284,
-      badgeY: 388,
-      rx: 155,
-      ry: 110,
+      cx: 574,
+      cy: 486,
+      badgeY: 622,
+      rx: 146,
+      ry: 104,
       color: '#fb923c',
       glow: 'rgba(251, 146, 60, 0.34)',
       chestTone: 'peach',
@@ -85,11 +85,11 @@
       icon: '🤖',
       name: '科幻神器港',
       shortName: '科幻港',
-      cx: 236,
-      cy: 706,
-      badgeY: 816,
-      rx: 155,
-      ry: 112,
+      cx: 184,
+      cy: 904,
+      badgeY: 1048,
+      rx: 146,
+      ry: 106,
       color: '#818cf8',
       glow: 'rgba(129, 140, 248, 0.36)',
       chestTone: 'violet',
@@ -104,11 +104,11 @@
       icon: '🧚',
       name: '魔法童话森',
       shortName: '精灵森',
-      cx: 722,
-      cy: 712,
-      badgeY: 820,
-      rx: 155,
-      ry: 112,
+      cx: 572,
+      cy: 944,
+      badgeY: 1088,
+      rx: 146,
+      ry: 106,
       color: '#facc15',
       glow: 'rgba(250, 204, 21, 0.34)',
       chestTone: 'gold',
@@ -120,14 +120,14 @@
     },
   ];
 
-  // 每座岛屿空地上的 6 个紧凑错落宝箱坐标（稳稳落在地表，行距 72px+ 避免角标贴边！）
+  // 每座岛屿空地上的 6 个紧凑错落宝箱坐标（放进岛内特写后个头大、间距舒展、绝不贴边）
   const ZONE_OFFSETS = [
-    [-76, -36],
-    [0, -48],
-    [76, -36],
-    [-74, 36],
-    [0, 46],
-    [74, 36],
+    [-70, -32],
+    [0, -44],
+    [70, -32],
+    [-68, 30],
+    [0, 42],
+    [68, 30],
   ];
 
   const MAP_SLOTS = [];
