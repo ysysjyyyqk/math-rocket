@@ -3,23 +3,23 @@
    策略：核心静态资源预缓存 + 联网优先更新（断网回退缓存），/api/* 走纯网络不缓存
    ========================================================================== */
 
-const CACHE_NAME = 'math-rocket-static-v20261231d';
+const CACHE_NAME = 'math-rocket-static-v20261231e';
 const CORE_ASSETS = [
   '/',
   '/index.html',
-  '/styles.css?v=20261231d',
-  '/math-engine.js?v=20261231d',
-  '/treasure-vault.js?v=20261231d',
-  '/star-map.js?v=20261231d',
-  '/svg-helpers.js?v=20261231d',
-  '/exam-svg.js?v=20261231d',
-  '/exam-engine.js?v=20261231d',
-  '/coach-stage.js?v=20261231d',
-  '/comprehensive-hub.js?v=20261231d',
-  '/reminder.js?v=20261231d',
-  '/api-client.js?v=20261231d',
-  '/learn-hub.js?v=20261231d',
-  '/app.js?v=20261231d',
+  '/styles.css?v=20261231e',
+  '/math-engine.js?v=20261231e',
+  '/treasure-vault.js?v=20261231e',
+  '/star-map.js?v=20261231e',
+  '/svg-helpers.js?v=20261231e',
+  '/exam-svg.js?v=20261231e',
+  '/exam-engine.js?v=20261231e',
+  '/coach-stage.js?v=20261231e',
+  '/comprehensive-hub.js?v=20261231e',
+  '/reminder.js?v=20261231e',
+  '/api-client.js?v=20261231e',
+  '/learn-hub.js?v=20261231e',
+  '/app.js?v=20261231e',
   '/assets/map/galaxy_map_portrait.webp',
   '/assets/map/chest_pink.webp',
   '/assets/map/chest_mint.webp',

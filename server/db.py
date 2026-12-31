@@ -152,12 +152,89 @@ def init_db(db_path: Path = DEFAULT_DB_PATH) -> None:
                 PRIMARY KEY (student_id, date_str),
                 FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
             );
+
+            CREATE TABLE IF NOT EXISTS comp_attempt_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                student_id INTEGER NOT NULL,
+                module TEXT NOT NULL,
+                kind_key TEXT NOT NULL,
+                sub_mode TEXT NOT NULL DEFAULT '',
+                difficulty TEXT NOT NULL DEFAULT 'standard',
+                is_correct INTEGER NOT NULL,
+                wrong_count INTEGER NOT NULL DEFAULT 0,
+                wrong_labels_json TEXT NOT NULL DEFAULT '[]',
+                first_action_ms INTEGER NOT NULL DEFAULT 0,
+                total_ms INTEGER NOT NULL DEFAULT 0,
+                coach_dwell_ms INTEGER NOT NULL DEFAULT 0,
+                help_tier INTEGER NOT NULL DEFAULT 0,
+                proactive_help INTEGER NOT NULL DEFAULT 0,
+                revealed_answer INTEGER NOT NULL DEFAULT 0,
+                speak_count INTEGER NOT NULL DEFAULT 0,
+                auto_speak INTEGER NOT NULL DEFAULT 0,
+                exploded_cube INTEGER NOT NULL DEFAULT 0,
+                is_followup INTEGER NOT NULL DEFAULT 0,
+                source TEXT NOT NULL DEFAULT 'practice',
+                session_id TEXT NOT NULL DEFAULT '',
+                q_index INTEGER NOT NULL DEFAULT 0,
+                created_at INTEGER NOT NULL,
+                FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_comp_attempts_student_time
+                ON comp_attempt_logs(student_id, created_at DESC);
+            CREATE INDEX IF NOT EXISTS idx_comp_attempts_student_kind
+                ON comp_attempt_logs(student_id, kind_key);
+            CREATE INDEX IF NOT EXISTS idx_comp_attempts_student_mod
+                ON comp_attempt_logs(student_id, module);
+
+            CREATE TABLE IF NOT EXISTS comp_kind_mastery (
+                student_id INTEGER NOT NULL,
+                kind_key TEXT NOT NULL,
+                module TEXT NOT NULL,
+                attempts INTEGER NOT NULL DEFAULT 0,
+                correct INTEGER NOT NULL DEFAULT 0,
+                wrong INTEGER NOT NULL DEFAULT 0,
+                revealed_total INTEGER NOT NULL DEFAULT 0,
+                hint_total INTEGER NOT NULL DEFAULT 0,
+                speak_total INTEGER NOT NULL DEFAULT 0,
+                total_first_ms INTEGER NOT NULL DEFAULT 0,
+                total_net_ms INTEGER NOT NULL DEFAULT 0,
+                mastery_score REAL NOT NULL DEFAULT 50.0,
+                last_seen_at INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY (student_id, kind_key),
+                FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
+            );
             """
         )
-        # 幂等迁移：为已有生产库 students 表补充 prefs_json 列
+        # 幂等迁移：为已有生产库补充新增列
         cols = {row["name"] for row in conn.execute("PRAGMA table_info(students)").fetchall()}
         if "prefs_json" not in cols:
             conn.execute("ALTER TABLE students ADD COLUMN prefs_json TEXT NOT NULL DEFAULT '{}'")
+
+        att_cols = {row["name"] for row in conn.execute("PRAGMA table_info(attempt_logs)").fetchall()}
+        att_migrations = [
+            ("sub_skill", "TEXT NOT NULL DEFAULT ''"),
+            ("coach_dwell_ms", "INTEGER NOT NULL DEFAULT 0"),
+            ("nudge_triggered", "INTEGER NOT NULL DEFAULT 0"),
+            ("op_flipped", "INTEGER NOT NULL DEFAULT 0"),
+            ("input_mode", "TEXT NOT NULL DEFAULT 'horiz'"),
+            ("vert_mark_used", "INTEGER NOT NULL DEFAULT 0"),
+            ("revealed_answer", "INTEGER NOT NULL DEFAULT 0"),
+            ("session_id", "TEXT NOT NULL DEFAULT ''"),
+            ("q_index", "INTEGER NOT NULL DEFAULT 0"),
+        ]
+        for col_name, col_def in att_migrations:
+            if col_name not in att_cols:
+                conn.execute(f"ALTER TABLE attempt_logs ADD COLUMN {col_name} {col_def}")
+
+        fm_cols = {row["name"] for row in conn.execute("PRAGMA table_info(fact_mastery)").fetchall()}
+        fm_migrations = [
+            ("revealed_total", "INTEGER NOT NULL DEFAULT 0"),
+            ("total_net_ms", "INTEGER NOT NULL DEFAULT 0"),
+        ]
+        for col_name, col_def in fm_migrations:
+            if col_name not in fm_cols:
+                conn.execute(f"ALTER TABLE fact_mastery ADD COLUMN {col_name} {col_def}")
 
 
 def hash_pin(pin: str) -> str:

@@ -1173,7 +1173,46 @@
       aiStoryTitle: '',
       aiStoryTip: '',
       choiceAutoTimer: null,
+      // 全链路细粒度埋点 + 「看答案不计入已做题数」状态
+      sessionId: `comp_${Date.now().toString(36)}`,
+      qStartTime: 0,
+      firstActionMs: 0,
+      coachOpenAt: 0,
+      coachDwellMs: 0,
+      wrongCount: 0,
+      wrongLabels: [],
+      speakCount: 0,
+      proactiveHelp: false,
+      usedExplode: false,
+      pendingReplaceRevealed: false,
     };
+
+    function flushCompCoachDwell() {
+      if (ctx.coachOpenAt > 0) {
+        const delta = Math.max(0, Date.now() - ctx.coachOpenAt);
+        ctx.coachDwellMs += Math.min(delta, 300000);
+        ctx.coachOpenAt = 0;
+      }
+    }
+
+    function buildFreshSameKind(q) {
+      if (!q || !q.kindKey || !QUESTION_BUILDERS[q.kindKey] || q.isAiCustom) return null;
+      let cand = QUESTION_BUILDERS[q.kindKey](ctx.difficulty);
+      for (let tries = 0; tries < 4 && cand && cand.prompt === q.prompt; tries++) {
+        cand = QUESTION_BUILDERS[q.kindKey](ctx.difficulty);
+      }
+      if (cand) {
+        cand.isFollowup = true;
+        cand.isHotFollowup = true;
+        if (q.isVoyageBonus) cand.isVoyageBonus = true;
+      }
+      return cand;
+    }
+
+    const helpDlgEl = $('#comp-help-dialog');
+    if (helpDlgEl) {
+      helpDlgEl.addEventListener('close', () => flushCompCoachDwell());
+    }
 
     function getCorrectAnswerSummary(q) {
       if (!q) return '';
@@ -1359,8 +1398,15 @@
       if (ctx.helpTier < 2 && maxTier >= 2) {
         ctx.helpTier = 2;
         ctx.coachStepIdx = Math.min(1, steps.length - 1);
-        castStrikeTwoMagic(q);
-        playSfx('match');
+        if (steps[ctx.coachStepIdx] && steps[ctx.coachStepIdx].isReveal) {
+          ctx.helpTier = 3;
+          ctx.usedReveal = true;
+          applyRevealGuideOnArena(q);
+          playSfx('tap');
+        } else {
+          castStrikeTwoMagic(q);
+          playSfx('match');
+        }
       } else if (ctx.helpTier < 3 && maxTier >= 3) {
         ctx.helpTier = 3;
         ctx.usedReveal = true;
@@ -1424,7 +1470,8 @@
         if (ctx.coachStepIdx === steps.length - 1 && step.isReveal) {
           magicEl.hidden = false;
           magicEl.className = 'coach-magic-banner is-reveal';
-          magicEl.textContent = '✨ 没关系，看懂就超棒！回去亲手选出来，马上趁热再试 1 道～';
+          const targetTotal = ctx.questions.length || (ctx.isVoyageLeg2 ? 5 : 8);
+          magicEl.textContent = `✨ 看懂答案啦！回去亲手选出来记住它（本题看了答案不算在 ${targetTotal} 题里，马上换 1 道同款新题让你自己赢星星！）`;
         } else if (ctx.helpTier >= 2 && ctx.coachStepIdx === 1) {
           magicEl.hidden = false;
           magicEl.className = 'coach-magic-banner is-magic';
@@ -1482,11 +1529,12 @@
       // 4. 三级温柔扶梯按钮文案
       if (escBtn) {
         const isFinalReveal = ctx.helpTier >= 3 && ctx.coachStepIdx === steps.length - 1;
+        const nextIsReveal = steps.length === 2 || (ctx.helpTier >= 2 && steps.length >= 3);
         if (ctx.helpTier < 2 && steps.length >= 2) {
-          escBtn.textContent = '🤔 还是不会，再帮我一下';
-          escBtn.className = 'btn btn-sm coach-escalate-btn is-tier1';
+          escBtn.textContent = nextIsReveal ? '👀 还是不会，直接看答案' : '🤔 还是不会，再帮我一下';
+          escBtn.className = `btn btn-sm coach-escalate-btn ${nextIsReveal ? 'is-tier2' : 'is-tier1'}`;
         } else if (ctx.helpTier < 3 && steps.length >= 3) {
-          escBtn.textContent = '👀 还是不会，告诉我答案吧';
+          escBtn.textContent = '👀 还是不会，直接看答案';
           escBtn.className = 'btn btn-sm coach-escalate-btn is-tier2';
         } else if (isFinalReveal) {
           escBtn.textContent = '↺ 回去看第 1 步思路';
@@ -1719,53 +1767,157 @@
       }
     }
 
-    function recordModuleResult(modKey, firstTryClean, helpTier = 0) {
+    function recordCompAttempt(q, firstTryClean, helpTier = 0, revealed = false) {
+      flushCompCoachDwell();
       const st = getState();
-      if (!st) return;
-      if (!st.compStats || typeof st.compStats !== 'object') st.compStats = {};
-      if (!st.compStats[modKey]) st.compStats[modKey] = { attempts: 0, correct: 0, hint1: 0, stuck2: 0, revealed3: 0 };
-      const ms = st.compStats[modKey];
-      ms.attempts += 1;
-      if (firstTryClean) ms.correct += 1;
-      else if (helpTier === 1) ms.hint1 = (ms.hint1 || 0) + 1;
-      else if (helpTier === 2) ms.stuck2 = (ms.stuck2 || 0) + 1;
-      else if (helpTier >= 3) ms.revealed3 = (ms.revealed3 || 0) + 1;
-
-      if (firstTryClean) {
-        st.totalGoldStars = (st.totalGoldStars || 0) + 1;
-      }
-      // 记录今日打卡
+      const now = Date.now();
+      const totalMs = ctx.qStartTime > 0 ? Math.max(400, now - ctx.qStartTime) : 0;
+      const firstActionMs = ctx.firstActionMs > 0 ? ctx.firstActionMs : totalMs;
+      const coachDwellMs = Math.max(0, ctx.coachDwellMs || 0);
+      const netMs = coachDwellMs > 0 && totalMs > coachDwellMs ? (totalMs - coachDwellMs) : totalMs;
+      const modKey = (q && q.module) || 'space';
+      const kindKey = (q && q.kindKey) || 'cubeCount';
+      const subMode = (q && q.coachSpec && q.coachSpec.mode) ? String(q.coachSpec.mode) : '';
+      const effCorrect = Boolean(firstTryClean && !revealed);
       const today = global.MathEngine.getTodayStr();
-      if (!st.checkins[today]) st.checkins[today] = { onlineCount: 0, printedCount: 0, bestSec: null };
-      st.checkins[today].onlineCount = (st.checkins[today].onlineCount || 0) + 1;
+      const srcTag = ctx.isVoyageLeg2
+        ? 'voyage_leg2'
+        : (q && q.isAiCustom ? 'ai_custom' : (q && q.isFollowup ? 'similar' : 'practice'));
 
-      if (callbacks.saveState) callbacks.saveState(st);
-      if (callbacks.onProgressChanged) callbacks.onProgressChanged(st);
+      if (st) {
+        if (!st.compStats || typeof st.compStats !== 'object') st.compStats = {};
+        if (!st.compStats[modKey]) st.compStats[modKey] = { attempts: 0, correct: 0, hint1: 0, stuck2: 0, revealed3: 0 };
+        const ms = st.compStats[modKey];
+        ms.attempts += 1;
+        if (effCorrect) ms.correct += 1;
+        else if (revealed || helpTier >= 3) ms.revealed3 = (ms.revealed3 || 0) + 1;
+        else if (helpTier === 2) ms.stuck2 = (ms.stuck2 || 0) + 1;
+        else if (helpTier === 1) ms.hint1 = (ms.hint1 || 0) + 1;
+
+        if (!st.compKindStats || typeof st.compKindStats !== 'object') st.compKindStats = {};
+        const prevK = st.compKindStats[kindKey] || {
+          module: modKey,
+          attempts: 0,
+          correct: 0,
+          wrong: 0,
+          revealedTotal: 0,
+          hintTotal: 0,
+          speakTotal: 0,
+          totalFirstMs: 0,
+          totalNetMs: 0,
+          lastSeen: 0,
+        };
+        st.compKindStats[kindKey] = {
+          ...prevK,
+          module: modKey,
+          attempts: (prevK.attempts || 0) + 1,
+          correct: (prevK.correct || 0) + (effCorrect ? 1 : 0),
+          wrong: (prevK.wrong || 0) + (effCorrect ? 0 : 1),
+          revealedTotal: (prevK.revealedTotal || 0) + (revealed ? 1 : 0),
+          hintTotal: (prevK.hintTotal || 0) + (helpTier > 0 ? 1 : 0),
+          speakTotal: (prevK.speakTotal || 0) + ((ctx.speakCount > 0 || ctx.autoSpeak) ? 1 : 0),
+          totalFirstMs: (prevK.totalFirstMs || 0) + Math.min(firstActionMs, 90000),
+          totalNetMs: (prevK.totalNetMs || 0) + Math.min(netMs, 90000),
+          lastSeen: now,
+        };
+
+        if (!Array.isArray(st.localCompLogs)) st.localCompLogs = [];
+        st.localCompLogs.push({
+          module: modKey,
+          kind_key: kindKey,
+          sub_mode: subMode,
+          difficulty: ctx.difficulty || 'standard',
+          is_correct: effCorrect,
+          wrong_count: ctx.wrongCount || 0,
+          wrong_labels: (ctx.wrongLabels || []).slice(0, 6),
+          first_action_ms: firstActionMs,
+          total_ms: totalMs,
+          coach_dwell_ms: coachDwellMs,
+          help_tier: helpTier,
+          proactive_help: Boolean(ctx.proactiveHelp),
+          revealed_answer: Boolean(revealed),
+          speak_count: ctx.speakCount || 0,
+          auto_speak: Boolean(ctx.autoSpeak),
+          exploded_cube: Boolean(ctx.usedExplode),
+          is_followup: Boolean(q && q.isFollowup),
+          source: srcTag,
+          q_index: (ctx.results ? ctx.results.length : ctx.idx) + 1,
+          created_at: Math.floor(now / 1000),
+        });
+        if (st.localCompLogs.length > 150) {
+          st.localCompLogs = st.localCompLogs.slice(-150);
+        }
+
+        if (effCorrect) {
+          st.totalGoldStars = (st.totalGoldStars || 0) + 1;
+        }
+        // 直接看答案的题不计入今日完成题数
+        if (!revealed) {
+          if (!st.checkins[today]) st.checkins[today] = { onlineCount: 0, printedCount: 0, bestSec: null };
+          st.checkins[today].onlineCount = (st.checkins[today].onlineCount || 0) + 1;
+        }
+
+        if (callbacks.saveState) callbacks.saveState(st);
+        if (callbacks.onProgressChanged) callbacks.onProgressChanged(st);
+      }
+
+      const api = global.ApiClient;
+      const activeStudent = api && api.getActiveStudent && api.getActiveStudent();
+      if (activeStudent && typeof api.logCompAttempt === 'function') {
+        api.logCompAttempt(activeStudent.id, {
+          module: modKey,
+          kind_key: kindKey,
+          sub_mode: subMode,
+          difficulty: ctx.difficulty || 'standard',
+          is_correct: effCorrect,
+          wrong_count: ctx.wrongCount || 0,
+          wrong_labels: (ctx.wrongLabels || []).slice(0, 6),
+          first_action_ms: Math.min(300000, firstActionMs),
+          total_ms: Math.min(600000, totalMs),
+          coach_dwell_ms: Math.min(600000, coachDwellMs),
+          help_tier: helpTier,
+          proactive_help: Boolean(ctx.proactiveHelp),
+          revealed_answer: Boolean(revealed),
+          speak_count: ctx.speakCount || 0,
+          auto_speak: Boolean(ctx.autoSpeak),
+          exploded_cube: Boolean(ctx.usedExplode),
+          is_followup: Boolean(q && q.isFollowup),
+          source: srcTag,
+          session_id: ctx.sessionId,
+          q_index: (ctx.results ? ctx.results.length : ctx.idx) + 1,
+          date_str: today,
+        }).catch(() => {});
+      }
     }
 
     function startSession(singleKindKey = null) {
       if (singleKindKey && QUESTION_BUILDERS[singleKindKey]) {
         // 「再练一道同款题」直接把新题插入当前位置并马上作答
         const freshQ = QUESTION_BUILDERS[singleKindKey](ctx.difficulty);
+        freshQ.isFollowup = true;
+        freshQ.isHotFollowup = true;
         ctx.questions[ctx.idx] = freshQ;
         ctx.hadWrong = false;
         ctx.usedCoach = false;
         ctx.answered = false;
         ctx.cubeExploded = false;
         ctx.gridPlacedCell = '';
+        ctx.pendingReplaceRevealed = false;
         renderQuestion();
         return;
       }
       ctx.isVoyageLeg2 = false;
-
+      ctx.sessionId = `comp_${Date.now().toString(36)}`;
       ctx.questions = buildRoundQuestions(ctx.moduleKey, ctx.difficulty, 8);
       ctx.idx = 0;
       ctx.results = [];
+      ctx.roundFinished = false;
       ctx.hadWrong = false;
       ctx.usedCoach = false;
       ctx.answered = false;
       ctx.cubeExploded = false;
       ctx.gridPlacedCell = '';
+      ctx.pendingReplaceRevealed = false;
       renderQuestion();
     }
 
@@ -1911,6 +2063,16 @@
       ctx.helpTier = 0;
       ctx.usedReveal = false;
       ctx.eliminatedOpts = new Set();
+      ctx.qStartTime = Date.now();
+      ctx.firstActionMs = 0;
+      ctx.coachOpenAt = 0;
+      ctx.coachDwellMs = 0;
+      ctx.wrongCount = 0;
+      ctx.wrongLabels = [];
+      ctx.speakCount = 0;
+      ctx.proactiveHelp = false;
+      ctx.usedExplode = false;
+      ctx.pendingReplaceRevealed = false;
       stopRecordingCleanup();
       refreshAiStripVisibility();
 
@@ -1921,15 +2083,25 @@
         coachBtn.hidden = false;
         coachBtn.textContent = '💡 帮帮我';
       }
+      if (ctx.autoSpeak && q) {
+        speak(q.speakText || q.prompt);
+      }
     }
 
-    function openCoach(autoExplodeCube = false, openDialog = true) {
+    function openCoach(autoExplodeCube = false, openDialog = true, isProactive = false) {
       const q = ctx.questions[ctx.idx];
       if (!q) return;
+      if (!ctx.usedCoach && isProactive && !ctx.hadWrong) {
+        ctx.proactiveHelp = true;
+      }
+      if (ctx.firstActionMs === 0 && ctx.qStartTime > 0) {
+        ctx.firstActionMs = Date.now() - ctx.qStartTime;
+      }
       ctx.usedCoach = true;
       if (ctx.helpTier < 1) ctx.helpTier = 1;
       if (q.interactiveCubeVoxels && autoExplodeCube) {
         ctx.cubeExploded = true;
+        ctx.usedExplode = true;
       }
       // 刷新主视觉以显示「分层拆开看」按钮或九宫格高亮提示
       if (q.type === 'grid-place') {
@@ -1965,6 +2137,7 @@
       if (openDialog) {
         const helpDlg = $('#comp-help-dialog');
         if (helpDlg && !helpDlg.open) {
+          ctx.coachOpenAt = Date.now();
           helpDlg.showModal();
         }
         fitCoachDialogLayout();
@@ -1975,19 +2148,11 @@
     function markCorrect(extraMsg = '') {
       const q = ctx.questions[ctx.idx];
       ctx.answered = true;
-      const clean = !ctx.hadWrong && !ctx.usedCoach;
-      ctx.results.push(clean ? 'gold' : 'silver');
-      recordModuleResult(q.module, clean, ctx.helpTier);
-      playSfx(clean ? 'correct' : 'match');
+      const revealed = Boolean(ctx.usedReveal || ctx.helpTier >= 3);
+      const clean = !ctx.hadWrong && !ctx.usedCoach && !revealed;
 
-      // 保持每轮严格固定题量（如航程第 2 站 5 题 / 专项 8 题），不再静默往队列里插加塞题
-      renderProgress(true);
-
-      const fbEl = $('#comp-feedback');
-      fbEl.className = 'comp-feedback is-ok';
-      fbEl.textContent = extraMsg || (
-        clean ? '🎉 太棒了！一次独立答对，获得 1 颗纯金星 ⭐！' : '🌟 答对啦！弄懂思路最厉害，收获 1 颗努力银星！'
-      );
+      // 看答案的题照常记录进学情，但不计入本轮 5/8 题完成数，进度条与星星槽不推进！
+      recordCompAttempt(q, clean, ctx.helpTier, revealed);
 
       $$('#comp-options .comp-opt-btn').forEach((btn, i) => {
         btn.disabled = true;
@@ -1995,15 +2160,45 @@
         if (q.options && q.options[i]?.correct) btn.classList.add('is-correct');
       });
 
-      const isLast = ctx.idx >= ctx.questions.length - 1;
+      const fbEl = $('#comp-feedback');
       const nextBtn = $('#btn-comp-next');
+
+      if (revealed) {
+        ctx.pendingReplaceRevealed = true;
+        playSfx('match');
+        renderProgress(false);
+        const total = ctx.questions.length || (ctx.isVoyageLeg2 ? 5 : 8);
+        fbEl.className = 'comp-feedback is-ok';
+        fbEl.textContent = `👀 巩固成功！本题看过答案不计入 ${total} 题进度（保持 ${ctx.results.length}/${total}），换一道同款新题自己赢星星吧！`;
+        nextBtn.textContent = `🔄 换一道同款新题（继续第 ${ctx.idx + 1}/${total} 题）`;
+        nextBtn.hidden = false;
+        $('#btn-comp-similar').hidden = true;
+        const coachBtn = $('#btn-comp-coach');
+        if (coachBtn) {
+          coachBtn.hidden = false;
+          coachBtn.textContent = '💡 看图解';
+        }
+        return;
+      }
+
+      ctx.pendingReplaceRevealed = false;
+      ctx.results.push(clean ? 'gold' : 'silver');
+      playSfx(clean ? 'correct' : 'match');
+      renderProgress(true);
+
+      fbEl.className = 'comp-feedback is-ok';
+      fbEl.textContent = extraMsg || (
+        clean ? '🎉 太棒了！一次独立答对，获得 1 颗纯金星 ⭐！' : '🌟 答对啦！弄懂思路最厉害，收获 1 颗努力银星！'
+      );
+
+      const isLast = ctx.idx >= ctx.questions.length - 1;
       if (isLast && ctx.isVoyageLeg2) {
         nextBtn.textContent = '🎁 打开星际宝箱 ➔';
         nextBtn.hidden = false;
         $('#btn-comp-similar').hidden = true;
         clearTimeout(ctx.autoFinishTimer);
         ctx.autoFinishTimer = setTimeout(() => {
-          if (ctx.isVoyageLeg2 && ctx.answered && ctx.idx >= ctx.questions.length - 1 && !ctx.roundFinished) {
+          if (ctx.isVoyageLeg2 && ctx.answered && !ctx.pendingReplaceRevealed && ctx.idx >= ctx.questions.length - 1 && !ctx.roundFinished) {
             finishRound();
           }
         }, 780);
@@ -2024,38 +2219,52 @@
       const q = ctx.questions[ctx.idx];
       const opt = q.options[optIdx];
       if (!opt) return;
+      if (ctx.firstActionMs === 0 && ctx.qStartTime > 0) {
+        ctx.firstActionMs = Date.now() - ctx.qStartTime;
+      }
 
       if (opt.correct) {
         btnEl.classList.add('is-correct');
         markCorrect();
       } else {
         ctx.hadWrong = true;
+        ctx.wrongCount += 1;
         ctx.lastWrongLabel = opt.label || '';
+        if (ctx.lastWrongLabel && !ctx.wrongLabels.includes(ctx.lastWrongLabel)) {
+          ctx.wrongLabels.push(ctx.lastWrongLabel);
+        }
         btnEl.classList.add('is-wrong');
         btnEl.disabled = true;
         playSfx('wrong');
         const fbEl = $('#comp-feedback');
         fbEl.className = 'comp-feedback is-err';
         fbEl.textContent = '🤔 差一点点！先看看下面的互动图解，再试一次吧～';
-        openCoach(true);
+        openCoach(true, true, false);
       }
     }
 
     function handleGridClick(cellKey) {
       if (ctx.answered) return;
       const q = ctx.questions[ctx.idx];
+      if (ctx.firstActionMs === 0 && ctx.qStartTime > 0) {
+        ctx.firstActionMs = Date.now() - ctx.qStartTime;
+      }
       ctx.gridPlacedCell = cellKey;
       if (cellKey === q.targetCell) {
         $('#comp-q-visual').innerHTML = renderInteractiveGrid(q);
         markCorrect();
       } else {
         ctx.hadWrong = true;
+        ctx.wrongCount += 1;
+        if (!ctx.wrongLabels.includes(`格(${cellKey})`)) {
+          ctx.wrongLabels.push(`格(${cellKey})`);
+        }
         playSfx('wrong');
         const fbEl = $('#comp-feedback');
         fbEl.className = 'comp-feedback is-err';
         fbEl.textContent = `🧭 差一点！${q.coachTitle}，绿色虚线格就是目标哦！`;
         // 九宫格直接在格子里高亮目标格，不弹遮挡弹窗，点「💡 不会，教教我」可看完整图解
-        openCoach(false, false);
+        openCoach(false, false, false);
       }
     }
 
@@ -2147,6 +2356,7 @@
         const q = ctx.questions[ctx.idx];
         if (!q || !q.interactiveCubeVoxels) return;
         ctx.cubeExploded = !ctx.cubeExploded;
+        if (ctx.cubeExploded) ctx.usedExplode = true;
         playSfx('tap');
         const cubeSvg = global.ExamSvg.renderCubePileInteractiveSVG(q.interactiveCubeVoxels, 22, {
           explode: ctx.cubeExploded,
@@ -2165,7 +2375,10 @@
 
     $('#btn-comp-speak')?.addEventListener('click', (e) => {
       const q = ctx.questions[ctx.idx];
-      if (q) speak(q.speakText || q.prompt, 'read', e.currentTarget);
+      if (q) {
+        ctx.speakCount += 1;
+        speak(q.speakText || q.prompt, 'read', e.currentTarget);
+      }
     });
 
     $('#btn-comp-autospeak')?.addEventListener('click', (e) => {
@@ -2175,13 +2388,16 @@
       $('#comp-autospeak-lbl').textContent = ctx.autoSpeak ? '自动读题开' : '自动读题关';
       if (ctx.autoSpeak) {
         const q = ctx.questions[ctx.idx];
-        if (q) speak(q.speakText || q.prompt);
+        if (q) {
+          ctx.speakCount += 1;
+          speak(q.speakText || q.prompt);
+        }
       }
     });
 
     $('#btn-comp-coach')?.addEventListener('click', () => {
       playSfx('tap');
-      openCoach(true);
+      openCoach(true, true, true);
     });
 
     $('#btn-comp-coach-speak')?.addEventListener('click', (e) => {
@@ -2251,6 +2467,26 @@
     });
 
     $('#btn-comp-next')?.addEventListener('click', () => {
+      // 若本题直接看了答案，不推进 idx / results，直接用同款新题替换当前位置补考！
+      if (ctx.pendingReplaceRevealed) {
+        const currQ = ctx.questions[ctx.idx];
+        const freshQ = buildFreshSameKind(currQ);
+        if (freshQ) {
+          ctx.questions[ctx.idx] = freshQ;
+        } else if (ctx.questions.length - ctx.idx > 1) {
+          const [moved] = ctx.questions.splice(ctx.idx, 1);
+          moved.isFollowup = true;
+          ctx.questions.push(moved);
+        }
+        ctx.pendingReplaceRevealed = false;
+        ctx.hadWrong = false;
+        ctx.usedCoach = false;
+        ctx.answered = false;
+        ctx.cubeExploded = false;
+        ctx.gridPlacedCell = '';
+        renderQuestion();
+        return;
+      }
       if (ctx.idx >= ctx.questions.length - 1) {
         finishRound();
       } else {
@@ -2291,10 +2527,12 @@
         ctx.moduleKey = 'all';
         ctx.difficulty = diff || 'standard';
         ctx.isVoyageLeg2 = true;
+        ctx.sessionId = `voy2_${Date.now().toString(36)}`;
         ctx.questions = buildDailyVoyageQuestions(ctx.difficulty, bonusMod, 5);
         ctx.idx = 0;
         ctx.results = [];
         ctx.roundFinished = false;
+        ctx.pendingReplaceRevealed = false;
         clearTimeout(ctx.autoFinishTimer);
         ctx.hadWrong = false;
         ctx.usedCoach = false;
@@ -2305,6 +2543,7 @@
       },
       practiceKind(modKey, kindKey) {
         ctx.isVoyageLeg2 = false;
+        ctx.sessionId = `kind_${Date.now().toString(36)}`;
         ctx.moduleKey = modKey || 'all';
         $$('[data-comp-mod]').forEach((b) => {
           const active = b.dataset.compMod === ctx.moduleKey;
@@ -2321,6 +2560,7 @@
         ctx.idx = 0;
         ctx.results = [];
         ctx.roundFinished = false;
+        ctx.pendingReplaceRevealed = false;
         clearTimeout(ctx.autoFinishTimer);
         ctx.hadWrong = false;
         ctx.usedCoach = false;
@@ -2335,6 +2575,7 @@
           .map((p) => ({
             module: 'apply',
             kindKey: 'storyReverseOrMove',
+            isAiCustom: true,
             type: 'choice',
             badge: `🤖 ${p.category || 'AI 定制题'}`,
             prompt: p.prompt,
@@ -2349,6 +2590,8 @@
             coachText: `${p.explain || ''}${p.parent_tip ? `（${p.parent_tip}）` : ''}`.trim() || '一步步圈出关键数字再算哦！',
           }));
         if (!list.length) return false;
+        ctx.isVoyageLeg2 = false;
+        ctx.sessionId = `aic_${Date.now().toString(36)}`;
         ctx.moduleKey = 'all';
         $$('[data-comp-mod]').forEach((b) => {
           const active = b.dataset.compMod === 'all';
@@ -2359,6 +2602,7 @@
         ctx.idx = 0;
         ctx.results = [];
         ctx.roundFinished = false;
+        ctx.pendingReplaceRevealed = false;
         clearTimeout(ctx.autoFinishTimer);
         ctx.hadWrong = false;
         ctx.usedCoach = false;

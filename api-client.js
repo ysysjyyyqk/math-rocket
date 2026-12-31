@@ -308,6 +308,9 @@
           shieldUsedDates: localState.shieldUsedDates || [],
           showQuizTimer: Boolean(localState.showQuizTimer),
           verticalMode: Boolean(localState.verticalMode),
+          compStats: localState.compStats || {},
+          treasureBox: localState.treasureBox || {},
+          secretPractice: localState.secretPractice || {},
         },
         paper_sheets: (localState.paperSheets || []).slice(0, 20),
       }),
@@ -316,6 +319,10 @@
 
   async function logAttempt(studentId, attemptPayload) {
     return requestWithQueue(`/api/students/${studentId}/attempts`, 'POST', attemptPayload);
+  }
+
+  async function logCompAttempt(studentId, compPayload) {
+    return requestWithQueue(`/api/students/${studentId}/comp-attempts`, 'POST', compPayload);
   }
 
   async function markFact(studentId, markPayload) {
@@ -464,6 +471,7 @@
     fetchStudentState,
     syncLocalToCloud,
     logAttempt,
+    logCompAttempt,
     markFact,
     logPaperCheckin,
     savePaperSheets,

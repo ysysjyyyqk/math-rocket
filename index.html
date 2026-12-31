@@ -14,7 +14,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
-  <link rel="stylesheet" href="styles.css?v=20261231d">
+  <link rel="stylesheet" href="styles.css?v=20261231e">
 </head>
 <body class="view-home is-home-3d">
   <!-- 极简顶栏（仅在首页菜单/秘籍/太空舱/家长模式显示；进入做题专注模式时自动完全隐藏！） -->
@@ -474,8 +474,17 @@
             <button type="button" class="pcat-row pcat-row--blue" data-open-diag="overview">
               <span class="pcat-row-ico" aria-hidden="true">📈</span>
               <div class="pcat-row-copy">
-                <strong>学情概览与辅导结论</strong>
-                <small>答题准确率、综合 4 板块雷达与 AI 辅导建议</small>
+                <strong>学情概览与 14 天趋势</strong>
+                <small>答题准确率、综合 4 板块雷达、提速曲线与 AI 建议</small>
+              </div>
+              <span class="pcat-row-arrow" aria-hidden="true">›</span>
+            </button>
+
+            <button type="button" class="pcat-row pcat-row--violet" data-open-diag="speed">
+              <span class="pcat-row-ico" aria-hidden="true">⚡</span>
+              <div class="pcat-row-copy">
+                <strong>快慢题型与四象限分析</strong>
+                <small>最慢/最快 TOP 5、速度×准确度四象限、综合 28 题型与习惯洞察</small>
               </div>
               <span class="pcat-row-arrow" aria-hidden="true">›</span>
             </button>
@@ -1639,6 +1648,7 @@
 
         <div class="pseg-bar no-print" id="diag-pane-tabs" role="tablist" aria-label="切换学情诊断视图">
           <button type="button" class="pseg-btn is-active" role="tab" aria-selected="true" data-diag-pane="overview">📈 概览结论</button>
+          <button type="button" class="pseg-btn" role="tab" aria-selected="false" data-diag-pane="speed">⚡ 快慢与题型</button>
           <button type="button" class="pseg-btn" role="tab" aria-selected="false" data-diag-pane="heatmap">🔥 36题热力图</button>
           <button type="button" class="pseg-btn" role="tab" aria-selected="false" data-diag-pane="adaptive">🎯 特训与明细</button>
         </div>
@@ -1671,7 +1681,7 @@
               <small class="kpi-sub">≤3.6秒·无提示·无退格</small>
             </div>
             <div class="card kpi-card">
-              <span class="kpi-label">平均首键反应</span>
+              <span class="kpi-label">纯答题中位用时</span>
               <strong class="kpi-value kpi-orange" id="kpi-first-sec">--</strong>
               <small class="kpi-sub" id="kpi-weak-cnt">待攻克薄弱题 0 道</small>
             </div>
@@ -1683,6 +1693,16 @@
               <button type="button" class="btn btn-sm btn-ghost" id="btn-diag-refresh">🔄 刷新</button>
             </div>
             <div class="diag-comp-grid" id="diag-comp-grid"></div>
+          </div>
+
+          <div class="card diag-trend-card" id="diag-trend-card">
+            <div class="card-head">
+              <h3>📉 近 14 天提速与正确率趋势</h3>
+              <span class="tag tag-blue" id="diag-trend-meta">剔除看提示与走神时长</span>
+            </div>
+            <div class="diag-trend-chart" id="diag-trend-chart">
+              <p class="empty-hint">做完 1 组口算或综合题后，这里会自动绘制 14 天每日答题量、正确率与中位速度趋势。</p>
+            </div>
           </div>
 
           <div class="card diag-insights-card">
@@ -1704,7 +1724,64 @@
           </div>
         </div>
 
-        <!-- 板块 2：36 题进退位热力图 -->
+        <!-- 板块 2：快慢题型与四象限深度分析 -->
+        <div class="diag-pane-group" data-diag-section="speed">
+          <div class="card">
+            <div class="card-head">
+              <h3>⚡ 哪些题型做得慢，哪些做得快？</h3>
+              <div class="diag-filter-pills" id="diag-speed-domain-bar" role="group" aria-label="筛选口算或综合题型">
+                <button type="button" class="chip-btn is-active" data-speed-domain="all">全部题型</button>
+                <button type="button" class="chip-btn" data-speed-domain="arith">⚡ 口算细分</button>
+                <button type="button" class="chip-btn" data-speed-domain="comp">🧩 综合题型</button>
+              </div>
+            </div>
+            <p class="diag-sub-note">采用<strong>纯答题中位数（P50）</strong>：自动扣除「帮帮我」动画停留时长，并过滤发呆离群值，准确反映真实熟练度。</p>
+            <div class="diag-speed-duo">
+              <div class="speed-rank-box is-slow">
+                <h4>🐢 最慢需提速 TOP 5</h4>
+                <div class="speed-rank-list" id="diag-slow-top5"></div>
+              </div>
+              <div class="speed-rank-box is-fast">
+                <h4>🚀 最快最稳 TOP 5</h4>
+                <div class="speed-rank-list" id="diag-fast-top5"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>🎯「速度 × 准确度」四象限诊断</h3>
+              <span class="tag tag-green">点题型直达专练</span>
+            </div>
+            <div class="diag-quadrant-grid" id="diag-quadrant-grid"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>🧩 综合 28 细分题型成绩单</h3>
+              <div class="diag-filter-pills" id="diag-comp-mod-bar" role="group" aria-label="按综合模块筛选">
+                <button type="button" class="chip-btn is-active" data-ck-mod="all">全部</button>
+                <button type="button" class="chip-btn" data-ck-mod="num">🕒 数感</button>
+                <button type="button" class="chip-btn" data-ck-mod="space">🧱 空间</button>
+                <button type="button" class="chip-btn" data-ck-mod="logic">🔎 规律</button>
+                <button type="button" class="chip-btn" data-ck-mod="apply">📖 应用</button>
+              </div>
+            </div>
+            <div class="comp-kind-list" id="diag-comp-kind-list">
+              <p class="empty-hint">孩子完成综合练习后，这里会自动细化到认识钟表、3D积木、九宫格方位、排队问题等 28 种具体题型的速度与对率。</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>🔍 做题过程、习惯与状态洞察</h3>
+              <span class="tag tag-blue">多维过程数据</span>
+            </div>
+            <div class="diag-behavior-grid" id="diag-behavior-grid"></div>
+          </div>
+        </div>
+
+        <!-- 板块 3：36 题进退位热力图 -->
         <div class="diag-pane-group" data-diag-section="heatmap">
           <div class="card heatmap-card" id="heatmap-card">
             <div class="card-head">
@@ -1765,21 +1842,41 @@
 
           <div class="card">
             <div class="card-head">
-              <h3>📝 最近卡壳 / 错题作答明细</h3>
+              <h3>📝 最近卡壳 / 错题 / 看答案明细</h3>
+              <div class="diag-filter-pills" id="diag-notable-tabs" role="group" aria-label="切换口算或综合明细">
+                <button type="button" class="chip-btn is-active" data-notable-tab="arith">⚡ 口算明细</button>
+                <button type="button" class="chip-btn" data-notable-tab="comp">🧩 综合明细</button>
+              </div>
             </div>
-            <div class="notable-table-wrap" role="region" aria-label="最近卡壳与错题明细" tabindex="0">
+            <div class="notable-table-wrap" id="diag-notable-arith-wrap" role="region" aria-label="最近口算卡壳与错题明细" tabindex="0">
               <table class="notable-table">
                 <thead>
                   <tr>
                     <th>算式</th>
                     <th>结果</th>
-                    <th>思考 / 耗时</th>
+                    <th>纯用时 / 看提示</th>
                     <th>退格与提示</th>
                     <th>曾错填</th>
                   </tr>
                 </thead>
                 <tbody id="diag-notable-tbody">
                   <tr><td colspan="5" class="empty-td">暂无作答明细</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="notable-table-wrap" id="diag-notable-comp-wrap" role="region" aria-label="最近综合卡壳与错题明细" tabindex="0" hidden>
+              <table class="notable-table">
+                <thead>
+                  <tr>
+                    <th>具体题型</th>
+                    <th>结果</th>
+                    <th>纯用时 / 看提示</th>
+                    <th>读题与帮助</th>
+                    <th>曾错选</th>
+                  </tr>
+                </thead>
+                <tbody id="diag-comp-notable-tbody">
+                  <tr><td colspan="5" class="empty-td">暂无综合练习明细</td></tr>
                 </tbody>
               </table>
             </div>
@@ -2268,17 +2365,17 @@
     </div>
   </dialog>
 
-  <script defer src="math-engine.js?v=20261231d"></script>
-  <script defer src="treasure-vault.js?v=20261231d"></script>
-  <script defer src="star-map.js?v=20261231d"></script>
-  <script defer src="svg-helpers.js?v=20261231d"></script>
-  <script defer src="exam-svg.js?v=20261231d"></script>
-  <script defer src="exam-engine.js?v=20261231d"></script>
-  <script defer src="coach-stage.js?v=20261231d"></script>
-  <script defer src="comprehensive-hub.js?v=20261231d"></script>
-  <script defer src="reminder.js?v=20261231d"></script>
-  <script defer src="api-client.js?v=20261231d"></script>
-  <script defer src="learn-hub.js?v=20261231d"></script>
-  <script defer src="app.js?v=20261231d"></script>
+  <script defer src="math-engine.js?v=20261231e"></script>
+  <script defer src="treasure-vault.js?v=20261231e"></script>
+  <script defer src="star-map.js?v=20261231e"></script>
+  <script defer src="svg-helpers.js?v=20261231e"></script>
+  <script defer src="exam-svg.js?v=20261231e"></script>
+  <script defer src="exam-engine.js?v=20261231e"></script>
+  <script defer src="coach-stage.js?v=20261231e"></script>
+  <script defer src="comprehensive-hub.js?v=20261231e"></script>
+  <script defer src="reminder.js?v=20261231e"></script>
+  <script defer src="api-client.js?v=20261231e"></script>
+  <script defer src="learn-hub.js?v=20261231e"></script>
+  <script defer src="app.js?v=20261231e"></script>
 </body>
 </html>

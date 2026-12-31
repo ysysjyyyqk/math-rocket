@@ -17,8 +17,10 @@ from pydantic import BaseModel, Field
 from server.adaptive import (
     build_diagnosis_report,
     classify_mastery_status,
+    compute_comp_mastery_update,
     compute_mastery_update,
     extract_skill_tags,
+    extract_sub_skill,
     generate_adaptive_set,
 )
 from server.db import (
@@ -119,12 +121,44 @@ class AttemptReq(BaseModel):
     kind: str = Field(default="normal", max_length=24)
     stage: str = Field(default="carry20", max_length=24)
     is_correct: bool
-    first_key_ms: int = Field(default=0, ge=0, le=120000)
-    total_ms: int = Field(default=0, ge=0, le=120000)
+    first_key_ms: int = Field(default=0, ge=0, le=180000)
+    total_ms: int = Field(default=0, ge=0, le=300000)
+    coach_dwell_ms: int = Field(default=0, ge=0, le=300000)
     backspace_count: int = Field(default=0, ge=0, le=50)
     hint_level: int = Field(default=0, ge=0, le=3)
+    nudge_triggered: bool = False
+    op_flipped: bool = False
+    input_mode: str = Field(default="horiz", max_length=16)
+    vert_mark_used: bool = False
+    revealed_answer: bool = False
+    session_id: str = Field(default="", max_length=32)
+    q_index: int = Field(default=0, ge=0, le=200)
     wrong_inputs: list[int | str] = Field(default_factory=list)
     source: str = Field(default="online", max_length=20)
+    date_str: str = Field(default="", max_length=16)
+
+
+class CompAttemptReq(BaseModel):
+    module: str = Field(..., pattern=r"^(num|space|logic|apply)$")
+    kind_key: str = Field(..., min_length=2, max_length=40)
+    sub_mode: str = Field(default="", max_length=32)
+    difficulty: str = Field(default="standard", max_length=16)
+    is_correct: bool
+    wrong_count: int = Field(default=0, ge=0, le=20)
+    wrong_labels: list[str] = Field(default_factory=list)
+    first_action_ms: int = Field(default=0, ge=0, le=300000)
+    total_ms: int = Field(default=0, ge=0, le=600000)
+    coach_dwell_ms: int = Field(default=0, ge=0, le=600000)
+    help_tier: int = Field(default=0, ge=0, le=3)
+    proactive_help: bool = False
+    revealed_answer: bool = False
+    speak_count: int = Field(default=0, ge=0, le=30)
+    auto_speak: bool = False
+    exploded_cube: bool = False
+    is_followup: bool = False
+    source: str = Field(default="practice", max_length=24)
+    session_id: str = Field(default="", max_length=32)
+    q_index: int = Field(default=0, ge=0, le=100)
     date_str: str = Field(default="", max_length=16)
 
 
@@ -191,6 +225,10 @@ class AiWeeklyAdviceReq(BaseModel):
     weak_facts: list[str] = Field(default_factory=list)
     comp_stats: dict[str, Any] = Field(default_factory=dict)
     streak_days: int = Field(default=0, ge=0)
+    slowest_types: list[dict[str, Any]] = Field(default_factory=list)
+    fastest_types: list[dict[str, Any]] = Field(default_factory=list)
+    quadrant_summary: dict[str, Any] = Field(default_factory=dict)
+    behavior_insights: dict[str, Any] = Field(default_factory=dict)
 
 
 class AiParentCopilotReq(BaseModel):
@@ -241,6 +279,25 @@ def _merge_prefs(base: dict[str, Any], incoming: dict[str, Any]) -> dict[str, An
     for key in ("showQuizTimer", "verticalMode"):
         if isinstance(incoming.get(key), bool):
             out[key] = incoming[key]
+    if isinstance(incoming.get("treasureBox"), dict):
+        out["treasureBox"] = incoming["treasureBox"]
+    if isinstance(incoming.get("secretPractice"), dict):
+        prev_sp = dict(out.get("secretPractice") or {}) if isinstance(out.get("secretPractice"), dict) else {}
+        prev_sp.update(incoming["secretPractice"])
+        out["secretPractice"] = prev_sp
+    if isinstance(incoming.get("compStats"), dict):
+        prev_cs = dict(out.get("compStats") or {}) if isinstance(out.get("compStats"), dict) else {}
+        for mk, mv in incoming["compStats"].items():
+            if mk in ("num", "space", "logic", "apply") and isinstance(mv, dict):
+                old = prev_cs.get(mk) if isinstance(prev_cs.get(mk), dict) else {}
+                prev_cs[mk] = {
+                    "attempts": max(int(old.get("attempts") or 0), int(mv.get("attempts") or 0)),
+                    "correct": max(int(old.get("correct") or 0), int(mv.get("correct") or 0)),
+                    "hint1": max(int(old.get("hint1") or 0), int(mv.get("hint1") or 0)),
+                    "stuck2": max(int(old.get("stuck2") or 0), int(mv.get("stuck2") or 0)),
+                    "revealed3": max(int(old.get("revealed3") or 0), int(mv.get("revealed3") or 0)),
+                }
+        out["compStats"] = prev_cs
     return out
 
 
@@ -701,6 +758,33 @@ def get_student_state(student_id: int, request: Request) -> dict[str, Any]:
             for r in sheet_rows
         ]
 
+        comp_kind_rows = conn.execute(
+            "SELECT * FROM comp_kind_mastery WHERE student_id = ?",
+            (student_id,),
+        ).fetchall()
+        comp_kind_map: dict[str, Any] = {}
+        comp_mod_map: dict[str, Any] = {}
+        for cr in comp_kind_rows:
+            comp_kind_map[cr["kind_key"]] = {
+                "module": cr["module"],
+                "attempts": int(cr["attempts"]),
+                "correct": int(cr["correct"]),
+                "wrong": int(cr["wrong"]),
+                "revealedTotal": int(cr["revealed_total"]),
+                "hintTotal": int(cr["hint_total"]),
+                "speakTotal": int(cr["speak_total"]),
+                "totalFirstMs": int(cr["total_first_ms"]),
+                "totalNetMs": int(cr["total_net_ms"]),
+                "masteryScore": float(cr["mastery_score"]),
+                "lastSeen": int(cr["last_seen_at"]) * 1000,
+            }
+            mk = cr["module"]
+            if mk not in comp_mod_map:
+                comp_mod_map[mk] = {"attempts": 0, "correct": 0, "hint1": 0, "stuck2": 0, "revealed3": 0}
+            comp_mod_map[mk]["attempts"] += int(cr["attempts"])
+            comp_mod_map[mk]["correct"] += int(cr["correct"])
+            comp_mod_map[mk]["revealed3"] += int(cr["revealed_total"])
+
         return {
             "student": {
                 "id": st["id"],
@@ -712,6 +796,8 @@ def get_student_state(student_id: int, request: Request) -> dict[str, Any]:
                 "prefs": _parse_prefs(st.get("prefs_json")),
             },
             "stats": stats_map,
+            "compStats": comp_mod_map,
+            "compKindStats": comp_kind_map,
             "checkins": checkins_map,
             "paperSheets": paper_sheets,
             "totalPrintedSheets": total_printed,
@@ -724,7 +810,10 @@ def log_attempt(student_id: int, req: AttemptReq, request: Request) -> dict[str,
     now = int(time.time())
     date_str = req.date_str if re.match(r"^\d{4}-\d{2}-\d{2}$", req.date_str or "") else _today_str()
     tags = extract_skill_tags(req.a, req.b, req.op, req.kind)
+    sub_skill = extract_sub_skill(req.a, req.b, req.op, req.kind, req.fact_id)
     wrongs = [x if isinstance(x, int) else str(x)[:8] for x in (req.wrong_inputs or [])[:8]]
+    revealed = bool(req.revealed_answer or req.hint_level >= 3)
+    eff_correct = bool(req.is_correct and not revealed)
 
     with db_session() as conn:
         fam = _get_current_family(request, conn)
@@ -734,9 +823,11 @@ def log_attempt(student_id: int, req: AttemptReq, request: Request) -> dict[str,
             """
             INSERT INTO attempt_logs (
                 student_id, fact_id, a, b, op, ans, kind, stage,
-                skill_tags_json, is_correct, first_key_ms, total_ms,
-                backspace_count, hint_level, wrong_inputs_json, source, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                skill_tags_json, sub_skill, is_correct, first_key_ms, total_ms,
+                coach_dwell_ms, backspace_count, hint_level, nudge_triggered,
+                op_flipped, input_mode, vert_mark_used, revealed_answer,
+                session_id, q_index, wrong_inputs_json, source, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 student_id,
@@ -748,11 +839,20 @@ def log_attempt(student_id: int, req: AttemptReq, request: Request) -> dict[str,
                 req.kind,
                 req.stage,
                 json.dumps(tags, ensure_ascii=False),
-                1 if req.is_correct else 0,
+                sub_skill,
+                1 if eff_correct else 0,
                 req.first_key_ms,
                 req.total_ms,
+                req.coach_dwell_ms,
                 req.backspace_count,
                 req.hint_level,
+                1 if req.nudge_triggered else 0,
+                1 if req.op_flipped else 0,
+                (req.input_mode or "horiz")[:16],
+                1 if req.vert_mark_used else 0,
+                1 if revealed else 0,
+                (req.session_id or "")[:32],
+                int(req.q_index or 0),
                 json.dumps(wrongs),
                 req.source,
                 now,
@@ -766,12 +866,14 @@ def log_attempt(student_id: int, req: AttemptReq, request: Request) -> dict[str,
 
         upd = compute_mastery_update(
             prev=prev,
-            is_correct=req.is_correct,
+            is_correct=eff_correct,
             first_key_ms=req.first_key_ms,
             total_ms=req.total_ms,
             backspace_count=req.backspace_count,
             hint_level=req.hint_level,
             now_ts=now,
+            coach_dwell_ms=req.coach_dwell_ms,
+            revealed_answer=revealed,
         )
 
         if prev:
@@ -783,8 +885,10 @@ def log_attempt(student_id: int, req: AttemptReq, request: Request) -> dict[str,
                     wrong = wrong + ?,
                     total_first_ms = total_first_ms + ?,
                     total_ms = total_ms + ?,
+                    total_net_ms = total_net_ms + ?,
                     backspace_total = backspace_total + ?,
                     hint_used_total = hint_used_total + ?,
+                    revealed_total = revealed_total + ?,
                     mastery_score = ?,
                     interval_days = ?,
                     next_review_at = ?,
@@ -793,12 +897,14 @@ def log_attempt(student_id: int, req: AttemptReq, request: Request) -> dict[str,
                 WHERE student_id = ? AND fact_id = ?
                 """,
                 (
-                    1 if req.is_correct else 0,
-                    0 if req.is_correct else 1,
+                    1 if eff_correct else 0,
+                    0 if eff_correct else 1,
                     upd["clamped_first_ms"],
                     upd["clamped_total_ms"],
+                    upd["clamped_net_ms"],
                     req.backspace_count,
                     1 if req.hint_level > 0 else 0,
+                    1 if revealed else 0,
                     upd["mastery_score"],
                     upd["interval_days"],
                     upd["next_review_at"],
@@ -813,10 +919,10 @@ def log_attempt(student_id: int, req: AttemptReq, request: Request) -> dict[str,
                 """
                 INSERT INTO fact_mastery (
                     student_id, fact_id, a, b, op, ans, kind,
-                    attempts, correct, wrong, total_first_ms, total_ms,
-                    backspace_total, hint_used_total, mastery_score,
+                    attempts, correct, wrong, total_first_ms, total_ms, total_net_ms,
+                    backspace_total, hint_used_total, revealed_total, mastery_score,
                     interval_days, next_review_at, manual_mark, last_seen_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     student_id,
@@ -826,12 +932,14 @@ def log_attempt(student_id: int, req: AttemptReq, request: Request) -> dict[str,
                     req.op,
                     req.ans,
                     req.kind,
-                    1 if req.is_correct else 0,
-                    0 if req.is_correct else 1,
+                    1 if eff_correct else 0,
+                    0 if eff_correct else 1,
                     upd["clamped_first_ms"],
                     upd["clamped_total_ms"],
+                    upd["clamped_net_ms"],
                     req.backspace_count,
                     1 if req.hint_level > 0 else 0,
+                    1 if revealed else 0,
                     upd["mastery_score"],
                     upd["interval_days"],
                     upd["next_review_at"],
@@ -840,16 +948,17 @@ def log_attempt(student_id: int, req: AttemptReq, request: Request) -> dict[str,
                 ),
             )
 
-        # 更新今日打卡
-        conn.execute(
-            """
-            INSERT INTO daily_checkins (student_id, date_str, online_count, printed_count)
-            VALUES (?, ?, 1, 0)
-            ON CONFLICT(student_id, date_str)
-            DO UPDATE SET online_count = online_count + 1
-            """,
-            (student_id, date_str),
-        )
+        # 直接看答案的题不计入今日完成题数（相当于没做）
+        if not revealed:
+            conn.execute(
+                """
+                INSERT INTO daily_checkins (student_id, date_str, online_count, printed_count)
+                VALUES (?, ?, 1, 0)
+                ON CONFLICT(student_id, date_str)
+                DO UPDATE SET online_count = online_count + 1
+                """,
+                (student_id, date_str),
+            )
 
         new_row = conn.execute(
             "SELECT * FROM fact_mastery WHERE student_id = ? AND fact_id = ?",
@@ -858,9 +967,152 @@ def log_attempt(student_id: int, req: AttemptReq, request: Request) -> dict[str,
         return {
             "ok": True,
             "fact_id": req.fact_id,
+            "sub_skill": sub_skill,
+            "revealed_answer": revealed,
             "mastery_score": new_row["mastery_score"],
             "status": classify_mastery_status(new_row),
             "skill_tags": tags,
+        }
+
+
+@app.post("/api/students/{student_id}/comp-attempts")
+def log_comp_attempt(student_id: int, req: CompAttemptReq, request: Request) -> dict[str, Any]:
+    """记录综合练习 28 种题型的细粒度作答日志（用时、看提示停留、读题、看答案、错选项、迁移标记）。"""
+    now = int(time.time())
+    date_str = req.date_str if re.match(r"^\d{4}-\d{2}-\d{2}$", req.date_str or "") else _today_str()
+    revealed = bool(req.revealed_answer or req.help_tier >= 3)
+    eff_correct = bool(req.is_correct and not revealed)
+    w_labels = [str(x)[:40] for x in (req.wrong_labels or [])[:6]]
+
+    with db_session() as conn:
+        fam = _get_current_family(request, conn)
+        _get_owned_student(conn, fam["id"], student_id)
+
+        conn.execute(
+            """
+            INSERT INTO comp_attempt_logs (
+                student_id, module, kind_key, sub_mode, difficulty,
+                is_correct, wrong_count, wrong_labels_json,
+                first_action_ms, total_ms, coach_dwell_ms,
+                help_tier, proactive_help, revealed_answer,
+                speak_count, auto_speak, exploded_cube, is_followup,
+                source, session_id, q_index, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                student_id,
+                req.module,
+                req.kind_key[:40],
+                (req.sub_mode or "")[:32],
+                (req.difficulty or "standard")[:16],
+                1 if eff_correct else 0,
+                int(req.wrong_count or 0),
+                json.dumps(w_labels, ensure_ascii=False),
+                int(req.first_action_ms or 0),
+                int(req.total_ms or 0),
+                int(req.coach_dwell_ms or 0),
+                int(req.help_tier or 0),
+                1 if req.proactive_help else 0,
+                1 if revealed else 0,
+                int(req.speak_count or 0),
+                1 if req.auto_speak else 0,
+                1 if req.exploded_cube else 0,
+                1 if req.is_followup else 0,
+                (req.source or "practice")[:24],
+                (req.session_id or "")[:32],
+                int(req.q_index or 0),
+                now,
+            ),
+        )
+
+        prev = conn.execute(
+            "SELECT * FROM comp_kind_mastery WHERE student_id = ? AND kind_key = ?",
+            (student_id, req.kind_key[:40]),
+        ).fetchone()
+        upd = compute_comp_mastery_update(
+            prev=prev,
+            is_correct=eff_correct,
+            help_tier=req.help_tier,
+            revealed_answer=revealed,
+            first_action_ms=req.first_action_ms,
+            total_ms=req.total_ms,
+            coach_dwell_ms=req.coach_dwell_ms,
+        )
+        used_speak = 1 if (req.speak_count > 0 or req.auto_speak) else 0
+        if prev:
+            conn.execute(
+                """
+                UPDATE comp_kind_mastery
+                SET module = ?,
+                    attempts = attempts + 1,
+                    correct = correct + ?,
+                    wrong = wrong + ?,
+                    revealed_total = revealed_total + ?,
+                    hint_total = hint_total + ?,
+                    speak_total = speak_total + ?,
+                    total_first_ms = total_first_ms + ?,
+                    total_net_ms = total_net_ms + ?,
+                    mastery_score = ?,
+                    last_seen_at = ?
+                WHERE student_id = ? AND kind_key = ?
+                """,
+                (
+                    req.module,
+                    1 if eff_correct else 0,
+                    0 if eff_correct else 1,
+                    1 if revealed else 0,
+                    1 if req.help_tier > 0 else 0,
+                    used_speak,
+                    upd["clamped_first_ms"],
+                    upd["clamped_net_ms"],
+                    upd["mastery_score"],
+                    now,
+                    student_id,
+                    req.kind_key[:40],
+                ),
+            )
+        else:
+            conn.execute(
+                """
+                INSERT INTO comp_kind_mastery (
+                    student_id, kind_key, module, attempts, correct, wrong,
+                    revealed_total, hint_total, speak_total,
+                    total_first_ms, total_net_ms, mastery_score, last_seen_at
+                ) VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    student_id,
+                    req.kind_key[:40],
+                    req.module,
+                    1 if eff_correct else 0,
+                    0 if eff_correct else 1,
+                    1 if revealed else 0,
+                    1 if req.help_tier > 0 else 0,
+                    used_speak,
+                    upd["clamped_first_ms"],
+                    upd["clamped_net_ms"],
+                    upd["mastery_score"],
+                    now,
+                ),
+            )
+
+        if not revealed:
+            conn.execute(
+                """
+                INSERT INTO daily_checkins (student_id, date_str, online_count, printed_count)
+                VALUES (?, ?, 1, 0)
+                ON CONFLICT(student_id, date_str)
+                DO UPDATE SET online_count = online_count + 1
+                """,
+                (student_id, date_str),
+            )
+
+        return {
+            "ok": True,
+            "kind_key": req.kind_key[:40],
+            "module": req.module,
+            "revealed_answer": revealed,
+            "mastery_score": upd["mastery_score"],
         }
 
 
@@ -944,6 +1196,8 @@ def reset_student_stats(student_id: int, req: ResetStatsReq, request: Request) -
         _get_owned_student(conn, fam["id"], student_id)
         conn.execute("DELETE FROM fact_mastery WHERE student_id = ?", (student_id,))
         conn.execute("DELETE FROM attempt_logs WHERE student_id = ?", (student_id,))
+        conn.execute("DELETE FROM comp_attempt_logs WHERE student_id = ?", (student_id,))
+        conn.execute("DELETE FROM comp_kind_mastery WHERE student_id = ?", (student_id,))
         return {"ok": True}
 
 

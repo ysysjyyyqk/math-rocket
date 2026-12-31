@@ -181,13 +181,30 @@
     return Array.isArray(st.learnedSecrets) ? st.learnedSecrets : [];
   }
 
-  function markSecretLearned(secretId) {
+  function markSecretLearned(secretId, practiceMetrics = null) {
     const st = getAppState();
     if (!Array.isArray(st.learnedSecrets)) st.learnedSecrets = [];
+    const partial = {};
     if (!st.learnedSecrets.includes(secretId)) {
       st.learnedSecrets.push(secretId);
+      partial.learnedSecrets = st.learnedSecrets;
+    }
+    if (practiceMetrics && typeof practiceMetrics === 'object') {
+      if (!st.secretPractice || typeof st.secretPractice !== 'object') st.secretPractice = {};
+      const prev = st.secretPractice[secretId] || {};
+      st.secretPractice[secretId] = {
+        runs: (prev.runs || 0) + 1,
+        lastSec: practiceMetrics.sec ?? prev.lastSec ?? null,
+        bestSec: practiceMetrics.sec != null
+          ? (prev.bestSec != null ? Math.min(prev.bestSec, practiceMetrics.sec) : practiceMetrics.sec)
+          : (prev.bestSec ?? null),
+        lastAt: Date.now(),
+      };
+      partial.secretPractice = st.secretPractice;
+    }
+    if (Object.keys(partial).length > 0) {
       if (hubState.saveState) hubState.saveState(st);
-      if (hubState.onPrefsChanged) hubState.onPrefsChanged({ learnedSecrets: st.learnedSecrets });
+      if (hubState.onPrefsChanged) hubState.onPrefsChanged(partial);
     }
     renderSecretDeck();
   }
@@ -1198,8 +1215,8 @@
 
       if (m.matchedPairs === m.totalPairs) {
         clearInterval(m.timerId);
-        const sec = ((Date.now() - m.startTime) / 1000).toFixed(1);
-        markSecretLearned('friends10');
+        const sec = Number(((Date.now() - m.startTime) / 1000).toFixed(1));
+        markSecretLearned('friends10', { sec });
         ReminderKit.playSound('celebrate', soundOn);
         renderMatchGamePanel(`🏆 全部配对成功！用时 ${sec} 秒，第 1 招徽章已点亮！`);
       } else {

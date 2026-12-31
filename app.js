@@ -128,6 +128,9 @@
   }
   const arithHelpDialogEl = $('#arith-help-dialog');
   attachLightDismissFallback(arithHelpDialogEl);
+  if (arithHelpDialogEl) {
+    arithHelpDialogEl.addEventListener('close', () => flushArithCoachDwell());
+  }
 
   // 手机端「秘籍 / 太空舱」分区切换（零长滚，一眼聚焦当前卡片）
   $$('#learn-mobile-tabs [data-learn-pane]').forEach((btn) => {
@@ -628,7 +631,7 @@
   }
 
   function setDiagPane(paneKey = 'overview') {
-    const valid = ['overview', 'heatmap', 'adaptive'];
+    const valid = ['overview', 'speed', 'heatmap', 'adaptive'];
     const p = valid.includes(paneKey) ? paneKey : 'overview';
     const box = $('#diag-container');
     if (box) box.dataset.diagPane = p;
@@ -1704,13 +1707,28 @@
         totalAtt += s.attempts || 0;
         totalCorr += s.correct || 0;
       }
+      const diagSnap = lastDiagnosisReport || buildLocalDiagnosisFallback();
+      const tsa = diagSnap.type_speed_analysis || {};
+      const qd = tsa.quadrants || {};
       const res = await ApiClient.fetchAiWeeklyAdvice({
         child_name: state.childName || '小朋友',
         total_attempts: totalAtt,
         accuracy_pct: totalAtt > 0 ? Math.round((totalCorr / totalAtt) * 100) : null,
         weak_facts: weakFacts,
-        comp_stats: state.compStats || {},
+        comp_stats: diagSnap.comp_overview || state.compStats || {},
         streak_days: MathEngine.getStreakDays(state),
+        slowest_types: (tsa.slowest_top5 || []).slice(0, 5).map((x) => ({
+          name: x.short, domain: x.domain, median_sec: x.median_sec, accuracy_pct: x.accuracy_pct, revealed: x.revealed_count,
+        })),
+        fastest_types: (tsa.fastest_top5 || []).slice(0, 3).map((x) => ({
+          name: x.short, domain: x.domain, median_sec: x.median_sec, accuracy_pct: x.accuracy_pct,
+        })),
+        quadrant_summary: {
+          slow_wrong: (qd.slow_wrong || []).slice(0, 4).map((x) => x.short),
+          fast_wrong: (qd.fast_wrong || []).slice(0, 4).map((x) => x.short),
+          slow_accurate: (qd.slow_accurate || []).slice(0, 4).map((x) => x.short),
+        },
+        behavior_insights: diagSnap.behavior_insights || {},
       });
       if (cancelled) return;
       const focusMeta = ExamEngine.MODULES_META[res.focus_module] || ExamEngine.MODULES_META.space;
@@ -2189,6 +2207,8 @@
       let res;
       if (aiReady) {
         const weakFacts = MathEngine.getWeakAndSlowFacts(state).slice(0, 8).map((w) => w.id);
+        const diagSnap = lastDiagnosisReport || buildLocalDiagnosisFallback();
+        const tsa = diagSnap.type_speed_analysis || {};
         res = await ApiClient.askParentCopilot({
           message: (message || '').trim(),
           template_id: templateId || '',
@@ -2198,7 +2218,9 @@
             grade: '一年级',
             last_stage: state.lastStage || 'carry20',
             weak_facts: weakFacts,
-            comp_stats: state.compStats || {},
+            comp_stats: diagSnap.comp_overview || state.compStats || {},
+            slowest_types: (tsa.slowest_top5 || []).slice(0, 5).map((x) => `${x.short}(${x.median_sec}s/${x.accuracy_pct}%)`),
+            most_wrong_types: (tsa.most_wrong_top5 || []).slice(0, 5).map((x) => `${x.short}(对率${x.accuracy_pct}%)`),
             streak_days: MathEngine.getStreakDays(state),
           },
         });
@@ -2253,7 +2275,7 @@
     }
   }
 
-  function renderCompDiagnosisRadar() {
+  function renderCompDiagnosisRadar(cloudCompOverview = null) {
     const grid = $('#diag-comp-grid');
     if (!grid || !ExamEngine || !ExamEngine.MODULES_META) return;
     const compStats = state.compStats || {};
@@ -2261,13 +2283,16 @@
     grid.innerHTML = keys
       .map((k) => {
         const meta = ExamEngine.MODULES_META[k];
-        const st = compStats[k] || { attempts: 0, correct: 0 };
+        const ov = cloudCompOverview && cloudCompOverview[k] && cloudCompOverview[k].attempts > 0 ? cloudCompOverview[k] : null;
+        const st = ov || compStats[k] || { attempts: 0, correct: 0 };
         const pct = st.attempts > 0 ? Math.round((st.correct / st.attempts) * 100) : null;
         const barW = pct === null ? 0 : pct;
         const tone = pct === null ? 'is-new' : (pct >= 80 ? 'is-good' : (pct >= 60 ? 'is-mid' : 'is-weak'));
         const stuckTotal = (st.stuck2 || 0) + (st.revealed3 || 0);
-        const depthNote = st.attempts > 0 && ((st.hint1 || 0) > 0 || stuckTotal > 0)
-          ? ` · 独立${st.correct} / 点拨懂${st.hint1 || 0}${stuckTotal > 0 ? ` / 需扶助${stuckTotal}` : ''}`
+        const speedNote = ov && ov.median_sec != null ? ` · 中位 ${ov.median_sec}s` : '';
+        const speakNote = ov && ov.speak_rate_pct > 0 ? ` · 读题 ${ov.speak_rate_pct}%` : '';
+        const depthNote = st.attempts > 0
+          ? `${speedNote}${speakNote}${((st.hint1 || 0) > 0 || stuckTotal > 0) ? ` · 独立${st.correct}/点拨${st.hint1 || 0}${st.revealed3 ? `/看答案${st.revealed3}` : ''}` : ''}`
           : '';
         return `
           <div class="diag-comp-item ${tone}">
@@ -2705,7 +2730,41 @@
     shakeTimerId: null,
     hintLevel: 0,
     focusMode: false,
+    // 全链路细粒度埋点 + 「看答案不计入已做题数」状态
+    sessionId: '',
+    coachOpenAt: 0,
+    coachDwellMs: 0,
+    nudgeTriggered: false,
+    opFlipped: false,
+    usedReveal: false,
   };
+
+  function flushArithCoachDwell() {
+    if (quiz.coachOpenAt > 0) {
+      const delta = Math.max(0, Date.now() - quiz.coachOpenAt);
+      quiz.coachDwellMs += Math.min(delta, 300000);
+      quiz.coachOpenAt = 0;
+    }
+  }
+
+  function buildReplacementQuizProblem(origProb, stageKey) {
+    const effStage = (stageKey === 'daily' || stageKey === 'adaptive' || stageKey === 'weak')
+      ? (state.lastStage && MathEngine.STAGE_META[state.lastStage] ? state.lastStage : 'carry20')
+      : (MathEngine.STAGE_META[stageKey] ? stageKey : 'carry20');
+    const cands = MathEngine.generateProblems(effStage, 8, { boostWeak: false }, state) || [];
+    const remainingIds = new Set(quiz.problems.slice(quiz.idx).map((it) => it && it.id));
+    let picked = cands.find((c) => c && c.id !== origProb.id && !remainingIds.has(c.id))
+      || cands.find((c) => c && c.id !== origProb.id)
+      || cands[0];
+    if (!picked) return null;
+    return {
+      ...picked,
+      index: quiz.idx + 1,
+      analysis: picked.analysis || MathEngine.analyzeProblem(picked),
+      isFollowup: true,
+      reasonLabel: '🔄 换一道同款新题（本题计入进度）',
+    };
+  }
 
   const PRAISE_GOLD_FAST = [
     '🚀 闪电纯金星！又快又稳！',
@@ -2997,6 +3056,7 @@
 
     quiz.active = true;
     quiz.locked = false;
+    quiz.sessionId = `arith_${Date.now().toString(36)}`;
     quiz.idx = 0;
     quiz.input = '';
     quiz.correctCount = 0;
@@ -3035,10 +3095,15 @@
     quiz.currentWrongInputs = [];
     quiz.firstErrorCode = '';
     quiz.firstWrongVal = null;
+    quiz.coachOpenAt = 0;
+    quiz.coachDwellMs = 0;
+    quiz.nudgeTriggered = false;
+    quiz.usedReveal = false;
 
     // 变号微提醒：当上一题与本题主符号相反时（+ ↔ −），让符号轻跳一下防粗心
     const currMainOp = (p.op === '+' || p.op === '-') ? p.op : '';
     const opFlipped = Boolean(quiz.lastOp && currMainOp && quiz.lastOp !== currMainOp);
+    quiz.opFlipped = opFlipped;
     quiz.lastOp = currMainOp;
 
     const reasonPill = $('#quiz-reason-pill');
@@ -3107,6 +3172,7 @@
     const nudgeMs = (MathEngine.STAGE_NUDGE_MS && MathEngine.STAGE_NUDGE_MS[quiz.stage]) || 8500;
     quiz.nudgeTimerId = setTimeout(() => {
       if (quiz.active && !quiz.locked && quiz.hintLevel === 0 && hintBtn) {
+        quiz.nudgeTriggered = true;
         hintBtn.classList.add('is-nudge');
       }
     }, nudgeMs);
@@ -3290,7 +3356,8 @@
       if (rung.isReveal) {
         magicEl.hidden = false;
         magicEl.className = 'coach-magic-banner is-reveal';
-        magicEl.textContent = `✨ 没关系，看懂就超棒！回去亲手按出 ${rung.revealVal}，马上再练 1 道超像的～`;
+        const totalQ = quiz.problems.length || 10;
+        magicEl.textContent = `✨ 看懂答案啦！回去亲手按出 ${rung.revealVal} 记住它（本题看了答案不算在 ${totalQ} 题里，马上换 1 道新题让你自己赢星星！）`;
       } else {
         magicEl.hidden = true;
       }
@@ -3341,7 +3408,7 @@
         escBtn.textContent = '🤔 还是不会，再帮我一下';
         escBtn.className = 'btn btn-sm coach-escalate-btn is-tier1';
       } else if (quiz.hintLevel < 3) {
-        escBtn.textContent = '👀 还是不会，告诉我答案吧';
+        escBtn.textContent = '👀 还是不会，直接看答案';
         escBtn.className = 'btn btn-sm coach-escalate-btn is-tier2';
       } else if (arithCoachRungIdx === rungs.length - 1) {
         escBtn.textContent = '↺ 回去看第 1 步动画';
@@ -3367,6 +3434,7 @@
       ReminderKit.playSound('match', state.soundEnabled);
     } else if (quiz.hintLevel < 3) {
       quiz.hintLevel = 3;
+      quiz.usedReveal = true;
       arithCoachRungIdx = 2;
       ReminderKit.playSound('tap', state.soundEnabled);
     } else {
@@ -3381,6 +3449,7 @@
     if (!p) return;
     $('#btn-quiz-hint')?.classList.remove('is-nudge');
     quiz.hintLevel = forceLevel ? Math.max(quiz.hintLevel, forceLevel) : Math.max(quiz.hintLevel, 1);
+    if (quiz.hintLevel >= 3) quiz.usedReveal = true;
 
     // 永远保持旧内联提示框隐藏，改用纯净「三级温柔扶梯」独立动画弹窗，绝不挤压算式与数字键盘！
     const hintBox = $('#quiz-hint-box');
@@ -3404,6 +3473,7 @@
 
       const dlg = $('#arith-help-dialog');
       if (dlg && !dlg.open) {
+        quiz.coachOpenAt = Date.now();
         dlg.showModal();
       }
       renderArithRung();
@@ -3415,6 +3485,7 @@
     const p = quiz.problems[quiz.idx];
     if (!p || rawVal === '' || rawVal === null || rawVal === undefined) return;
 
+    flushArithCoachDwell();
     const elapsedMs = Date.now() - quiz.qStartTime;
     const fb = $('#quiz-feedback');
     const isCompare = p.kind === 'compare';
@@ -3431,8 +3502,100 @@
         renderQuizPrompt(String(rawVal), false, false);
       }
 
-      const isFirstTry = !quiz.wrongIds.includes(p.id);
+      const revealed = Boolean(quiz.usedReveal || quiz.hintLevel >= 3);
+      const isFirstTry = !quiz.wrongIds.includes(p.id) && !revealed;
       const isGold = isFirstTry && quiz.hintLevel === 0;
+      const inputMode = isCompare ? 'compare' : (isVerticalActiveFor(p) ? 'vert' : 'horiz');
+      const vertMarkUsed = Boolean(inputMode === 'vert' && (quiz.vert.carryOn || quiz.vert.borrowOn));
+      const coachDwellMs = Math.max(0, quiz.coachDwellMs || 0);
+
+      // 每题如实记录 1 次本地与云端学情（看答案也会如实标为薄弱，但不计入今日完成数与本轮进度）
+      MathEngine.recordAnswer(
+        state,
+        p.id,
+        isFirstTry,
+        elapsedMs,
+        {
+          a: p.a,
+          b: p.b,
+          op: p.op,
+          ans: p.ans,
+          kind: p.kind || 'normal',
+          stage: quiz.stage || 'carry20',
+          firstKeyMs: quiz.firstKeyMs || elapsedMs,
+          coachDwellMs,
+          backspaceCount: quiz.backspaceCount,
+          hintLevel: quiz.hintLevel,
+          nudgeTriggered: quiz.nudgeTriggered,
+          opFlipped: quiz.opFlipped,
+          inputMode,
+          vertMarkUsed,
+          revealedAnswer: revealed,
+          wrongInputs: quiz.currentWrongInputs,
+          source: quiz.isRevenge ? 'revenge' : 'online',
+          qIndex: quiz.idx + 1,
+          errorCode: isFirstTry ? '' : quiz.firstErrorCode,
+          wrongVal: isFirstTry ? null : quiz.firstWrongVal,
+        }
+      );
+
+      const activeStudent = ApiClient && ApiClient.getActiveStudent();
+      if (activeStudent) {
+        ApiClient.logAttempt(activeStudent.id, {
+          fact_id: p.id,
+          a: p.a,
+          b: p.b,
+          op: p.op,
+          ans: p.ans,
+          kind: p.kind || 'normal',
+          stage: quiz.stage || 'carry20',
+          is_correct: isFirstTry,
+          first_key_ms: Math.min(180000, quiz.firstKeyMs || elapsedMs),
+          total_ms: Math.min(300000, elapsedMs),
+          coach_dwell_ms: Math.min(300000, coachDwellMs),
+          backspace_count: quiz.backspaceCount,
+          hint_level: quiz.hintLevel,
+          nudge_triggered: Boolean(quiz.nudgeTriggered),
+          op_flipped: Boolean(quiz.opFlipped),
+          input_mode: inputMode,
+          vert_mark_used: vertMarkUsed,
+          revealed_answer: revealed,
+          session_id: quiz.sessionId,
+          q_index: quiz.idx + 1,
+          wrong_inputs: quiz.currentWrongInputs,
+          source: quiz.isRevenge ? 'revenge' : 'online',
+          date_str: MathEngine.getTodayStr(),
+        }).catch(() => {});
+      }
+      updateHeaderStats();
+      renderHeatmap();
+
+      // 直接看答案的题：不计入本轮 10 题进度、不加星星、不推进题号，自动换一道同款新题补上！
+      if (revealed) {
+        quiz.combo = 0;
+        if (!quiz.revengeQueue.some((item) => item.id === p.id)) {
+          quiz.revengeQueue.push(p);
+        }
+        updateComboUI();
+        renderQuizStars();
+        const totalQ = quiz.problems.length || 10;
+        fb.className = 'quiz-feedback is-good';
+        fb.textContent = `👀 巩固好啦！这题看过答案不算在 ${totalQ} 题里（进度保持 ${quiz.idx}/${totalQ}），换一道新题拿下它！`;
+        ReminderKit.playSound('match', state.soundEnabled);
+
+        setTimeout(() => {
+          const fresh = buildReplacementQuizProblem(p, quiz.stage);
+          if (fresh) {
+            quiz.problems[quiz.idx] = fresh;
+          } else if (quiz.problems.length - quiz.idx > 1) {
+            const [moved] = quiz.problems.splice(quiz.idx, 1);
+            quiz.problems.push(moved);
+          }
+          showCurrentQuizQuestion();
+        }, 1050);
+        return;
+      }
+
       if (isFirstTry) {
         quiz.correctCount += 1;
         $('#quiz-correct-text').textContent = String(quiz.correctCount);
@@ -3470,40 +3633,7 @@
       renderQuizStars();
       syncQuizQuestChest(true);
 
-      // 每题只记录 1 次本地统计（修复此前错一次+改对计两次的统计误差）
-      MathEngine.recordAnswer(
-        state,
-        p.id,
-        isFirstTry,
-        elapsedMs,
-        isFirstTry ? null : { errorCode: quiz.firstErrorCode, wrongVal: quiz.firstWrongVal, ans: p.ans }
-      );
-
-      const activeStudent = ApiClient && ApiClient.getActiveStudent();
-      if (activeStudent) {
-        ApiClient.logAttempt(activeStudent.id, {
-          fact_id: p.id,
-          a: p.a,
-          b: p.b,
-          op: p.op,
-          ans: p.ans,
-          kind: p.kind || 'normal',
-          stage: quiz.stage || 'carry20',
-          is_correct: isFirstTry,
-          first_key_ms: quiz.firstKeyMs || elapsedMs,
-          total_ms: elapsedMs,
-          backspace_count: quiz.backspaceCount,
-          hint_level: quiz.hintLevel,
-          wrong_inputs: quiz.currentWrongInputs,
-          source: quiz.isRevenge ? 'revenge' : 'online',
-          date_str: MathEngine.getTodayStr(),
-        }).catch(() => {});
-      }
-      updateHeaderStats();
-      renderHeatmap();
-
-      // 保持每轮严格固定题量（如 10 题），不再静默往队列里插加塞题导致“越做越多像无限循环”
-      const sec = (elapsedMs / 1000).toFixed(1);
+      const netSec = (Math.max(350, elapsedMs - coachDwellMs) / 1000).toFixed(1);
       const isComboMilestone = isGold && (quiz.combo === 3 || quiz.combo === 5 || quiz.combo === 8);
       let praise = '';
       if (p.isWarmup) {
@@ -3511,13 +3641,13 @@
       } else if (isComboMilestone) {
         praise = `🔥 ${quiz.combo} 连击达成！小飞船全速冲刺！`;
       } else if (isGold) {
-        const pool = elapsedMs <= 3200 ? PRAISE_GOLD_FAST : PRAISE_GOLD;
+        const pool = Math.max(350, elapsedMs - coachDwellMs) <= 3200 ? PRAISE_GOLD_FAST : PRAISE_GOLD;
         praise = pool[Math.floor(Math.random() * pool.length)];
       } else {
         praise = PRAISE_SILVER[Math.floor(Math.random() * PRAISE_SILVER.length)];
       }
       fb.className = 'quiz-feedback is-good';
-      fb.textContent = state.showQuizTimer ? `${praise}（${sec}秒）` : praise;
+      fb.textContent = state.showQuizTimer ? `${praise}（${netSec}秒）` : praise;
       triggerStarBurst(isComboMilestone);
       if (isComboMilestone) {
         ReminderKit.playSound('combo', state.soundEnabled);
@@ -3891,7 +4021,70 @@
     renderHeatmap();
   }
 
-  /* ==================== 视图 4：云端学情诊断 & 举一反三 ==================== */
+  /* ==================== 视图 4：云端学情诊断 & 快慢题型分析 & 举一反三 ==================== */
+
+  let lastDiagnosisReport = null;
+  let diagSpeedDomain = 'all'; // 'all' | 'arith' | 'comp'
+  let diagCompModFilter = 'all'; // 'all' | 'num' | 'space' | 'logic' | 'apply'
+  let diagNotableTab = 'arith'; // 'arith' | 'comp'
+
+  const LOCAL_COMP_KIND_NAMES = {
+    clockRead: ['num', '认识钟表'], abacusOrSticks: ['num', '计数器写数'], calcReason: ['num', '算理图解'],
+    numberLineMaster: ['num', '数轴位置'], compareClassify: ['num', '分类比大小'], compareRows: ['num', '一一对应比多少'],
+    maxFillBlank: ['num', '最大能填几'], coinCount: ['num', '元角与找零'],
+    cubeCount: ['space', '3D积木数数'], cubeMissing: ['space', '拼大正方体'], solidCombine: ['space', '立体图形拼组'],
+    grid3x3Tap: ['space', '九宫格方位'], solidFeature: ['space', '立体特征想象'], flatCountPic: ['space', '数平面图形'],
+    solidSeq: ['logic', '图形周期规律'], symbolReplace: ['logic', '图形代换'], intervalGrowth: ['logic', '数列递增规律'],
+    mindLogic: ['logic', '生活逻辑推理'], equalReverse: ['logic', '同样多反推'], scaleWeight: ['logic', '天平轻重推理'],
+    dotPattern: ['logic', '点阵找规律'],
+    bracePict: ['apply', '大括号列式'], onePicThreeEq: ['apply', '一图三式'], strategyPick: ['apply', '图文选算式'],
+    linearPosStory: ['apply', '位置移位应用'], queueStory: ['apply', '排队问题'], cubeWordSub: ['apply', '积木减法应用'],
+    storyReverseOrMove: ['apply', '求原来/移多补少'],
+  };
+
+  const LOCAL_SUB_SKILL_META = {
+    make10_friends: ['make10', '凑十好朋友'], within10_add: ['within10', '10以内加法'], within10_sub: ['within10', '10以内减法'],
+    carry_9: ['carry20', '9加几'], carry_8: ['carry20', '8加几'], carry_7: ['carry20', '7加几'], carry_6: ['carry20', '6加几'],
+    borrow_20: ['borrow20', '20以内退位减'], unknown_add: ['unknown20', '填空求加数'], unknown_sub_right: ['unknown20', '填空求减数'],
+    unknown_sub_left: ['unknown20', '填空求被减数'], chain_add: ['chain20', '20以内连加'], chain_sub: ['chain20', '20以内连减'],
+    chain_mix: ['chain20', '加减混合连算'], compare_20: ['compare20', '算式比大小'], within100_1d: ['within100_1d', '两位±一位进退'],
+    within100_basic: ['within100_basic', '100以内基础'], carry_100: ['carry100', '两位数进位加'], borrow_100: ['borrow100', '两位数退位减'],
+  };
+
+  function calcMedian(arr) {
+    if (!arr || !arr.length) return null;
+    const s = arr.slice().sort((a, b) => a - b);
+    const m = Math.floor(s.length / 2);
+    return s.length % 2 === 1 ? s[m] : (s[m - 1] + s[m]) / 2;
+  }
+
+  function inferLocalSubSkill(log) {
+    const kind = log.kind || 'normal';
+    const a = Number(log.a || 0);
+    const b = Number(log.b || 0);
+    const op = String(log.op || '+');
+    if (kind === 'unknown-add-right' || kind === 'unknown-add-left') return 'unknown_add';
+    if (kind === 'unknown-sub-right') return 'unknown_sub_right';
+    if (kind === 'unknown-sub-left') return 'unknown_sub_left';
+    if (kind === 'chain') {
+      if (op === '++') return 'chain_add';
+      if (op === '--') return 'chain_sub';
+      return 'chain_mix';
+    }
+    if (kind === 'compare' || op === 'cmp') return 'compare_20';
+    if (kind === 'make10-blank' || (op === '-' && a === 10)) return 'make10_friends';
+    if (op === '+' && a + b <= 10) return 'within10_add';
+    if (op === '-' && a <= 10) return 'within10_sub';
+    if (op === '+' && a < 10 && b < 10 && a + b > 10) {
+      const big = Math.max(a, b);
+      return big === 9 ? 'carry_9' : (big === 8 ? 'carry_8' : (big === 7 ? 'carry_7' : 'carry_6'));
+    }
+    if (op === '-' && a > 10 && b < 10 && a - b < 10) return 'borrow_20';
+    if ((op === '+' && a >= 10 && b < 10 && (a % 10) + b >= 10) || (op === '-' && a >= 20 && b < 10 && (a % 10) < b)) return 'within100_1d';
+    if (op === '+' && (a >= 10 || b >= 10)) return (a % 10) + (b % 10) >= 10 ? 'carry_100' : 'within100_basic';
+    if (op === '-' && a >= 20) return (a % 10) < (b % 10) ? 'borrow_100' : 'within100_basic';
+    return op === '+' ? 'within10_add' : 'within10_sub';
+  }
 
   function buildLocalDiagnosisFallback() {
     const weakList = MathEngine.getWeakAndSlowFacts(state);
@@ -3902,18 +4095,210 @@
     let masteredBorrow = 0;
 
     for (const f of MathEngine.CORE_CARRY_FACTS) {
-      const st = state.stats[f.id];
-      if (MathEngine.getFactStatus(st) === 'mastered') masteredCarry++;
+      if (MathEngine.getFactStatus(state.stats[f.id]) === 'mastered') masteredCarry++;
     }
     for (const f of MathEngine.CORE_BORROW_FACTS) {
-      const st = state.stats[f.id];
-      if (MathEngine.getFactStatus(st) === 'mastered') masteredBorrow++;
+      if (MathEngine.getFactStatus(state.stats[f.id]) === 'mastered') masteredBorrow++;
     }
     for (const st of Object.values(state.stats || {})) {
       totalAttempts += st.attempts || 0;
       totalCorrect += st.correct || 0;
       totalMs += st.totalMs || 0;
     }
+
+    const arithLogs = Array.isArray(state.localAttemptLogs) ? state.localAttemptLogs.slice().reverse() : [];
+    const compLogs = Array.isArray(state.localCompLogs) ? state.localCompLogs.slice().reverse() : [];
+
+    // 聚合本地口算与综合细粒度日志
+    const buckets = {};
+    const arithNetSecs = [];
+    const arithThinkSecs = [];
+    const arithEditSecs = [];
+    const arithCoachSecs = [];
+    const compNetSecs = [];
+    const compThinkSecs = [];
+    const compCoachSecs = [];
+    let arithRev = 0;
+    let compRev = 0;
+    let compOk = 0;
+    let distractCnt = 0;
+    const recentNotable = [];
+    const compRecentNotable = [];
+    const readDep = { withSpeak: { cnt: 0, ok: 0 }, withoutSpeak: { cnt: 0, ok: 0 } };
+    const followup = { cnt: 0, ok: 0 };
+    const revenge = { cnt: 0, ok: 0 };
+    const opFlip = { flipped: { cnt: 0, ok: 0, secs: [] }, same: { cnt: 0, ok: 0, secs: [] } };
+    const vert = { marked: { cnt: 0, ok: 0 }, unmarked: { cnt: 0, ok: 0 } };
+    const fatigue = { early: { cnt: 0, ok: 0, secs: [] }, mid: { cnt: 0, ok: 0, secs: [] }, late: { cnt: 0, ok: 0, secs: [] } };
+
+    const trendMap = {};
+    const nowD = new Date();
+    for (let off = 13; off >= 0; off--) {
+      const d = new Date(nowD);
+      d.setDate(nowD.getDate() - off);
+      const k = MathEngine.getTodayStr(d);
+      trendMap[k] = { date_str: k, label: `${d.getMonth() + 1}/${d.getDate()}`, aCnt: 0, aOk: 0, aSecs: [], cCnt: 0, cOk: 0, cSecs: [] };
+    }
+
+    for (const log of arithLogs) {
+      const coachMs = Number(log.coach_dwell_ms || 0);
+      const totMs = Number(log.total_ms || 0);
+      const rawNet = coachMs > 0 && totMs > coachMs ? (totMs - coachMs) : totMs;
+      const distract = rawNet > 30000;
+      if (distract) distractCnt++;
+      const netS = Math.max(0.35, rawNet / 1000);
+      const firstS = Math.max(0.35, Number(log.first_key_ms || rawNet) / 1000);
+      const rev = Boolean(log.revealed_answer || Number(log.hint_level || 0) >= 3);
+      const ok = Boolean(log.is_correct && !rev);
+      if (rev) arithRev++;
+      if (!distract && totMs > 0) {
+        arithNetSecs.push(netS);
+        arithThinkSecs.push(Math.min(firstS, netS));
+        arithEditSecs.push(Math.max(0, netS - Math.min(firstS, netS)));
+        if (coachMs > 0) arithCoachSecs.push(coachMs / 1000);
+      }
+
+      const sk = inferLocalSubSkill(log);
+      const [stg, shortName] = LOCAL_SUB_SKILL_META[sk] || ['carry20', sk];
+      if (!buckets[`arith:${sk}`]) {
+        buckets[`arith:${sk}`] = { id: sk, domain: 'arith', module: 'arith', name: shortName, short: shortName, stage_or_kind: stg, attempts: 0, correct: 0, wrong: 0, revealed: 0, hintCnt: 0, netSecs: [], firstSecs: [] };
+      }
+      const b = buckets[`arith:${sk}`];
+      b.attempts += 1;
+      if (ok) b.correct += 1; else b.wrong += 1;
+      if (rev) b.revealed += 1;
+      if (Number(log.hint_level || 0) > 0) b.hintCnt += 1;
+      if (!distract && totMs > 0) { b.netSecs.push(netS); b.firstSecs.push(firstS); }
+
+      if (log.source === 'revenge') { revenge.cnt += 1; if (ok) revenge.ok += 1; }
+      if (!distract && (log.op === '+' || log.op === '-') && (log.kind || 'normal') === 'normal') {
+        const ob = opFlip[log.op_flipped ? 'flipped' : 'same'];
+        ob.cnt += 1; if (ok) ob.ok += 1; if (totMs > 0) ob.secs.push(netS);
+      }
+      if (log.input_mode === 'vert') {
+        const vb = vert[log.vert_mark_used ? 'marked' : 'unmarked'];
+        vb.cnt += 1; if (ok) vb.ok += 1;
+      }
+      if (!distract && Number(log.q_index || 0) > 0) {
+        const fk = log.q_index <= 3 ? 'early' : (log.q_index <= 7 ? 'mid' : 'late');
+        fatigue[fk].cnt += 1; if (ok) fatigue[fk].ok += 1; if (totMs > 0) fatigue[fk].secs.push(netS);
+      }
+      if (log.created_at) {
+        const dk = MathEngine.getTodayStr(new Date(log.created_at * 1000));
+        if (trendMap[dk]) {
+          trendMap[dk].aCnt += 1; if (ok) trendMap[dk].aOk += 1; if (!distract && totMs > 0) trendMap[dk].aSecs.push(netS);
+        }
+      }
+      if ((!ok || rev || rawNet > 4000 || Number(log.hint_level || 0) > 0) && recentNotable.length < 16) {
+        recentNotable.push({
+          fact_id: log.fact_id, ans: log.ans, kind: log.kind, is_correct: ok, revealed_answer: rev,
+          first_sec: Number(firstS.toFixed(1)), total_sec: Number((totMs / 1000).toFixed(1)),
+          net_sec: Number(netS.toFixed(1)), coach_sec: Number((coachMs / 1000).toFixed(1)),
+          backspace_count: Number(log.backspace_count || 0), hint_level: Number(log.hint_level || 0),
+          wrong_inputs: log.wrong_inputs || [], created_at: log.created_at || 0,
+        });
+      }
+    }
+
+    const compOverview = {
+      num: { module: 'num', name: '数感与钟表', icon: '🕒', attempts: 0, correct: 0, hint1: 0, stuck2: 0, revealed3: 0, speakCnt: 0, secs: [] },
+      space: { module: 'space', name: '图形与空间', icon: '🧱', attempts: 0, correct: 0, hint1: 0, stuck2: 0, revealed3: 0, speakCnt: 0, secs: [] },
+      logic: { module: 'logic', name: '规律与推理', icon: '🔎', attempts: 0, correct: 0, hint1: 0, stuck2: 0, revealed3: 0, speakCnt: 0, secs: [] },
+      apply: { module: 'apply', name: '图式与应用', icon: '📖', attempts: 0, correct: 0, hint1: 0, stuck2: 0, revealed3: 0, speakCnt: 0, secs: [] },
+    };
+
+    for (const clog of compLogs) {
+      const mod = clog.module || 'space';
+      const kk = clog.kind_key || 'cubeCount';
+      const [mDef, kShort] = LOCAL_COMP_KIND_NAMES[kk] || [mod, kk];
+      const coachMs = Number(clog.coach_dwell_ms || 0);
+      const totMs = Number(clog.total_ms || 0);
+      const rawNet = coachMs > 0 && totMs > coachMs ? (totMs - coachMs) : totMs;
+      const distract = rawNet > 90000;
+      if (distract) distractCnt++;
+      const netS = Math.max(0.5, rawNet / 1000);
+      const firstS = Math.max(0.5, Number(clog.first_action_ms || rawNet) / 1000);
+      const rev = Boolean(clog.revealed_answer || Number(clog.help_tier || 0) >= 3);
+      const ok = Boolean(clog.is_correct && !rev);
+      const usedSpk = Number(clog.speak_count || 0) > 0 || Boolean(clog.auto_speak);
+      if (ok) compOk++;
+      if (rev) compRev++;
+      if (!distract && totMs > 0) {
+        compNetSecs.push(netS);
+        compThinkSecs.push(Math.min(firstS, netS));
+        if (coachMs > 0) compCoachSecs.push(coachMs / 1000);
+      }
+
+      if (compOverview[mod]) {
+        const mb = compOverview[mod];
+        mb.attempts += 1;
+        if (ok) mb.correct += 1;
+        else if (rev) mb.revealed3 += 1;
+        else if (Number(clog.help_tier) === 2) mb.stuck2 += 1;
+        else if (Number(clog.help_tier) === 1) mb.hint1 += 1;
+        if (usedSpk) mb.speakCnt += 1;
+        if (!distract && totMs > 0) mb.secs.push(netS);
+      }
+
+      if (!buckets[`comp:${kk}`]) {
+        buckets[`comp:${kk}`] = { id: kk, domain: 'comp', module: mDef, name: kShort, short: kShort, stage_or_kind: kk, attempts: 0, correct: 0, wrong: 0, revealed: 0, hintCnt: 0, speakCnt: 0, netSecs: [], firstSecs: [] };
+      }
+      const kb = buckets[`comp:${kk}`];
+      kb.attempts += 1;
+      if (ok) kb.correct += 1; else kb.wrong += 1;
+      if (rev) kb.revealed += 1;
+      if (Number(clog.help_tier || 0) > 0) kb.hintCnt += 1;
+      if (usedSpk) kb.speakCnt += 1;
+      if (!distract && totMs > 0) { kb.netSecs.push(netS); kb.firstSecs.push(firstS); }
+
+      const rb = readDep[usedSpk ? 'withSpeak' : 'withoutSpeak'];
+      rb.cnt += 1; if (ok) rb.ok += 1;
+      if (clog.is_followup) { followup.cnt += 1; if (ok) followup.ok += 1; }
+
+      if (clog.created_at) {
+        const dk = MathEngine.getTodayStr(new Date(clog.created_at * 1000));
+        if (trendMap[dk]) {
+          trendMap[dk].cCnt += 1; if (ok) trendMap[dk].cOk += 1; if (!distract && totMs > 0) trendMap[dk].cSecs.push(netS);
+        }
+      }
+      if ((!ok || rev || rawNet > 14000 || Number(clog.help_tier || 0) > 0) && compRecentNotable.length < 16) {
+        compRecentNotable.push({
+          kind_key: kk, kind_name: kShort, module: mod, difficulty: clog.difficulty || 'standard',
+          is_correct: ok, revealed_answer: rev, help_tier: Number(clog.help_tier || 0),
+          proactive_help: Boolean(clog.proactive_help), first_sec: Number(firstS.toFixed(1)),
+          net_sec: Number(netS.toFixed(1)), coach_sec: Number((coachMs / 1000).toFixed(1)),
+          speak_count: Number(clog.speak_count || 0), wrong_labels: clog.wrong_labels || [],
+          created_at: clog.created_at || 0,
+        });
+      }
+    }
+
+    const typeItems = Object.values(buckets).map((b) => {
+      const bench = b.domain === 'arith' ? 3.8 : 12.0;
+      const med = calcMedian(b.netSecs);
+      const acc = Math.round((b.correct / b.attempts) * 100);
+      const fast = med != null && med <= bench;
+      const quad = fast && acc >= 80 ? 'fast_accurate' : (!fast && acc >= 80 ? 'slow_accurate' : (fast ? 'fast_wrong' : 'slow_wrong'));
+      return {
+        id: b.id, domain: b.domain, module: b.module, name: b.name, short: b.short, stage_or_kind: b.stage_or_kind,
+        attempts: b.attempts, correct: b.correct, wrong: b.wrong, accuracy_pct: acc,
+        median_sec: med != null ? Number(med.toFixed(1)) : null, bench_sec: bench,
+        speed_ratio: med != null ? Number((med / bench).toFixed(2)) : 1,
+        revealed_count: b.revealed, hint_rate_pct: Math.round((b.hintCnt / b.attempts) * 100),
+        speak_rate_pct: b.domain === 'comp' ? Math.round(((b.speakCnt || 0) / b.attempts) * 100) : null,
+        quadrant: quad,
+      };
+    });
+    const timed = typeItems.filter((x) => x.median_sec != null);
+    const quadrants = { fast_accurate: [], slow_accurate: [], fast_wrong: [], slow_wrong: [] };
+    typeItems.forEach((it) => quadrants[it.quadrant].push(it));
+
+    Object.values(compOverview).forEach((m) => {
+      const med = calcMedian(m.secs);
+      m.median_sec = med != null ? Number(med.toFixed(1)) : null;
+      m.accuracy_pct = m.attempts ? Math.round((m.correct / m.attempts) * 100) : null;
+      m.speak_rate_pct = m.attempts ? Math.round((m.speakCnt / m.attempts) * 100) : 0;
+    });
 
     // 本地模式下也基于 localErrorLogs 汇总 5 大经典错因
     const errCounts = {};
@@ -3945,9 +4330,16 @@
       }))
       .sort((a, b) => b.count - a.count);
 
-    const insights = totalAttempts === 0
-      ? ['开启上方「家庭同步码」或直接做完 1 组 10 题后，这里会自动呈现 5 维错因归因与双热力图进度！']
-      : [`本地已记录 ${totalAttempts} 次作答，发现 ${weakList.length} 道需加强题。开启云同步后可在平板与电脑之间实时同步学情与举一反三题单！`];
+    const medNet = calcMedian(arithNetSecs);
+    const compMedNet = calcMedian(compNetSecs);
+    const insights = (totalAttempts === 0 && compLogs.length === 0)
+      ? ['开启上方「家庭同步码」或直接做完 1 组 10 题口算 / 5 题综合后，这里会自动呈现快慢题型排行、四象限诊断与 5 维错因归因！']
+      : [`本地已记录口算 ${totalAttempts} 题、综合 ${compLogs.length} 题，发现 ${weakList.length} 道口算待加强题。点上方「⚡ 快慢与题型」可看四象限与最慢题型排行！`];
+
+    const pack = (b) => {
+      const m = calcMedian(b.secs || []);
+      return { count: b.cnt, acc_pct: b.cnt ? Math.round((b.ok / b.cnt) * 100) : null, median_sec: m != null ? Number(m.toFixed(1)) : null };
+    };
 
     return {
       summary: {
@@ -3955,6 +4347,12 @@
         accuracy_pct: totalAttempts ? Math.round((totalCorrect / totalAttempts) * 100) : 0,
         fast_independent_pct: 0,
         avg_first_sec: totalAttempts ? Number((totalMs / totalAttempts / 1000).toFixed(1)) : 0,
+        median_net_sec: medNet != null ? Number(medNet.toFixed(1)) : (totalAttempts ? Number((totalMs / totalAttempts / 1000).toFixed(1)) : 0),
+        revealed_count: arithRev,
+        comp_total_attempts: compLogs.length,
+        comp_accuracy_pct: compLogs.length ? Math.round((compOk / compLogs.length) * 100) : 0,
+        comp_median_net_sec: compMedNet != null ? Number(compMedNet.toFixed(1)) : 0,
+        comp_revealed_count: compRev,
         mastered_carry_count: masteredCarry,
         total_carry_count: 36,
         mastered_borrow_count: masteredBorrow,
@@ -3964,12 +4362,352 @@
       insights,
       error_patterns: errorPatterns,
       skills: [],
-      recent_notable: [],
+      recent_notable: recentNotable,
+      comp_overview: compOverview,
+      comp_kinds: typeItems.filter((x) => x.domain === 'comp').sort((a, b) => a.accuracy_pct - b.accuracy_pct),
+      comp_recent_notable: compRecentNotable,
+      type_speed_analysis: {
+        items: typeItems,
+        quadrants,
+        slowest_top5: timed.slice().sort((a, b) => b.speed_ratio - a.speed_ratio).slice(0, 5),
+        fastest_top5: timed.filter((x) => x.accuracy_pct >= 70).sort((a, b) => a.speed_ratio - b.speed_ratio).slice(0, 5),
+        most_wrong_top5: typeItems.filter((x) => x.wrong > 0).sort((a, b) => a.accuracy_pct - b.accuracy_pct).slice(0, 5),
+        benchmarks: { arith_sec: 3.8, comp_sec: 12.0 },
+      },
+      trends_14d: Object.values(trendMap).map((td) => {
+        const am = calcMedian(td.aSecs);
+        const cm = calcMedian(td.cSecs);
+        return {
+          date_str: td.date_str, label: td.label,
+          arith_count: td.aCnt, arith_acc_pct: td.aCnt ? Math.round((td.aOk / td.aCnt) * 100) : null, arith_median_sec: am != null ? Number(am.toFixed(1)) : null,
+          comp_count: td.cCnt, comp_acc_pct: td.cCnt ? Math.round((td.cOk / td.cCnt) * 100) : null, comp_median_sec: cm != null ? Number(cm.toFixed(1)) : null,
+        };
+      }),
+      behavior_insights: {
+        time_breakdown: {
+          arith_think_sec: calcMedian(arithThinkSecs) != null ? Number(calcMedian(arithThinkSecs).toFixed(1)) : null,
+          arith_edit_sec: calcMedian(arithEditSecs) != null ? Number(calcMedian(arithEditSecs).toFixed(1)) : null,
+          arith_coach_sec: calcMedian(arithCoachSecs) != null ? Number(calcMedian(arithCoachSecs).toFixed(1)) : null,
+          comp_think_sec: calcMedian(compThinkSecs) != null ? Number(calcMedian(compThinkSecs).toFixed(1)) : null,
+          comp_coach_sec: calcMedian(compCoachSecs) != null ? Number(calcMedian(compCoachSecs).toFixed(1)) : null,
+        },
+        reading_dependency: {
+          comp_total: compLogs.length,
+          speak_used_count: readDep.withSpeak.cnt,
+          speak_rate_pct: compLogs.length ? Math.round((readDep.withSpeak.cnt / compLogs.length) * 100) : 0,
+          with_speak_acc_pct: readDep.withSpeak.cnt ? Math.round((readDep.withSpeak.ok / readDep.withSpeak.cnt) * 100) : null,
+          without_speak_acc_pct: readDep.withoutSpeak.cnt ? Math.round((readDep.withoutSpeak.ok / readDep.withoutSpeak.cnt) * 100) : null,
+          note: '',
+        },
+        transfer_mastery: {
+          followup_total: followup.cnt, followup_correct: followup.ok, followup_acc_pct: followup.cnt ? Math.round((followup.ok / followup.cnt) * 100) : null,
+          revenge_total: revenge.cnt, revenge_correct: revenge.ok, revenge_acc_pct: revenge.cnt ? Math.round((revenge.ok / revenge.cnt) * 100) : null,
+        },
+        op_switch_cost: { flipped: pack(opFlip.flipped), same: pack(opFlip.same) },
+        vertical_habits: {
+          marked_count: vert.marked.cnt, marked_acc_pct: vert.marked.cnt ? Math.round((vert.marked.ok / vert.marked.cnt) * 100) : null,
+          unmarked_count: vert.unmarked.cnt, unmarked_acc_pct: vert.unmarked.cnt ? Math.round((vert.unmarked.ok / vert.unmarked.cnt) * 100) : null,
+        },
+        fatigue_curve: { early: pack(fatigue.early), mid: pack(fatigue.mid), late: pack(fatigue.late) },
+        best_time_of_day: { morning: { count: 0 }, afternoon: { count: 0 }, evening: { count: 0 }, best_slot: '' },
+        distraction_count: distractCnt,
+      },
     };
   }
 
+  function renderTrendChart(trends) {
+    const box = $('#diag-trend-chart');
+    if (!box) return;
+    const arr = Array.isArray(trends) ? trends : [];
+    const hasAny = arr.some((d) => (d.arith_count || 0) + (d.comp_count || 0) > 0);
+    if (!hasAny) {
+      box.innerHTML = '<p class="empty-hint">做完 1 组口算或综合题后，这里会自动绘制 14 天每日答题量、正确率与中位速度趋势。</p>';
+      return;
+    }
+    const W = 560;
+    const H = 156;
+    const padL = 28;
+    const padR = 24;
+    const padT = 18;
+    const padB = 26;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+    const maxCnt = Math.max(10, ...arr.map((d) => (d.arith_count || 0) + (d.comp_count || 0)));
+    const stepX = plotW / Math.max(1, arr.length - 1);
+
+    const bars = [];
+    const accPts = [];
+    const labels = [];
+
+    arr.forEach((d, i) => {
+      const x = padL + i * stepX;
+      const tot = (d.arith_count || 0) + (d.comp_count || 0);
+      const bh = Math.round((tot / maxCnt) * plotH);
+      if (tot > 0) {
+        bars.push(`<rect x="${(x - 8).toFixed(1)}" y="${(padT + plotH - bh).toFixed(1)}" width="16" height="${bh}" rx="4" fill="#dbeafe"/>`);
+        bars.push(`<text x="${x.toFixed(1)}" y="${Math.max(12, padT + plotH - bh - 3).toFixed(1)}" text-anchor="middle" fill="#64748b" font-size="9">${tot}</text>`);
+      }
+      const acc = d.arith_acc_pct != null ? d.arith_acc_pct : d.comp_acc_pct;
+      if (acc != null) {
+        const y = padT + plotH - (acc / 100) * plotH;
+        accPts.push([x, y, acc, d.arith_median_sec]);
+      }
+      if (i % 2 === 0 || i === arr.length - 1) {
+        labels.push(`<text x="${x.toFixed(1)}" y="${H - 6}" text-anchor="middle" fill="#64748b" font-size="9.5">${escHtml(d.label)}</text>`);
+      }
+    });
+
+    const accLine = accPts.length >= 2
+      ? `<polyline fill="none" stroke="#10b981" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" points="${accPts.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ')}"/>`
+      : '';
+    const accDots = accPts.map((p) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3.6" fill="#10b981" stroke="#fff" stroke-width="1.4"><title>正确率 ${p[2]}%${p[3] ? ` · 口算中位 ${p[3]}s` : ''}</title></circle>`).join('');
+
+    box.innerHTML = `
+      <svg class="diag-trend-svg" viewBox="0 0 ${W} ${H}" aria-label="近14天练习趋势图">
+        <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="#e2e8f0" stroke-width="1.2"/>
+        <line x1="${padL}" y1="${padT + plotH * 0.2}" x2="${W - padR}" y2="${padT + plotH * 0.2}" stroke="#f1f5f9" stroke-dasharray="3 3"/>
+        <text x="4" y="${padT + plotH * 0.2 + 3}" fill="#94a3b8" font-size="8.5">80%</text>
+        ${bars.join('')}
+        ${accLine}
+        ${accDots}
+        ${labels.join('')}
+      </svg>
+      <div class="diag-trend-legend">
+        <span>🟦 浅蓝柱：每日总作答题数</span>
+        <span>🟢 绿线：当日一次答对率（参考线 80%）</span>
+      </div>
+    `;
+  }
+
+  function renderSpeedAndBehaviorPane(report) {
+    if (!report) return;
+    const tsa = report.type_speed_analysis || { items: [], quadrants: {} };
+    const allItems = Array.isArray(tsa.items) ? tsa.items : [];
+    const filtered = diagSpeedDomain === 'all'
+      ? allItems
+      : allItems.filter((x) => x.domain === diagSpeedDomain);
+
+    const timed = filtered.filter((x) => x.median_sec != null);
+    const slowTop = timed.slice().sort((a, b) => (b.speed_ratio - a.speed_ratio) || (a.accuracy_pct - b.accuracy_pct)).slice(0, 5);
+    const fastTop = timed.filter((x) => x.accuracy_pct >= 70).sort((a, b) => (a.speed_ratio - b.speed_ratio) || (b.accuracy_pct - a.accuracy_pct)).slice(0, 5);
+
+    const renderRankBtn = (it) => {
+      const domTag = it.domain === 'arith' ? '口算' : '综合';
+      const revTxt = it.revealed_count > 0 ? ` · 看答案${it.revealed_count}次` : '';
+      return `
+        <button type="button" class="speed-rank-row" data-jump-domain="${it.domain}" data-jump-mod="${escHtml(it.module)}" data-jump-target="${escHtml(it.stage_or_kind)}">
+          <div class="sr-left">
+            <strong>${escHtml(it.short)}</strong>
+            <small>${domTag} · ${it.attempts} 题${revTxt}</small>
+          </div>
+          <div class="sr-right">
+            <span class="sr-sec">${it.median_sec}s</span>
+            <span class="sr-acc">${it.accuracy_pct}%</span>
+          </div>
+        </button>
+      `;
+    };
+
+    const slowEl = $('#diag-slow-top5');
+    const fastEl = $('#diag-fast-top5');
+    if (slowEl) {
+      slowEl.innerHTML = slowTop.length ? slowTop.map(renderRankBtn).join('') : '<p class="empty-hint">暂无足够计时数据</p>';
+    }
+    if (fastEl) {
+      fastEl.innerHTML = fastTop.length ? fastTop.map(renderRankBtn).join('') : '<p class="empty-hint">暂无足够计时数据</p>';
+    }
+
+    // 四象限渲染
+    const qGrid = $('#diag-quadrant-grid');
+    if (qGrid) {
+      const qDefs = [
+        ['slow_wrong', '🧱 慢且易错（优先重讲）', '先回图解/秘籍，别硬刷', 'is-slow-err'],
+        ['fast_wrong', '🏃 快但易错（粗心抢答）', '慢 1 秒看清符号与关键词', 'is-fast-err'],
+        ['slow_accurate', '🐢 慢但准确（提速重点）', '会算但不熟，练熟练度', 'is-slow-ok'],
+        ['fast_accurate', '⚡ 快且准确（已自动化）', '稳稳保持，偶尔抽查', 'is-fast-ok'],
+      ];
+      qGrid.innerHTML = qDefs.map(([qk, title, sub, cls]) => {
+        const list = filtered.filter((x) => x.quadrant === qk);
+        const chips = list.length
+          ? list.slice(0, 8).map((it) => `
+              <button type="button" class="quad-chip" data-jump-domain="${it.domain}" data-jump-mod="${escHtml(it.module)}" data-jump-target="${escHtml(it.stage_or_kind)}" title="${escHtml(it.advice || it.name)}">
+                ${escHtml(it.short)} <em>${it.median_sec != null ? `${it.median_sec}s` : '--'}·${it.accuracy_pct}%</em>
+              </button>
+            `).join('')
+          : '<span class="empty-hint">暂无题型落在此象限</span>';
+        return `
+          <div class="quad-box ${cls}">
+            <div class="quad-head"><strong>${title}</strong><small>${sub}</small></div>
+            <div class="quad-chips">${chips}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // 综合 28 细分题型成绩单
+    const ckEl = $('#diag-comp-kind-list');
+    if (ckEl) {
+      const ckAll = Array.isArray(report.comp_kinds) ? report.comp_kinds : [];
+      const ckList = diagCompModFilter === 'all' ? ckAll : ckAll.filter((x) => x.module === diagCompModFilter);
+      if (ckList.length > 0) {
+        ckEl.innerHTML = ckList.map((it) => {
+          const tone = it.accuracy_pct >= 80 ? 'is-good' : (it.accuracy_pct >= 60 ? 'is-mid' : 'is-weak');
+          return `
+            <div class="ck-item ${tone}">
+              <div class="ck-head">
+                <strong>${escHtml(it.short)}</strong>
+                <span class="sr-acc">${it.accuracy_pct}% (${it.correct}/${it.attempts})</span>
+              </div>
+              <div class="ck-meta">
+                <span>⏱️ 中位 ${it.median_sec != null ? `${it.median_sec}s` : '--'}</span>
+                <span>🔊 读题 ${it.speak_rate_pct != null ? `${it.speak_rate_pct}%` : '0%'}</span>
+                ${it.revealed_count > 0 ? `<span>👀 看答案 ${it.revealed_count}次</span>` : ''}
+              </div>
+              <div class="ck-foot">
+                <small class="diag-sub-note" style="margin:0">${it.quadrant === 'slow_accurate' ? '会做但偏慢' : (it.quadrant === 'fast_accurate' ? '稳准快' : '建议专练')}</small>
+                <button type="button" class="btn btn-sm btn-secondary" data-jump-domain="comp" data-jump-mod="${escHtml(it.module)}" data-jump-target="${escHtml(it.id)}">🧩 练同款</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      } else {
+        ckEl.innerHTML = '<p class="empty-hint">该模块还没有综合练习记录，做完 1 组即可看到每种题型的耗时与对率。</p>';
+      }
+    }
+
+    // 过程习惯与状态雷达卡
+    const bhEl = $('#diag-behavior-grid');
+    if (bhEl) {
+      const bi = report.behavior_insights || {};
+      const tb = bi.time_breakdown || {};
+      const rd = bi.reading_dependency || {};
+      const tm = bi.transfer_mastery || {};
+      const op = bi.op_switch_cost || {};
+      const vh = bi.vertical_habits || {};
+      const fc = bi.fatigue_curve || {};
+      const tod = bi.best_time_of_day || {};
+      const slotNames = { morning: '上午', afternoon: '下午', evening: '晚间' };
+
+      const cards = [
+        {
+          title: '⏱️ 三段用时拆解（中位数）',
+          val: tb.arith_think_sec != null ? `口算思考 ${tb.arith_think_sec}s · 改写 ${tb.arith_edit_sec || 0}s` : (tb.comp_think_sec != null ? `综合首点 ${tb.comp_think_sec}s` : '待采集'),
+          sub: `${tb.arith_coach_sec ? `口算看提示均停 ${tb.arith_coach_sec}s；` : ''}${tb.comp_coach_sec ? `综合看图解均停 ${tb.comp_coach_sec}s；` : ''}${bi.distraction_count ? `已自动剔除 ${bi.distraction_count} 次走神超长题。` : '已自动扣除看提示停留，纯测真实思考速度。'}`,
+        },
+        {
+          title: '🔊 识字与读题依赖度',
+          val: rd.comp_total ? `综合题 ${rd.speak_rate_pct}% 使用语音读题` : '待采集综合题',
+          sub: rd.note || (rd.with_speak_acc_pct != null && rd.without_speak_acc_pct != null
+            ? `开读题对率 ${rd.with_speak_acc_pct}% vs 自主读题 ${rd.without_speak_acc_pct}%`
+            : '统计孩子是否因识字量影响审题，而非数学不会。'),
+        },
+        {
+          title: '🔁 举一反三迁移真学会率',
+          val: (tm.followup_total || tm.revenge_total)
+            ? `${tm.followup_total ? `同款补题 ${tm.followup_acc_pct}% (${tm.followup_correct}/${tm.followup_total})` : ''}${tm.followup_total && tm.revenge_total ? ' · ' : ''}${tm.revenge_total ? `复仇战 ${tm.revenge_acc_pct}%` : ''}`
+            : '待积累同款/复仇题',
+          sub: '检验看答案或做错后，换一道同款新题时能否真正独立做对。',
+        },
+        {
+          title: '👀 变号切换代价（+ ↔ −）',
+          val: (op.flipped && op.flipped.count)
+            ? `变号对率 ${op.flipped.acc_pct}% (${op.flipped.median_sec || '--'}s)`
+            : '待积累混合口算',
+          sub: (op.flipped && op.flipped.count && op.same && op.same.count)
+            ? `对比同号题 ${op.same.acc_pct}% (${op.same.median_sec || '--'}s)，判断顺手惯性算反的程度。`
+            : '统计上一题与本题加减号切换时，是否容易粗心算反。',
+        },
+        {
+          title: '📝 两位数竖式标点习惯',
+          val: (vh.marked_count || vh.unmarked_count)
+            ? `标点 ${vh.marked_count} 次 (${vh.marked_acc_pct ?? '--'}%) · 未标 ${vh.unmarked_count} 次 (${vh.unmarked_acc_pct ?? '--'}%)`
+            : '待积累两位数竖式',
+          sub: '观察在竖式里主动点亮进位小 1 / 退位点后，正确率是否显著提升。',
+        },
+        {
+          title: '🔋 注意力曲线 & 黄金时段',
+          val: tod.best_slot ? `最佳状态：${slotNames[tod.best_slot] || tod.best_slot}` : '积累更多天自动识别',
+          sub: (fc.early && fc.early.count && fc.late && fc.late.count)
+            ? `前 3 题 ${fc.early.acc_pct}% (${fc.early.median_sec || '--'}s) → 后段 ${fc.late.acc_pct}% (${fc.late.median_sec || '--'}s)，可判断孩子单轮专注上限。`
+            : '对比每轮前 3 题与后段速度/对率，找到最适合孩子的单次题量与时间段。',
+        },
+      ];
+      bhEl.innerHTML = cards.map((c) => `
+        <div class="bh-card">
+          <h4>${c.title}</h4>
+          <div class="bh-val">${escHtml(c.val)}</div>
+          <p class="bh-sub">${escHtml(c.sub)}</p>
+        </div>
+      `).join('');
+    }
+  }
+
+  function renderNotableTables(report) {
+    if (!report) return;
+    const arithWrap = $('#diag-notable-arith-wrap');
+    const compWrap = $('#diag-notable-comp-wrap');
+    if (arithWrap) arithWrap.hidden = diagNotableTab !== 'arith';
+    if (compWrap) compWrap.hidden = diagNotableTab !== 'comp';
+
+    const tbody = $('#diag-notable-tbody');
+    if (tbody) {
+      if (report.recent_notable && report.recent_notable.length > 0) {
+        tbody.innerHTML = report.recent_notable
+          .map((n) => {
+            const resBadge = n.revealed_answer
+              ? '<span class="notable-badge-rev">👀 看答案补题</span>'
+              : (n.is_correct ? '🟡 偏慢/用提示' : '🔴 答错');
+            const wrongs = n.wrong_inputs && n.wrong_inputs.length > 0 ? n.wrong_inputs.join('、') : '—';
+            const hintLabel = n.hint_level === 0 ? '无提示' : `${n.hint_level}级提示`;
+            const netS = n.net_sec != null ? n.net_sec : n.total_sec;
+            const coachPart = n.coach_sec > 0 ? ` / 看提示${n.coach_sec}s` : '';
+            return `
+              <tr>
+                <td><strong>${escHtml(n.fact_id)} = ${n.ans}</strong></td>
+                <td>${resBadge}</td>
+                <td>${netS}s${coachPart}</td>
+                <td>退格 ${n.backspace_count} 次 · ${hintLabel}</td>
+                <td>${escHtml(wrongs)}</td>
+              </tr>
+            `;
+          })
+          .join('');
+      } else {
+        tbody.innerHTML = '<tr><td colspan="5" class="empty-td">暂无口算卡壳或错题记录</td></tr>';
+      }
+    }
+
+    const ctbody = $('#diag-comp-notable-tbody');
+    if (ctbody) {
+      const clist = report.comp_recent_notable || [];
+      if (clist.length > 0) {
+        ctbody.innerHTML = clist
+          .map((n) => {
+            const resBadge = n.revealed_answer
+              ? '<span class="notable-badge-rev">👀 看答案补题</span>'
+              : (n.is_correct ? '🟡 偏慢/用提示' : '🔴 答错');
+            const wrongs = n.wrong_labels && n.wrong_labels.length > 0 ? n.wrong_labels.join('、') : '—';
+            const helpLbl = n.help_tier === 0 ? '无提示' : `${n.help_tier}级帮助${n.proactive_help ? '(主动)' : ''}`;
+            const spkLbl = n.speak_count > 0 ? `读题${n.speak_count}次 · ` : '';
+            const coachPart = n.coach_sec > 0 ? ` / 图解${n.coach_sec}s` : '';
+            return `
+              <tr>
+                <td><strong>${escHtml(n.kind_name || n.kind_key)}</strong></td>
+                <td>${resBadge}</td>
+                <td>${n.net_sec}s${coachPart}</td>
+                <td>${spkLbl}${helpLbl}</td>
+                <td>${escHtml(wrongs)}</td>
+              </tr>
+            `;
+          })
+          .join('');
+      } else {
+        ctbody.innerHTML = '<tr><td colspan="5" class="empty-td">暂无综合练习卡壳或错题记录</td></tr>';
+      }
+    }
+  }
+
   async function refreshDiagnosisView() {
-    renderCompDiagnosisRadar();
     const activeStudent = ApiClient && ApiClient.getActiveStudent();
     const isCloud = Boolean(activeStudent && ApiClient.isBackendAvailable());
     $('#diag-cloud-cta').hidden = isCloud || !(ApiClient && ApiClient.isBackendAvailable());
@@ -3984,20 +4722,33 @@
     } else {
       report = buildLocalDiagnosisFallback();
     }
+    lastDiagnosisReport = report;
+    renderCompDiagnosisRadar(report.comp_overview || null);
 
     const s = report.summary;
-    $('#kpi-total').textContent = `${s.total_attempts} 题`;
+    const totalAll = (s.total_attempts || 0) + (s.comp_total_attempts || 0);
+    $('#kpi-total').textContent = `${totalAll} 题`;
     const bCount = typeof s.mastered_borrow_count === 'number' ? s.mastered_borrow_count : 0;
     const bTotal = s.total_borrow_count || 36;
-    $('#kpi-carry').textContent = `进位 ${s.mastered_carry_count}/${s.total_carry_count} · 退位 ${bCount}/${bTotal}`;
-    $('#kpi-acc').textContent = s.total_attempts ? `${s.accuracy_pct}%` : '--';
+    $('#kpi-carry').textContent = s.comp_total_attempts
+      ? `口算 ${s.total_attempts} · 综合 ${s.comp_total_attempts}（进位${s.mastered_carry_count}/36）`
+      : `进位 ${s.mastered_carry_count}/${s.total_carry_count} · 退位 ${bCount}/${bTotal}`;
+    $('#kpi-acc').textContent = s.total_attempts ? `${s.accuracy_pct}%` : (s.comp_total_attempts ? `${s.comp_accuracy_pct}%` : '--');
     $('#kpi-fast').textContent = (isCloud && s.total_attempts) ? `${s.fast_independent_pct}%` : '--';
     const fastSubEl = $('#kpi-fast')?.nextElementSibling;
     if (fastSubEl) {
       fastSubEl.textContent = isCloud ? '≤3.6秒·无提示·无退格' : '开启云同步后自动统计';
     }
-    $('#kpi-first-sec').textContent = s.total_attempts ? `${s.avg_first_sec}s` : '--';
-    $('#kpi-weak-cnt').textContent = `待攻克薄弱/慢题 ${s.weak_fact_count} 道`;
+    const medShow = s.median_net_sec > 0 ? `${s.median_net_sec}s` : (s.comp_median_net_sec > 0 ? `${s.comp_median_net_sec}s` : '--');
+    $('#kpi-first-sec').textContent = totalAll ? medShow : '--';
+    const totalRev = (s.revealed_count || 0) + (s.comp_revealed_count || 0);
+    $('#kpi-weak-cnt').textContent = totalRev > 0
+      ? `待攻克 ${s.weak_fact_count} 题 · 看答案补题 ${totalRev} 次`
+      : `待攻克薄弱/慢题 ${s.weak_fact_count} 道`;
+
+    renderTrendChart(report.trends_14d || []);
+    renderSpeedAndBehaviorPane(report);
+    renderNotableTables(report);
 
     $('#diag-insight-list').innerHTML = (report.insights || [])
       .map((line) => `<li>${line}</li>`)
@@ -4053,28 +4804,6 @@
         .join('');
     } else {
       skillListEl.innerHTML = '<p class="empty-hint">孩子在云同步状态下完成 1 组「平板闯关」后，这里会按知识点列出薄弱度雷达和针对性教学建议。</p>';
-    }
-
-    const tbody = $('#diag-notable-tbody');
-    if (report.recent_notable && report.recent_notable.length > 0) {
-      tbody.innerHTML = report.recent_notable
-        .map((n) => {
-          const resBadge = n.is_correct ? '🟡 偏慢/用提示' : '🔴 答错';
-          const wrongs = n.wrong_inputs && n.wrong_inputs.length > 0 ? n.wrong_inputs.join('、') : '—';
-          const hintLabel = n.hint_level === 0 ? '无提示' : `${n.hint_level}级提示`;
-          return `
-            <tr>
-              <td><strong>${n.fact_id} = ${n.ans}</strong></td>
-              <td>${resBadge}</td>
-              <td>${n.first_sec}s / ${n.total_sec}s</td>
-              <td>退格 ${n.backspace_count} 次 · ${hintLabel}</td>
-              <td>${wrongs}</td>
-            </tr>
-          `;
-        })
-        .join('');
-    } else {
-      tbody.innerHTML = '<tr><td colspan="5" class="empty-td">暂无卡壳或错题记录</td></tr>';
     }
 
     await loadAdaptivePreview();
@@ -4183,6 +4912,17 @@
       }
       if (typeof cp.showQuizTimer === 'boolean') state.showQuizTimer = cp.showQuizTimer;
       if (typeof cp.verticalMode === 'boolean') state.verticalMode = cp.verticalMode;
+      if (cp.secretPractice && typeof cp.secretPractice === 'object') {
+        state.secretPractice = { ...(state.secretPractice || {}), ...cp.secretPractice };
+      }
+      if (cloud.compKindStats && typeof cloud.compKindStats === 'object' && Object.keys(cloud.compKindStats).length > 0) {
+        state.compKindStats = { ...(state.compKindStats || {}), ...cloud.compKindStats };
+      }
+      if (cloud.compStats && typeof cloud.compStats === 'object' && Object.keys(cloud.compStats).length > 0) {
+        state.compStats = { ...(state.compStats || {}), ...cloud.compStats };
+      } else if (cp.compStats && typeof cp.compStats === 'object') {
+        state.compStats = { ...(state.compStats || {}), ...cp.compStats };
+      }
 
       if (Array.isArray(cloud.paperSheets) && cloud.paperSheets.length > 0) {
         const byCode = new Map((state.paperSheets || []).map((s) => [String(s.seedCode), s]));
@@ -4792,6 +5532,50 @@
         ReminderKit.playSound('tap', state.soundEnabled);
         setDiagPane(btn.dataset.diagPane);
       });
+    });
+    // 快慢与题型筛选 + 一键直达专练 + 口算/综合明细切换
+    $('#diag-speed-domain-bar')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-speed-domain]');
+      if (!btn) return;
+      diagSpeedDomain = btn.dataset.speedDomain || 'all';
+      $$('#diag-speed-domain-bar [data-speed-domain]').forEach((b) => b.classList.toggle('is-active', b === btn));
+      ReminderKit.playSound('tap', state.soundEnabled);
+      renderSpeedAndBehaviorPane(lastDiagnosisReport || buildLocalDiagnosisFallback());
+    });
+    $('#diag-comp-mod-bar')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-ck-mod]');
+      if (!btn) return;
+      diagCompModFilter = btn.dataset.ckMod || 'all';
+      $$('#diag-comp-mod-bar [data-ck-mod]').forEach((b) => b.classList.toggle('is-active', b === btn));
+      ReminderKit.playSound('tap', state.soundEnabled);
+      renderSpeedAndBehaviorPane(lastDiagnosisReport || buildLocalDiagnosisFallback());
+    });
+    $('#diag-notable-tabs')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-notable-tab]');
+      if (!btn) return;
+      diagNotableTab = btn.dataset.notableTab || 'arith';
+      $$('#diag-notable-tabs [data-notable-tab]').forEach((b) => b.classList.toggle('is-active', b === btn));
+      ReminderKit.playSound('tap', state.soundEnabled);
+      renderNotableTables(lastDiagnosisReport || buildLocalDiagnosisFallback());
+    });
+    $('#panel-diagnosis')?.addEventListener('click', (e) => {
+      const jumpBtn = e.target.closest('[data-jump-domain]');
+      if (!jumpBtn) return;
+      ReminderKit.playSound('tap', state.soundEnabled);
+      const dom = jumpBtn.dataset.jumpDomain;
+      const mod = jumpBtn.dataset.jumpMod || 'all';
+      const target = jumpBtn.dataset.jumpTarget || '';
+      if (dom === 'comp' && compHubApi) {
+        switchTab('comprehensive');
+        compHubApi.practiceKind(mod, target);
+      } else {
+        const sel = $('#quiz-stage-select');
+        if (sel && target && Array.from(sel.options).some((o) => o.value === target)) {
+          sel.value = target;
+        }
+        switchTab('practice');
+        startQuizSession();
+      }
     });
     $$('#rem-pane-tabs .pseg-btn').forEach((btn) => {
       btn.addEventListener('click', () => {

@@ -750,8 +750,9 @@ def scan_exam_photo(*, image_b64: str, mime_type: str = "image/jpeg", mode: str 
 
 def generate_weekly_parent_advice(stats_payload: dict[str, Any]) -> dict[str, Any]:
     prompt_txt = (
-        "你是一位专业、温和的小学一年级数学教研老师。请根据下面这位一年级小朋友近期的在线练习数据，"
-        "给家长写一份简明、实用、有温度的本周家庭辅导建议（绝不焦虑说教，先肯定努力，再给具体 5 分钟可执行方案）。\n"
+        "你是一位专业、温和的小学一年级数学教研老师。请根据下面这位一年级小朋友近期的全链路在线练习数据"
+        "（包含口算与综合 28 题型的中位纯用时、最慢/最快题型、速度×准确度四象限、读题依赖度、看答案补题次数），"
+        "给家长写一份简明、实用、有温度的本周家庭辅导建议（绝不焦虑说教，先肯定做得快又准的亮点，再针对最慢或易错具体题型给 5 分钟可执行方案）。\n"
         f"【学习数据摘要】{json.dumps(stats_payload, ensure_ascii=False)}\n\n"
         "请严格返回 JSON：{\"headline\":\"一句温暖总结（25字内）\",\"tips\":[\"建议1（45字内）\",\"建议2（45字内）\",\"建议3（45字内）\"],\"focus_module\":\"num|space|logic|apply\"}"
     )

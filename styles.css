@@ -11580,9 +11580,295 @@ body.is-parent-mode .app-footer {
 
 /* 学情诊断单主题展示 */
 .diag-container[data-diag-pane="overview"] [data-diag-section]:not([data-diag-section="overview"]),
+.diag-container[data-diag-pane="speed"] [data-diag-section]:not([data-diag-section="speed"]),
 .diag-container[data-diag-pane="heatmap"] [data-diag-section]:not([data-diag-section="heatmap"]),
 .diag-container[data-diag-pane="adaptive"] [data-diag-section]:not([data-diag-section="adaptive"]) {
   display: none !important;
+}
+
+.diag-filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.diag-sub-note {
+  margin: 0 0 0.75rem;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.diag-speed-duo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+@media (max-width: 720px) {
+  .diag-speed-duo {
+    grid-template-columns: 1fr;
+  }
+}
+
+.speed-rank-box {
+  border-radius: 14px;
+  padding: 0.85rem;
+  border: 1.5px solid var(--border);
+  background: #f8fafc;
+}
+
+.speed-rank-box.is-slow {
+  background: #fff7ed;
+  border-color: #fed7aa;
+}
+
+.speed-rank-box.is-fast {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+}
+
+.speed-rank-box h4 {
+  margin: 0 0 0.6rem;
+  font-size: 0.92rem;
+  color: var(--text);
+}
+
+.speed-rank-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.speed-rank-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid rgb(15 23 42 / 0.08);
+  text-align: left;
+  cursor: pointer;
+  width: 100%;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.speed-rank-row:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 10px rgb(15 23 42 / 0.08);
+}
+
+.sr-left {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-inline-size: 0;
+}
+
+.sr-left strong {
+  font-size: 0.88rem;
+  color: var(--text);
+}
+
+.sr-left small {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.sr-right {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-shrink: 0;
+}
+
+.sr-sec {
+  font-size: 0.9rem;
+  font-weight: 900;
+  color: #ea580c;
+}
+
+.speed-rank-box.is-fast .sr-sec {
+  color: #059669;
+}
+
+.sr-acc {
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 0.14rem 0.42rem;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #334155;
+}
+
+/* 四象限卡片 */
+.diag-quadrant-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+@media (max-width: 720px) {
+  .diag-quadrant-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.quad-box {
+  border-radius: 14px;
+  padding: 0.85rem;
+  border: 1.5px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.quad-box.is-fast-ok { background: #ecfdf5; border-color: #a7f3d0; }
+.quad-box.is-slow-ok { background: #fffbeb; border-color: #fde68a; }
+.quad-box.is-fast-err { background: #fff7ed; border-color: #fdba74; }
+.quad-box.is-slow-err { background: #fef2f2; border-color: #fecaca; }
+
+.quad-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.quad-head strong { font-size: 0.92rem; }
+.quad-head small { font-size: 0.76rem; color: var(--text-muted); }
+
+.quad-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.quad-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.32rem 0.6rem;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid rgb(15 23 42 / 0.12);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text);
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+
+.quad-chip:hover {
+  transform: translateY(-1px);
+  border-color: var(--primary);
+}
+
+.quad-chip em {
+  font-style: normal;
+  font-weight: 800;
+  color: var(--primary);
+}
+
+/* 综合 28 细分题型成绩单 */
+.comp-kind-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 0.65rem;
+}
+
+.ck-item {
+  border-radius: 12px;
+  padding: 0.7rem 0.8rem;
+  border: 1.5px solid var(--border);
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.ck-item.is-weak { border-color: #fecaca; background: #fffafb; }
+.ck-item.is-mid { border-color: #fde68a; background: #fffdf5; }
+.ck-item.is-good { border-color: #a7f3d0; background: #f7fefb; }
+
+.ck-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.ck-head strong { font-size: 0.88rem; }
+.ck-meta { font-size: 0.78rem; color: var(--text-muted); display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.ck-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 0.15rem; }
+
+/* 行为习惯与状态洞察卡 */
+.diag-behavior-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 0.75rem;
+}
+
+.bh-card {
+  border-radius: 12px;
+  padding: 0.75rem 0.85rem;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.bh-card h4 {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--text);
+}
+
+.bh-val {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--primary);
+}
+
+.bh-sub {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+  margin: 0;
+}
+
+/* 14 天趋势图 */
+.diag-trend-chart {
+  overflow-x: auto;
+}
+
+.diag-trend-svg {
+  display: block;
+  inline-size: 100%;
+  min-inline-size: 320px;
+  max-block-size: 190px;
+}
+
+.diag-trend-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  margin-top: 0.4rem;
+}
+
+.notable-badge-rev {
+  display: inline-block;
+  padding: 0.1rem 0.42rem;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #b45309;
+  font-weight: 800;
+  font-size: 0.75rem;
 }
 
 .diag-pane-group {

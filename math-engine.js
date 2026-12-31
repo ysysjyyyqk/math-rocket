@@ -167,9 +167,13 @@
       shieldUsedDates: [], // 使用「连胜保护盾」补签的日期列表 YYYY-MM-DD
       dismissPwaTip: false,
       localErrorLogs: [], // 本地最近 60 条错答记录，离线也能看错因分析
+      localAttemptLogs: [], // 本地最近 150 条口算细粒度日志（离线也能看四象限与快慢分析）
+      localCompLogs: [], // 本地最近 150 条综合题细粒度日志（含用时/读题/看答案）
       learnedSecrets: [], // 已点亮的口算提速秘籍招式 ID
+      secretPractice: {}, // 8 大秘籍试招/配对记录
       paperSheets: [], // 最近 20 份打印卷号档案（支持纸质卷错题回录）
       compStats: {}, // 综合练习四大模块掌握度：{ num/space/logic/apply: { attempts, correct } }
+      compKindStats: {}, // 综合练习 28 细分题型汇总
       treasureBox: {
         owned: {},
         lastOpenDate: '',
@@ -194,6 +198,8 @@
         reminder: { ...def.reminder, ...(parsed.reminder || {}) },
         stats: parsed.stats || {},
         compStats: parsed.compStats && typeof parsed.compStats === 'object' ? parsed.compStats : {},
+        compKindStats: parsed.compKindStats && typeof parsed.compKindStats === 'object' ? parsed.compKindStats : {},
+        secretPractice: parsed.secretPractice && typeof parsed.secretPractice === 'object' ? parsed.secretPractice : {},
         treasureBox: parsed.treasureBox && typeof parsed.treasureBox === 'object'
           ? {
               owned: parsed.treasureBox.owned && typeof parsed.treasureBox.owned === 'object' ? parsed.treasureBox.owned : {},
@@ -228,6 +234,8 @@
         shieldUsedDates: Array.isArray(parsed.shieldUsedDates) ? parsed.shieldUsedDates.slice(-30) : [],
         dismissPwaTip: Boolean(parsed.dismissPwaTip),
         localErrorLogs: Array.isArray(parsed.localErrorLogs) ? parsed.localErrorLogs.slice(-60) : [],
+        localAttemptLogs: Array.isArray(parsed.localAttemptLogs) ? parsed.localAttemptLogs.slice(-150) : [],
+        localCompLogs: Array.isArray(parsed.localCompLogs) ? parsed.localCompLogs.slice(-150) : [],
         learnedSecrets: Array.isArray(parsed.learnedSecrets) ? parsed.learnedSecrets : [],
         paperSheets: Array.isArray(parsed.paperSheets) ? parsed.paperSheets.slice(0, 20) : [],
         totalGoldStars: Math.max(0, Number(parsed.totalGoldStars) || 0),
@@ -1893,6 +1901,11 @@
    */
   function recordAnswer(state, factId, isCorrect, elapsedMs, meta = null) {
     const now = Date.now();
+    const revealed = Boolean(meta && meta.revealedAnswer);
+    const effCorrect = Boolean(isCorrect && !revealed);
+    const coachDwellMs = Math.max(0, Number(meta && meta.coachDwellMs) || 0);
+    const rawNetMs = coachDwellMs > 0 && elapsedMs > coachDwellMs ? (elapsedMs - coachDwellMs) : elapsedMs;
+
     const prev = state.stats[factId] || {
       attempts: 0,
       correct: 0,
@@ -1901,19 +1914,50 @@
       lastSeen: 0,
       manualMark: '',
     };
-    const clampedMs = Math.min(Math.max(elapsedMs, 400), 25000);
+    const clampedMs = Math.min(Math.max(rawNetMs, 400), 25000);
     const next = {
       ...prev,
       attempts: prev.attempts + 1,
-      correct: prev.correct + (isCorrect ? 1 : 0),
-      wrong: prev.wrong + (isCorrect ? 0 : 1),
+      correct: prev.correct + (effCorrect ? 1 : 0),
+      wrong: prev.wrong + (effCorrect ? 0 : 1),
       totalMs: prev.totalMs + clampedMs,
       lastSeen: now,
-      manualMark: !isCorrect
+      manualMark: !effCorrect
         ? (prev.manualMark === 'mastered' ? '' : prev.manualMark)
         : (clampedMs <= 3200 && prev.manualMark === 'weak' ? '' : prev.manualMark),
     };
     state.stats[factId] = next;
+
+    if (!Array.isArray(state.localAttemptLogs)) state.localAttemptLogs = [];
+    if (meta && typeof meta === 'object') {
+      state.localAttemptLogs.push({
+        fact_id: factId,
+        a: Number(meta.a || 0),
+        b: Number(meta.b || 0),
+        op: String(meta.op || '+'),
+        ans: Number(meta.ans || 0),
+        kind: String(meta.kind || 'normal'),
+        stage: String(meta.stage || 'carry20'),
+        is_correct: effCorrect,
+        first_key_ms: Number(meta.firstKeyMs || rawNetMs),
+        total_ms: Number(elapsedMs || 0),
+        coach_dwell_ms: coachDwellMs,
+        backspace_count: Number(meta.backspaceCount || 0),
+        hint_level: Number(meta.hintLevel || 0),
+        nudge_triggered: Boolean(meta.nudgeTriggered),
+        op_flipped: Boolean(meta.opFlipped),
+        input_mode: String(meta.inputMode || 'horiz'),
+        vert_mark_used: Boolean(meta.vertMarkUsed),
+        revealed_answer: revealed,
+        wrong_inputs: Array.isArray(meta.wrongInputs) ? meta.wrongInputs.slice(0, 6) : [],
+        source: String(meta.source || 'online'),
+        q_index: Number(meta.qIndex || 0),
+        created_at: Math.floor(now / 1000),
+      });
+      if (state.localAttemptLogs.length > 150) {
+        state.localAttemptLogs = state.localAttemptLogs.slice(-150);
+      }
+    }
 
     if (meta && meta.errorCode) {
       if (!Array.isArray(state.localErrorLogs)) state.localErrorLogs = [];
@@ -1929,10 +1973,13 @@
       }
     }
 
-    const today = getTodayStr();
-    const dayLog = state.checkins[today] || { onlineCount: 0, printedCount: 0, bestTimeSec: null };
-    dayLog.onlineCount += 1;
-    state.checkins[today] = dayLog;
+    // 直接看答案的题不计入今日完成题数
+    if (!revealed) {
+      const today = getTodayStr();
+      const dayLog = state.checkins[today] || { onlineCount: 0, printedCount: 0, bestTimeSec: null };
+      dayLog.onlineCount += 1;
+      state.checkins[today] = dayLog;
+    }
     saveState(state);
     return next;
   }
