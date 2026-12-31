@@ -960,13 +960,117 @@
         coachText: p0.coachText,
       };
     },
+
+    // -------------------- P1 共享参数化母题（双端共用 ExamEngine.P1） --------------------
+    numberLineMaster(diff) {
+      const p1 = global.ExamEngine?.P1?.genLinearPos(diff, global.ExamSvg, null, 'num');
+      return {
+        module: 'num',
+        kindKey: 'numberLineMaster',
+        type: 'choice',
+        badge: p1.badge,
+        prompt: p1.prompt,
+        speakText: p1.speakText,
+        visualHtml: p1.visualHtml,
+        options: p1.options,
+        coachSpec: p1.coachSpec,
+        coachTitle: p1.coachTitle,
+        coachText: p1.coachText,
+      };
+    },
+
+    solidCombine(diff) {
+      const p1 = global.ExamEngine?.P1?.genSolidCombine(diff, global.ExamSvg);
+      return {
+        module: 'space',
+        kindKey: 'solidCombine',
+        type: 'choice',
+        badge: p1.badge,
+        prompt: p1.prompt,
+        speakText: p1.speakText,
+        visualHtml: p1.visualHtml,
+        options: p1.options,
+        coachSpec: p1.coachSpec,
+        coachTitle: p1.coachTitle,
+        coachText: p1.coachText,
+      };
+    },
+
+    intervalGrowth(diff) {
+      const p1 = global.ExamEngine?.P1?.genIntervalGrowth(diff, global.ExamSvg);
+      return {
+        module: 'logic',
+        kindKey: 'intervalGrowth',
+        type: 'choice',
+        badge: p1.badge,
+        prompt: p1.prompt,
+        speakText: p1.speakText,
+        visualHtml: p1.visualHtml,
+        options: p1.options,
+        coachSpec: p1.coachSpec,
+        coachTitle: p1.coachTitle,
+        coachText: p1.coachText,
+      };
+    },
+
+    linearPosStory(diff) {
+      const p1 = global.ExamEngine?.P1?.genLinearPos(diff, global.ExamSvg, null, 'apply');
+      return {
+        module: 'apply',
+        kindKey: 'linearPosStory',
+        type: 'choice',
+        badge: p1.badge,
+        prompt: p1.prompt,
+        speakText: p1.speakText,
+        visualHtml: p1.visualHtml,
+        options: p1.options,
+        coachSpec: p1.coachSpec,
+        coachTitle: p1.coachTitle,
+        coachText: p1.coachText,
+      };
+    },
+
+    // -------------------- P2 共享参数化母题（双端共用 ExamEngine.P2） --------------------
+    compareClassify(diff) {
+      const p2 = global.ExamEngine?.P2?.genCompareClassify(diff, global.ExamSvg);
+      return {
+        module: 'num',
+        kindKey: 'compareClassify',
+        type: 'choice',
+        badge: p2.badge,
+        prompt: p2.prompt,
+        speakText: p2.speakText,
+        visualHtml: p2.visualHtml,
+        options: p2.options,
+        coachSpec: p2.coachSpec,
+        coachTitle: p2.coachTitle,
+        coachText: p2.coachText,
+      };
+    },
+
+    mindLogic(diff) {
+      const p2 = global.ExamEngine?.P2?.genMindLogic(diff, global.ExamSvg);
+      return {
+        module: 'logic',
+        kindKey: 'mindLogic',
+        type: 'choice',
+        badge: p2.badge,
+        prompt: p2.prompt,
+        speakText: p2.speakText,
+        visualHtml: p2.visualHtml,
+        options: p2.options,
+        coachSpec: p2.coachSpec,
+        coachTitle: p2.coachTitle,
+        coachText: p2.coachText,
+      };
+    },
   };
 
   const MODULE_POOLS = {
-    num: ['clockRead', 'abacusOrSticks', 'calcReason', 'compareRows', 'maxFillBlank', 'coinCount'],
-    space: ['cubeCount', 'cubeMissing', 'grid3x3Tap', 'solidFeature', 'flatCountPic'],
-    logic: ['solidSeq', 'symbolReplace', 'equalReverse', 'scaleWeight', 'dotPattern'],
-    apply: ['bracePict', 'onePicThreeEq', 'strategyPick', 'queueStory', 'cubeWordSub', 'storyReverseOrMove'],
+    num: ['clockRead', 'abacusOrSticks', 'calcReason', 'numberLineMaster', 'compareClassify', 'compareRows', 'maxFillBlank', 'coinCount'],
+    space: ['cubeCount', 'cubeMissing', 'solidCombine', 'grid3x3Tap', 'solidFeature', 'flatCountPic'],
+    logic: ['solidSeq', 'symbolReplace', 'intervalGrowth', 'mindLogic', 'equalReverse', 'scaleWeight', 'dotPattern'],
+    apply: ['bracePict', 'onePicThreeEq', 'strategyPick', 'linearPosStory', 'queueStory', 'cubeWordSub', 'storyReverseOrMove'],
   };
 
   /**
@@ -1665,13 +1769,44 @@
       renderQuestion();
     }
 
-    function renderProgress() {
+    function renderProgress(pulseChest = false) {
       const total = ctx.questions.length || 8;
       const done = ctx.results.length;
       const idxEl = $('#comp-index-text');
-      if (idxEl) idxEl.textContent = `第 ${Math.min(ctx.idx + 1, total)} / ${total} 题`;
+      if (idxEl) {
+        let questPrefix = '';
+        if (ctx.isVoyageLeg2 && global.TreasureVault && typeof callbacks.getState === 'function') {
+          const aq = global.TreasureVault.getActiveQuest(callbacks.getState());
+          const sl = aq && global.TreasureVault.SLOT_BY_ID.get(aq.slotId);
+          questPrefix = sl ? `${sl.zoneIcon}${done >= total ? '✨' : '🔓🔒'} ` : '🎁🔓🔒 ';
+        }
+        idxEl.textContent = questPrefix
+          ? `${questPrefix}${Math.min(ctx.idx + 1, total)}/${total}`
+          : `第 ${Math.min(ctx.idx + 1, total)} / ${total} 题`;
+      }
       const fillEl = $('#comp-progress-fill');
       if (fillEl) fillEl.style.setProperty('--pct', `${Math.round((done / total) * 100)}%`);
+      const staticGoal = $('#comp-goal-static');
+      const questChest = $('#comp-quest-chest');
+      const isQuest = Boolean(ctx.isVoyageLeg2);
+      if (staticGoal) staticGoal.hidden = isQuest;
+      if (questChest) {
+        questChest.hidden = !isQuest;
+        if (isQuest) {
+          let zoneIcon = '🎁';
+          if (global.TreasureVault && typeof callbacks.getState === 'function') {
+            const q = global.TreasureVault.getActiveQuest(callbacks.getState());
+            const slot = q && global.TreasureVault.SLOT_BY_ID.get(q.slotId);
+            if (slot) zoneIcon = slot.zoneIcon;
+          }
+          questChest.textContent = done >= total ? `${zoneIcon} ✨` : `${zoneIcon} 🔓🔒`;
+          if (pulseChest) {
+            questChest.classList.remove('is-pulse');
+            void questChest.offsetWidth;
+            questChest.classList.add('is-pulse');
+          }
+        }
+      }
       const starRow = $('#comp-star-row');
       if (starRow) {
         starRow.innerHTML = Array.from({ length: total }, (_, i) => {
@@ -1845,24 +1980,13 @@
       recordModuleResult(q.module, clean, ctx.helpTier);
       playSfx(clean ? 'correct' : 'match');
 
-      // 如果这题是通过第 3 级「看答案」完成的，自动在下一题插入 1 道换数字同款题趁热巩固！
-      let insertedFollowup = false;
-      if (ctx.usedReveal && !q.isHotFollowup && q.kindKey && QUESTION_BUILDERS[q.kindKey]) {
-        const sibling = QUESTION_BUILDERS[q.kindKey](ctx.difficulty);
-        if (sibling) {
-          sibling.isHotFollowup = true;
-          ctx.questions.splice(ctx.idx + 1, 0, sibling);
-          insertedFollowup = true;
-        }
-      }
-      renderProgress();
+      // 保持每轮严格固定题量（如航程第 2 站 5 题 / 专项 8 题），不再静默往队列里插加塞题
+      renderProgress(true);
 
       const fbEl = $('#comp-feedback');
       fbEl.className = 'comp-feedback is-ok';
       fbEl.textContent = extraMsg || (
-        insertedFollowup
-          ? '🌟 选对啦！趁热打铁，马上自己独立拿下 1 道同款题！'
-          : (clean ? '🎉 太棒了！一次独立答对，获得 1 颗纯金星 ⭐！' : '🌟 答对啦！弄懂思路最厉害，收获 1 颗努力银星！')
+        clean ? '🎉 太棒了！一次独立答对，获得 1 颗纯金星 ⭐！' : '🌟 答对啦！弄懂思路最厉害，收获 1 颗努力银星！'
       );
 
       $$('#comp-options .comp-opt-btn').forEach((btn, i) => {
@@ -1873,9 +1997,21 @@
 
       const isLast = ctx.idx >= ctx.questions.length - 1;
       const nextBtn = $('#btn-comp-next');
-      nextBtn.textContent = insertedFollowup ? '🔥 趁热试 1 道同款 ➔' : (isLast ? '🏆 查看本轮星级战绩' : '下一题 ➔');
-      nextBtn.hidden = false;
-      $('#btn-comp-similar').hidden = false;
+      if (isLast && ctx.isVoyageLeg2) {
+        nextBtn.textContent = '🎁 打开星际宝箱 ➔';
+        nextBtn.hidden = false;
+        $('#btn-comp-similar').hidden = true;
+        clearTimeout(ctx.autoFinishTimer);
+        ctx.autoFinishTimer = setTimeout(() => {
+          if (ctx.isVoyageLeg2 && ctx.answered && ctx.idx >= ctx.questions.length - 1 && !ctx.roundFinished) {
+            finishRound();
+          }
+        }, 780);
+      } else {
+        nextBtn.textContent = isLast ? '🏆 查看本轮星级战绩' : '下一题 ➔';
+        nextBtn.hidden = false;
+        $('#btn-comp-similar').hidden = false;
+      }
       const coachBtn = $('#btn-comp-coach');
       if (coachBtn) {
         coachBtn.hidden = false;
@@ -1924,6 +2060,9 @@
     }
 
     function finishRound() {
+      if (ctx.roundFinished) return;
+      ctx.roundFinished = true;
+      clearTimeout(ctx.autoFinishTimer);
       playSfx('celebrate');
       const total = ctx.results.length;
       const gold = ctx.results.filter((r) => r === 'gold').length;
@@ -2155,6 +2294,8 @@
         ctx.questions = buildDailyVoyageQuestions(ctx.difficulty, bonusMod, 5);
         ctx.idx = 0;
         ctx.results = [];
+        ctx.roundFinished = false;
+        clearTimeout(ctx.autoFinishTimer);
         ctx.hadWrong = false;
         ctx.usedCoach = false;
         ctx.answered = false;
@@ -2179,6 +2320,8 @@
         }
         ctx.idx = 0;
         ctx.results = [];
+        ctx.roundFinished = false;
+        clearTimeout(ctx.autoFinishTimer);
         ctx.hadWrong = false;
         ctx.usedCoach = false;
         ctx.answered = false;
@@ -2215,6 +2358,8 @@
         ctx.questions = list;
         ctx.idx = 0;
         ctx.results = [];
+        ctx.roundFinished = false;
+        clearTimeout(ctx.autoFinishTimer);
         ctx.hadWrong = false;
         ctx.usedCoach = false;
         ctx.answered = false;

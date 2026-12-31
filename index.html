@@ -14,7 +14,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
-  <link rel="stylesheet" href="styles.css?v=20261230u">
+  <link rel="stylesheet" href="styles.css?v=20261231a">
 </head>
 <body class="view-home is-home-3d">
   <!-- 极简顶栏（仅在首页菜单/秘籍/太空舱/家长模式显示；进入做题专注模式时自动完全隐藏！） -->
@@ -83,61 +83,9 @@
       <div class="home-launcher">
         <!-- 第 1 页：全屏 Three.js 3D 太空探索宇宙（方案 C 星际航线 + 方案 A 巨型 3D 小火箭，极简少字！） -->
         <div class="home-page home-page--3d" id="home-page-main">
-          <div class="space3d-stage" id="space3d-stage">
-            <!-- 3D 实时宇宙画布（可手指轻划旋转，点击小火箭会开心翻滚喷星！） -->
-            <canvas class="space3d-canvas" id="space3d-canvas" aria-label="可手指轻划旋转的 3D 太空探索宇宙"></canvas>
-
-            <!-- WebGL 不可用时的极简纯净矢量 2.5D 兜底画面（WebGL 就绪后自动隐藏） -->
-            <div class="space3d-fallback" id="space3d-fallback" aria-hidden="true">
-              <div class="s3d-fb-sky">
-                <span class="s3d-fb-star st1">✦</span>
-                <span class="s3d-fb-star st2">★</span>
-                <span class="s3d-fb-star st3">✦</span>
-                <span class="s3d-fb-star st4">★</span>
-              </div>
-              <button type="button" class="s3d-fb-rocket-btn" id="btn-voyage-rocket" aria-label="点击小火箭点火发射">
-                <svg class="s3d-fb-rocket-svg" viewBox="0 0 220 230" aria-hidden="true">
-                  <defs>
-                    <linearGradient id="vpBodyGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                      <stop offset="0%" stop-color="#fffdf8"/>
-                      <stop offset="60%" stop-color="#f3eee5"/>
-                      <stop offset="100%" stop-color="#d6cfc3"/>
-                    </linearGradient>
-                    <linearGradient id="vpNoseGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                      <stop offset="0%" stop-color="#ff7a52"/>
-                      <stop offset="100%" stop-color="#ea380c"/>
-                    </linearGradient>
-                    <linearGradient id="vpWinGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                      <stop offset="0%" stop-color="#e0f2fe"/>
-                      <stop offset="100%" stop-color="#38bdf8"/>
-                    </linearGradient>
-                    <linearGradient id="vpFlameOuter" x1="0%" y1="0%" x2="0%" y2="100%">
-                      <stop offset="0%" stop-color="#fef08a"/>
-                      <stop offset="55%" stop-color="#fb923c"/>
-                      <stop offset="100%" stop-color="#ef4444"/>
-                    </linearGradient>
-                  </defs>
-                  <g class="vp-rocket-craft">
-                    <g class="vp-flame-group">
-                      <path d="M90 162 Q110 224 130 162 Z" fill="url(#vpFlameOuter)"/>
-                      <path d="M98 162 Q110 200 122 162 Z" fill="#fef9c3"/>
-                    </g>
-                    <path d="M92 152 L128 152 L134 166 L86 166 Z" fill="#334155"/>
-                    <path d="M74 114 C50 126 42 152 48 172 L78 152 Z" fill="url(#vpNoseGrad)"/>
-                    <path d="M146 114 C170 126 178 152 172 172 L142 152 Z" fill="url(#vpNoseGrad)"/>
-                    <path d="M110 18 C144 48 156 96 146 154 L74 154 C64 96 76 48 110 18 Z" fill="url(#vpBodyGrad)"/>
-                    <path d="M110 18 C127 33 137 50 142 66 L78 66 C83 50 93 33 110 18 Z" fill="url(#vpNoseGrad)"/>
-                    <rect x="74" y="132" width="72" height="11" rx="5.5" fill="#fbbf24"/>
-                    <circle cx="110" cy="98" r="24" fill="#94a3b8"/>
-                    <circle cx="110" cy="98" r="19" fill="url(#vpWinGrad)"/>
-                    <circle cx="103" cy="96" r="2.6" fill="#0f172a"/>
-                    <circle cx="117" cy="96" r="2.6" fill="#0f172a"/>
-                    <path d="M103 103 Q110 110 117 103" fill="none" stroke="#0f172a" stroke-width="2.6" stroke-linecap="round"/>
-                  </g>
-                </svg>
-              </button>
-              <div class="s3d-fb-planet"></div>
-            </div>
+          <div class="space3d-stage is-starmap-mode" id="space3d-stage">
+            <!-- 🗺️ 可自由拖动探索的「星际藏宝大地图」（5 大星云 × 30 个宝箱/安家点位） -->
+            <div class="home-star-map" id="home-star-map" aria-label="可手指拖动的星际藏宝大地图"></div>
 
             <!-- 顶部极简透明悬浮胶囊（纯图标 + 数字，零冗余标题与灰字） -->
             <div class="space3d-hud-top">
@@ -201,65 +149,101 @@
               </div>
             </div>
 
-            <!-- 随 3D 能量晶球实时同步的两站浮标（⚡ 10 算术充能 & 🧩 5 综合探宝，零说明废话！） -->
-            <div class="space3d-orbs-layer">
-              <button type="button" class="s3d-orb s3d-orb--leg1 is-current" id="space3d-orb-leg1" aria-label="第 1 站算术充能 10 题">
-                <span class="s3d-orb-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24"><path d="M13.4 2.5L5.2 13h6.1l-1 8.5L18.8 11h-6.1l.7-8.5z" fill="currentColor"/></svg>
-                </span>
-                <span class="s3d-orb-val" id="s3d-leg1-val">10</span>
-              </button>
-              <button type="button" class="s3d-orb s3d-orb--leg2" id="space3d-orb-leg2" aria-label="第 2 站综合探宝 5 关">
-                <span class="s3d-orb-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24"><path d="M10.2 3.5a2.3 2.3 0 0 1 4.5.7V6h3.3a2 2 0 0 1 2 2v3.2h-1.6a2.3 2.3 0 1 0 0 4.6H20V19a2 2 0 0 1-2 2h-3.4v-1.7a2.3 2.3 0 1 0-4.6 0V21H6.5a2 2 0 0 1-2-2v-3.5h1.8a2.3 2.3 0 1 0 0-4.6H4.5V8a2 2 0 0 1 2-2h3.7V4.2z" fill="currentColor"/></svg>
-                </span>
-                <span class="s3d-orb-val" id="s3d-leg2-val">5</span>
-              </button>
-            </div>
-
-            <!-- 底部主控制区：超大 3D 果冻点火按钮 + 极简 4 键玻璃底栏 -->
-            <div class="space3d-bottom-ui">
-              <h2 id="home-heading" class="visually-hidden">数学小飞船 3D 太空探索</h2>
+            <!-- 底部主控制区：轻巧悬浮「🚀 一键出发」胶囊 + 极简 4 键卡通玻璃底栏 -->
+            <div class="space3d-bottom-ui is-compact-map">
+              <h2 id="home-heading" class="visually-hidden">数学小飞船星际藏宝大地图</h2>
               <p id="home-progress-line" class="visually-hidden"></p>
 
-              <div class="s3d-launch-wrap">
+              <div class="s3d-launch-wrap is-map-fab">
                 <span class="s3d-launch-aura" aria-hidden="true"></span>
-                <button type="button" class="s3d-launch-btn" id="btn-voyage-launch">
+                <button type="button" class="s3d-launch-btn is-map-fab" id="btn-voyage-launch">
                   <span class="s3d-launch-sheen" aria-hidden="true"></span>
                   <svg class="s3d-launch-rocket" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M14.2 3.2c2.9-.5 5.4-.1 6.3.8.9.9 1.3 3.4.8 6.3-.6 3.2-2.6 6-5.2 8.2l-1.3 1.1-3.1-3.1-2.6 2.6-3.2-3.2 2.6-2.6-3.1-3.1 1.1-1.3c2.2-2.6 5-4.6 7.7-5.7z" fill="currentColor"/>
                     <circle cx="15.2" cy="8.8" r="2" fill="#ff7a1a"/>
                     <path d="M5.2 15.6c-1.5.5-2.5 1.8-2.7 3.7 1.9-.2 3.2-1.2 3.7-2.7l-1-1z" fill="#fef08a"/>
                   </svg>
-                  <span class="s3d-launch-text" id="voyage-launch-label">点火出发</span>
+                  <span class="s3d-launch-text" id="voyage-launch-label">一键出发</span>
                 </button>
               </div>
 
+              <!-- 首页左下星际小伙伴常驻陪伴气泡（有收藏宝物后自动亮起，戳它打气！） -->
+              <button type="button" class="s3d-companion-pill" id="btn-home-companion" hidden aria-label="我的星际小伙伴">
+                <img class="s3d-comp-img" id="home-companion-img" src="" alt="" width="40" height="40">
+                <span class="s3d-comp-bubble" id="home-companion-bubble" hidden></span>
+              </button>
+
               <nav class="s3d-dock" aria-label="快捷功能栏">
-                <button type="button" class="s3d-dock-btn" data-home-page="arith" aria-label="算术选关">
-                  <svg class="s3d-dock-ico" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M13.4 2.5L5.2 13h6.1l-1 8.5L18.8 11h-6.1l.7-8.5z" fill="currentColor"/>
-                  </svg>
+                <button type="button" class="s3d-dock-btn is-arith" data-home-page="arith" aria-label="算术选关">
+                  <span class="s3d-dock-badge" aria-hidden="true">
+                    <svg class="s3d-dock-ico" viewBox="0 0 32 32">
+                      <defs>
+                        <linearGradient id="dockArithG" x1="0" y1="0" x2="1" y2="1">
+                          <stop offset="0%" stop-color="#fef08a"/>
+                          <stop offset="55%" stop-color="#fbbf24"/>
+                          <stop offset="100%" stop-color="#f97316"/>
+                        </linearGradient>
+                      </defs>
+                      <path d="M18.2 3.2L7.2 17.2h7.6l-1.8 11.6 11.8-14.6h-7.5l.9-11z" fill="url(#dockArithG)" stroke="#fff7ed" stroke-width="1.4" stroke-linejoin="round"/>
+                      <path d="M23.5 5.2v4.6M21.2 7.5h4.6" stroke="#fde047" stroke-width="2.1" stroke-linecap="round"/>
+                    </svg>
+                  </span>
                   <span>算术</span>
                 </button>
-                <button type="button" class="s3d-dock-btn" data-home-page="comp" aria-label="综合思维选关">
-                  <svg class="s3d-dock-ico" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M10.2 3.5a2.3 2.3 0 0 1 4.5.7V6h3.3a2 2 0 0 1 2 2v3.2h-1.6a2.3 2.3 0 1 0 0 4.6H20V19a2 2 0 0 1-2 2h-3.4v-1.7a2.3 2.3 0 1 0-4.6 0V21H6.5a2 2 0 0 1-2-2v-3.5h1.8a2.3 2.3 0 1 0 0-4.6H4.5V8a2 2 0 0 1 2-2h3.7V4.2z" fill="currentColor"/>
-                  </svg>
+                <button type="button" class="s3d-dock-btn is-comp" data-home-page="comp" aria-label="综合思维选关">
+                  <span class="s3d-dock-badge" aria-hidden="true">
+                    <svg class="s3d-dock-ico" viewBox="0 0 32 32">
+                      <defs>
+                        <linearGradient id="dockCompG" x1="0" y1="0" x2="1" y2="1">
+                          <stop offset="0%" stop-color="#7dd3fc"/>
+                          <stop offset="55%" stop-color="#38bdf8"/>
+                          <stop offset="100%" stop-color="#2563eb"/>
+                        </linearGradient>
+                      </defs>
+                      <path d="M13.2 5.2a2.9 2.9 0 0 1 5.6.8v2h4.2a2.6 2.6 0 0 1 2.6 2.6v3.9h-1.8a2.8 2.8 0 1 0 0 5.6h1.8V24a2.6 2.6 0 0 1-2.6 2.6h-4.1v-1.9a2.8 2.8 0 1 0-5.6 0v1.9H9a2.6 2.6 0 0 1-2.6-2.6v-4.2h2a2.8 2.8 0 1 0 0-5.6h-2v-3.6A2.6 2.6 0 0 1 9 8h4.2V6z" fill="url(#dockCompG)" stroke="#e0f2fe" stroke-width="1.35" stroke-linejoin="round"/>
+                      <circle cx="12.2" cy="12.6" r="1.7" fill="#fef08a"/>
+                      <circle cx="20.2" cy="21.4" r="1.5" fill="#fda4af"/>
+                    </svg>
+                  </span>
                   <span>综合</span>
                 </button>
-                <button type="button" class="s3d-dock-btn" data-tab="cabin" aria-label="太空舱与飞船">
-                  <svg class="s3d-dock-ico" viewBox="0 0 24 24" aria-hidden="true">
-                    <circle cx="12" cy="12" r="5.4" fill="currentColor"/>
-                    <ellipse cx="12" cy="12" rx="10.2" ry="3.4" transform="rotate(-24 12 12)" fill="none" stroke="currentColor" stroke-width="2.1"/>
-                  </svg>
-                  <span>飞船</span>
+                <button type="button" class="s3d-dock-btn is-cabin" data-tab="cabin" aria-label="我的太空舱">
+                  <span class="s3d-dock-badge" aria-hidden="true">
+                    <svg class="s3d-dock-ico" viewBox="0 0 32 32">
+                      <defs>
+                        <linearGradient id="dockCabinP" x1="0" y1="0" x2="1" y2="1">
+                          <stop offset="0%" stop-color="#e879f9"/>
+                          <stop offset="55%" stop-color="#a855f7"/>
+                          <stop offset="100%" stop-color="#4f46e5"/>
+                        </linearGradient>
+                        <linearGradient id="dockCabinR" x1="0" y1="0" x2="1" y2="0">
+                          <stop offset="0%" stop-color="#fde047"/>
+                          <stop offset="100%" stop-color="#fb923c"/>
+                        </linearGradient>
+                      </defs>
+                      <circle cx="16" cy="16" r="7.4" fill="url(#dockCabinP)" stroke="#f5d0fe" stroke-width="1.2"/>
+                      <ellipse cx="16" cy="16" rx="13" ry="4.1" transform="rotate(-24 16 16)" fill="none" stroke="url(#dockCabinR)" stroke-width="2.5" stroke-linecap="round"/>
+                      <circle cx="13.2" cy="13.2" r="2" fill="#ffffff" opacity="0.5"/>
+                      <circle cx="25.5" cy="7.2" r="1.6" fill="#fef08a"/>
+                    </svg>
+                  </span>
+                  <span>太空舱</span>
                 </button>
-                <button type="button" class="s3d-dock-btn" data-tab="learn" aria-label="数学秘籍">
-                  <svg class="s3d-dock-ico" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M4.5 5.5A2.5 2.5 0 0 1 7 3h11.5a1 1 0 0 1 1 1v15.5a1 1 0 0 1-1 1H7a2.5 2.5 0 0 1-2.5-2.5v-12.5z" fill="currentColor" opacity="0.9"/>
-                    <path d="M12 6.8l1.1 2.4 2.6.4-1.9 1.8.5 2.6L12 12.7 9.7 14l.5-2.6-1.9-1.8 2.6-.4L12 6.8z" fill="#172554"/>
-                  </svg>
+                <button type="button" class="s3d-dock-btn is-learn" data-tab="learn" aria-label="数学秘籍">
+                  <span class="s3d-dock-badge" aria-hidden="true">
+                    <svg class="s3d-dock-ico" viewBox="0 0 32 32">
+                      <defs>
+                        <linearGradient id="dockLearnG" x1="0" y1="0" x2="1" y2="1">
+                          <stop offset="0%" stop-color="#6ee7b7"/>
+                          <stop offset="55%" stop-color="#10b981"/>
+                          <stop offset="100%" stop-color="#0f766e"/>
+                        </linearGradient>
+                      </defs>
+                      <rect x="6" y="4.5" width="20" height="23" rx="4.2" fill="url(#dockLearnG)" stroke="#d1fae5" stroke-width="1.35"/>
+                      <path d="M9.8 5v22" stroke="#a7f3d0" stroke-width="1.5" opacity="0.8"/>
+                      <path d="M17.8 9.2l1.6 3.5 3.8.5-2.8 2.6.7 3.8-3.3-1.8-3.3 1.8.7-3.8-2.8-2.6 3.8-.5 1.6-3.5z" fill="#fde047" stroke="#fef9c3" stroke-width="0.9" stroke-linejoin="round"/>
+                    </svg>
+                  </span>
                   <span>秘籍</span>
                 </button>
               </nav>
@@ -1041,7 +1025,7 @@
                       <label class="check-row"><input type="checkbox" id="chk-exam-sec4" checked><span><strong>四、操作题</strong></span></label>
                       <label class="check-row"><input type="checkbox" id="chk-exam-sec5" checked><span><strong>五、看图列式</strong></span></label>
                       <label class="check-row"><input type="checkbox" id="chk-exam-sec6" checked><span><strong>六、解决问题</strong></span></label>
-                      <label class="check-row"><input type="checkbox" id="chk-exam-sec7" checked><span><strong>⭐ 七、思维拓展营</strong>（图形代换 · 天平等量）</span></label>
+                      <label class="check-row"><input type="checkbox" id="chk-exam-sec7" checked><span><strong>⭐ 七、思维拓展营</strong>（代换 · 间隔 · 追及 · 数阵 · 扫雷）</span></label>
                     </div>
                   </fieldset>
                 </div>
@@ -1205,6 +1189,7 @@
                 <span class="progress-rocket" id="progress-rocket" aria-hidden="true">🚀</span>
               </div>
               <button type="button" class="progress-goal-btn" id="btn-progress-planet" title="打开星际航行图鉴与飞船换装" aria-label="打开星际航行图鉴">☄️</button>
+              <span class="quest-chest-badge" id="quiz-quest-chest" hidden aria-label="目标宝箱解锁进度">🎁 🔒🔒</span>
             </div>
           </div>
 
@@ -1310,7 +1295,8 @@
             <div class="quiz-progress-fill" id="comp-progress-fill" style="--pct: 0%;">
               <span class="progress-rocket" aria-hidden="true">🚀</span>
             </div>
-            <span class="progress-goal-static" aria-hidden="true">🏆</span>
+            <span class="progress-goal-static" id="comp-goal-static" aria-hidden="true">🏆</span>
+            <span class="quest-chest-badge" id="comp-quest-chest" hidden aria-label="目标宝箱解锁进度">🎁 🔓🔒</span>
           </div>
 
           <div class="comp-question-stage">
@@ -1483,109 +1469,152 @@
 
     <!-- ==================== 视图 3B：小朋友专属「🪐 我的太空舱」 ==================== -->
     <section class="tab-panel" id="panel-cabin" hidden aria-labelledby="cabin-heading">
-      <div class="cabin-container" id="cabin-container" data-active-pane="dress">
-        <div class="subpage-back-row">
-          <button type="button" class="btn btn-sm btn-ghost back-home-btn" data-tab="home">← 返回首页菜单</button>
-        </div>
-        <!-- 1. 飞船心情 + 今日 10 题充能状态卡 -->
-        <div class="card cabin-hero-card" id="cabin-hero-card">
-          <div class="cabin-ship-badge" id="cabin-ship-avatar" aria-hidden="true">🚀</div>
-          <div class="cabin-hero-body">
-            <div class="cabin-hero-top">
-              <h2 id="cabin-heading">🪐 我的太空舱</h2>
-              <span class="cabin-star-pill" id="cabin-star-total">⭐ 累计 0 颗纯金星</span>
+      <div class="cabin-container cabin-v2" id="cabin-container" data-cabin-page="hub">
+        <h2 id="cabin-heading" class="visually-hidden">我的太空舱</h2>
+
+        <!-- 页面 0：太空舱主大厅（飞船展示台 + 卡通游戏入口磁贴） -->
+        <div class="cabin-page" id="cabin-page-hub">
+          <div class="cabin-topbar">
+            <button type="button" class="btn btn-sm btn-secondary focus-back-btn" data-tab="home">← 首页</button>
+            <div class="cabin-top-pills">
+              <span class="cabin-candy-pill is-gold" id="cabin-star-total">⭐ 0</span>
+              <span class="cabin-candy-pill is-fire" id="cabin-streak-pill">🔥 0天</span>
+              <button type="button" class="cabin-candy-pill is-shield-btn" id="btn-use-shield" hidden>🛡️ 救连胜</button>
             </div>
-            <p class="cabin-mood-bubble" id="cabin-mood-text">🔋 飞船能量槽还没满，完成今天 10 题就满能起飞啦！</p>
-            <div class="cabin-gauges">
-              <div class="cabin-gauge-row">
-                <span class="cg-label" id="cabin-daily-label">今日充能：0 / 10 题</span>
-                <div class="planet-bar"><div class="planet-bar-fill is-daily" id="cabin-daily-fill" style="inline-size: 0%;"></div></div>
+          </div>
+
+          <!-- 卡通飞船主舞台 -->
+          <div class="cabin-stage-card" id="cabin-hero-card">
+            <div class="cabin-stage-stars" aria-hidden="true"><span>✦</span><span>★</span><span>✦</span></div>
+            <div class="cabin-stage-avatars">
+              <button type="button" class="cabin-float-ship" id="cabin-ship-avatar" aria-label="点一点给小飞船加油">🚀</button>
+              <button type="button" class="cabin-pet-mini" id="cabin-pet-avatar" hidden aria-label="我的星际小伙伴">
+                <img id="cabin-pet-img" src="" alt="" width="44" height="44">
+              </button>
+            </div>
+            <div class="cabin-stage-info">
+              <strong class="cabin-ship-title" id="cabin-ship-name">经典小火箭</strong>
+              <div class="cabin-mini-gauges">
+                <div class="cabin-mini-gauge">
+                  <span id="cabin-daily-label">⚡ 0/15</span>
+                  <div class="cabin-mini-bar"><div class="cabin-mini-fill is-daily" id="cabin-daily-fill" style="inline-size:0%"></div></div>
+                </div>
+                <div class="cabin-mini-gauge">
+                  <span id="cabin-planet-label">☄️ 差10⭐</span>
+                  <div class="cabin-mini-bar"><div class="cabin-mini-fill is-planet" id="cabin-planet-fill" style="inline-size:0%"></div></div>
+                </div>
               </div>
-              <div class="cabin-gauge-row">
-                <span class="cg-label" id="cabin-planet-label">下一站：☄️ 水星前哨（还差 10⭐）</span>
-                <div class="planet-bar"><div class="planet-bar-fill" id="cabin-planet-fill" style="inline-size: 0%;"></div></div>
-              </div>
             </div>
+            <button type="button" class="cabin-go-jelly" id="btn-cabin-go-daily">🚀 出发</button>
           </div>
-          <div class="cabin-hero-cta">
-            <button type="button" class="btn btn-primary" id="btn-cabin-go-daily">🚀 启动今日星际航程</button>
+
+          <!-- 藏宝舱大横幅 + 4 大卡通游戏模块入口 -->
+          <button type="button" class="cabin-tile cabin-tile--hero is-vault" data-cabin-page="vault">
+            <span class="cabin-tile-badge" id="cabin-tile-vault-badge">0 / 30</span>
+            <span class="cabin-tile-ico" aria-hidden="true">🎁</span>
+            <div class="cabin-tile-copy">
+              <strong>我的藏宝舱</strong>
+              <small>盲盒萌物图鉴 · 点开就能玩</small>
+            </div>
+            <span class="cabin-tile-arrow" aria-hidden="true">➔</span>
+          </button>
+
+          <div class="cabin-tile-grid" role="group" aria-label="选择太空舱功能模块">
+            <button type="button" class="cabin-tile is-ships" data-cabin-page="ships">
+              <span class="cabin-tile-badge" id="cabin-tile-ships-badge">1/8</span>
+              <span class="cabin-tile-ico" aria-hidden="true">🚀</span>
+              <strong>换飞船</strong>
+            </button>
+            <button type="button" class="cabin-tile is-sky" data-cabin-page="sky">
+              <span class="cabin-tile-badge" id="cabin-tile-sky-badge">☁️ 蓝天</span>
+              <span class="cabin-tile-ico" aria-hidden="true">🎨</span>
+              <strong>换天空</strong>
+            </button>
+            <button type="button" class="cabin-tile is-stickers" data-cabin-page="stickers">
+              <span class="cabin-tile-badge" id="cabin-tile-stickers-badge">14天</span>
+              <span class="cabin-tile-ico" aria-hidden="true">🌟</span>
+              <strong>贴纸簿</strong>
+            </button>
+            <button type="button" class="cabin-tile is-route" data-cabin-page="route">
+              <span class="cabin-tile-badge" id="cabin-tile-route-badge">1/8站</span>
+              <span class="cabin-tile-ico" aria-hidden="true">🪐</span>
+              <strong>星球图</strong>
+            </button>
           </div>
         </div>
 
-        <!-- 2. 每周 1 次「🛡️ 连胜保护盾」救回连续打卡提示（仅昨天漏签且本周有盾时显示） -->
-        <div class="card cabin-shield-banner" id="cabin-shield-banner" hidden>
-          <div class="shield-copy">
-            <strong>🛡️ 哎呀，昨天忘打卡啦？别伤心！</strong>
-            <p id="cabin-shield-desc">每周送你 1 次免费「连胜保护盾」，点一下就能救回你的连续打卡记录！</p>
+        <!-- 子页 0：🎁 我的藏宝舱 -->
+        <div class="cabin-page" id="cabin-page-vault" hidden>
+          <div class="cabin-subbar">
+            <button type="button" class="btn btn-sm btn-secondary focus-back-btn" data-cabin-page="hub">← 返回</button>
+            <strong class="cabin-subbar-title">🎁 我的藏宝舱</strong>
+            <span class="cabin-candy-pill is-gold" id="cabin-vault-count-pill">0 / 30</span>
           </div>
-          <button type="button" class="btn btn-accent" id="btn-use-shield">🛡️ 立刻修补连胜</button>
+          <div class="vault-theme-bar" id="vault-theme-bar" role="tablist" aria-label="按主题筛选宝物"></div>
+          <div class="cabin-subcard">
+            <div class="vault-grid" id="cabin-vault-grid"></div>
+          </div>
         </div>
 
-        <!-- 手机端太空舱 3 分区一键切换（告别长滚动；平板/桌面全部展开自动隐藏） -->
-        <div class="mobile-subtabs" id="cabin-mobile-tabs" role="tablist" aria-label="太空舱分区切换">
-          <button type="button" class="msub-btn is-active" role="tab" aria-selected="true" data-cabin-pane="dress">🚀 换装背景</button>
-          <button type="button" class="msub-btn" role="tab" aria-selected="false" data-cabin-pane="stickers">🌟 14天贴纸</button>
-          <button type="button" class="msub-btn" role="tab" aria-selected="false" data-cabin-pane="route">🌌 航行路线</button>
+        <!-- 子页 1：🚀 换飞船 -->
+        <div class="cabin-page" id="cabin-page-ships" hidden>
+          <div class="cabin-subbar">
+            <button type="button" class="btn btn-sm btn-secondary focus-back-btn" data-cabin-page="hub">← 返回</button>
+            <strong class="cabin-subbar-title">🚀 飞船车库</strong>
+            <span class="cabin-candy-pill is-gold" id="cabin-ships-star-pill">⭐ 0</span>
+          </div>
+          <div class="cabin-subcard">
+            <div class="ship-wardrobe cabin-ship-grid" id="cabin-ship-wardrobe" role="group" aria-label="选择飞船外观"></div>
+          </div>
         </div>
 
-        <!-- 3. 装扮区：专属飞船换装 + 护眼太空主题 -->
-        <div class="cabin-dress-grid" data-cabin-pane="dress">
-          <div class="card">
-            <div class="card-head">
-              <h3>🚀 专属飞船换装</h3>
-              <span class="tag tag-orange">攒金星解锁</span>
-            </div>
-            <div class="ship-wardrobe" id="cabin-ship-wardrobe" role="group" aria-label="选择飞船外观"></div>
+        <!-- 子页 2：🎨 换天空 -->
+        <div class="cabin-page" id="cabin-page-sky" hidden>
+          <div class="cabin-subbar">
+            <button type="button" class="btn btn-sm btn-secondary focus-back-btn" data-cabin-page="hub">← 返回</button>
+            <strong class="cabin-subbar-title">🎨 换天空</strong>
+            <span class="cabin-candy-pill is-sky">随心换</span>
           </div>
-
-          <div class="card">
-            <div class="card-head">
-              <h3>🎨 驾驶舱护眼背景</h3>
-              <span class="tag tag-blue">随心切换</span>
-            </div>
-            <p class="card-desc">选一个你最喜欢的闯关天空，随时都可以换哦：</p>
-            <div class="cabin-theme-cards" role="group" aria-label="切换护眼背景主题">
+          <div class="cabin-subcard">
+            <div class="cabin-theme-cards cabin-sky-big" role="group" aria-label="切换护眼背景主题">
               <button type="button" class="cabin-theme-btn theme-pill is-active" data-kid-theme="sky" aria-pressed="true">
                 <span class="ct-icon" aria-hidden="true">☁️</span>
                 <strong>晴空蓝天</strong>
-                <small>清爽明亮</small>
               </button>
               <button type="button" class="cabin-theme-btn theme-pill" data-kid-theme="meadow" aria-pressed="false">
                 <span class="ct-icon" aria-hidden="true">🌿</span>
                 <strong>护眼草地</strong>
-                <small>柔和清新</small>
               </button>
               <button type="button" class="cabin-theme-btn theme-pill" data-kid-theme="space" aria-pressed="false">
                 <span class="ct-icon" aria-hidden="true">✨</span>
                 <strong>星际夜空</strong>
-                <small>酷炫太空</small>
               </button>
             </div>
           </div>
         </div>
 
-        <!-- 4. 14 天星际贴纸簿 -->
-        <div class="card" data-cabin-pane="stickers">
-          <div class="card-head">
-            <h3>🌟 14 天星际贴纸簿</h3>
-            <span class="tag tag-green" id="cabin-shield-status">🛡️ 本周保护盾可用</span>
+        <!-- 子页 3：🌟 贴纸簿 -->
+        <div class="cabin-page" id="cabin-page-stickers" hidden>
+          <div class="cabin-subbar">
+            <button type="button" class="btn btn-sm btn-secondary focus-back-btn" data-cabin-page="hub">← 返回</button>
+            <strong class="cabin-subbar-title">🌟 14天贴纸</strong>
+            <span class="cabin-candy-pill is-green" id="cabin-shield-status">🛡️ 1/1</span>
           </div>
-          <div class="sticker-wall" id="cabin-sticker-wall"></div>
+          <div class="cabin-subcard">
+            <div class="sticker-wall" id="cabin-sticker-wall"></div>
+          </div>
         </div>
 
-        <!-- 5. 8 大星际航行站点 -->
-        <div class="card" data-cabin-pane="route">
-          <div class="card-head">
-            <h3>🌌 8 大星际航行路线</h3>
-            <span class="tag tag-blue" id="cabin-unlocked-count">已抵达 1 / 8 站</span>
+        <!-- 子页 4：🪐 星球图 -->
+        <div class="cabin-page" id="cabin-page-route" hidden>
+          <div class="cabin-subbar">
+            <button type="button" class="btn btn-sm btn-secondary focus-back-btn" data-cabin-page="hub">← 返回</button>
+            <strong class="cabin-subbar-title">🪐 星球航线</strong>
+            <span class="cabin-candy-pill is-sky" id="cabin-unlocked-count">1 / 8 站</span>
           </div>
-          <div class="planet-route-grid" id="cabin-planet-route"></div>
-        </div>
-
-        <!-- 6. 一次性 iPad / 手机主屏幕快捷方式提示（非独立 PWA 模式下显示） -->
-        <div class="card cabin-pwa-tip" id="cabin-pwa-tip" hidden>
-          <p>📱 <strong>小提示</strong>：在 iPad / 手机浏览器点「分享 → 添加到主屏幕」，以后小朋友直接点桌面 <strong>🚀 数学小飞船</strong> 图标就能 1 秒直达今日任务（断网也能练）！</p>
-          <button type="button" class="btn btn-sm btn-ghost" id="btn-dismiss-pwa-tip">知道了</button>
+          <div class="cabin-subcard">
+            <div class="planet-route-grid cabin-route-cards" id="cabin-planet-route"></div>
+          </div>
         </div>
       </div>
     </section>
@@ -2179,16 +2208,65 @@
     </div>
   </dialog>
 
-  <script defer src="math-engine.js?v=20261230u"></script>
-  <script defer src="svg-helpers.js?v=20261230u"></script>
-  <script defer src="exam-svg.js?v=20261230u"></script>
-  <script defer src="exam-engine.js?v=20261230u"></script>
-  <script defer src="coach-stage.js?v=20261230u"></script>
-  <script defer src="comprehensive-hub.js?v=20261230u"></script>
-  <script defer src="reminder.js?v=20261230u"></script>
-  <script defer src="api-client.js?v=20261230u"></script>
-  <script defer src="learn-hub.js?v=20261230u"></script>
-  <script type="module" src="space-3d.js?v=20261230u"></script>
-  <script defer src="app.js?v=20261230u"></script>
+  <!-- ==================== 全自动环节切换过场动画（零思考、零点按！） ==================== -->
+  <div class="voyage-warp-overlay" id="voyage-warp-overlay" hidden aria-live="polite">
+    <div class="voyage-warp-card">
+      <div class="voyage-warp-emoji" id="voyage-warp-emoji" aria-hidden="true">🚀</div>
+      <strong class="voyage-warp-title" id="voyage-warp-title">⚡ 能量满啦！</strong>
+      <span class="voyage-warp-sub" id="voyage-warp-sub">飞向第 2 站…</span>
+      <div class="voyage-warp-bar"><div class="voyage-warp-fill" id="voyage-warp-fill"></div></div>
+    </div>
+  </div>
+
+  <!-- ==================== 游戏化「🎁 打开星际宝箱」全屏互动弹窗（支持重复点开玩！） ==================== -->
+  <dialog id="chest-dialog" class="chest-dialog" aria-labelledby="chest-title">
+    <div class="chest-stage" id="chest-stage" data-phase="closed">
+      <div class="chest-confetti" id="chest-confetti" aria-hidden="true"></div>
+
+      <!-- 阶段 1：等待拍开宝箱（点 3 下） -->
+      <div class="chest-closed-view" id="chest-closed-view">
+        <span class="chest-pill-tag" id="chest-top-tag">🎁 今日星际宝箱</span>
+        <button type="button" class="chest-box-btn" id="btn-chest-tap" aria-label="点击打开宝箱">
+          <span class="chest-aura" aria-hidden="true"></span>
+          <span class="chest-emoji" id="chest-emoji" aria-hidden="true">🎁</span>
+        </button>
+        <div class="chest-tap-dots" id="chest-tap-dots" aria-hidden="true">
+          <span class="ct-dot"></span><span class="ct-dot"></span><span class="ct-dot"></span>
+        </div>
+        <strong class="chest-cta-hint" id="chest-tap-hint">👆 快点 3 下打开宝箱！</strong>
+      </div>
+
+      <!-- 阶段 2：宝物惊喜登场（可反复戳它互动 + 重复开箱 + 去藏宝舱） -->
+      <div class="chest-reveal-view" id="chest-reveal-view" hidden>
+        <span class="chest-rarity-tag" id="chest-rarity-tag">✨ 新宝物入库</span>
+        <button type="button" class="chest-toy-stage" id="btn-chest-poke" aria-label="戳一戳可爱宝物">
+          <span class="chest-rays" aria-hidden="true"></span>
+          <img class="chest-toy-img" id="chest-toy-img" src="" alt="" width="180" height="180">
+          <span class="chest-poke-hearts" id="chest-poke-hearts" aria-hidden="true"></span>
+        </button>
+        <h2 class="chest-toy-name" id="chest-title">太空小柴犬</h2>
+        <p class="chest-toy-line" id="chest-toy-line">👆 戳戳它会跳起来哦！</p>
+        <div class="chest-actions">
+          <button type="button" class="btn btn-secondary chest-act-btn" id="btn-chest-replay">🎁 再开一次</button>
+          <button type="button" class="btn btn-accent chest-act-btn" id="btn-chest-companion">⭐ 带它一起飞</button>
+          <button type="button" class="btn btn-primary chest-act-btn is-wide" id="btn-chest-go-vault">🪐 去藏宝舱看看 ➔</button>
+          <button type="button" class="btn btn-ghost chest-act-home" id="btn-chest-home">🗺️ 放回星图看看</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <script defer src="math-engine.js?v=20261231a"></script>
+  <script defer src="treasure-vault.js?v=20261231a"></script>
+  <script defer src="star-map.js?v=20261231a"></script>
+  <script defer src="svg-helpers.js?v=20261231a"></script>
+  <script defer src="exam-svg.js?v=20261231a"></script>
+  <script defer src="exam-engine.js?v=20261231a"></script>
+  <script defer src="coach-stage.js?v=20261231a"></script>
+  <script defer src="comprehensive-hub.js?v=20261231a"></script>
+  <script defer src="reminder.js?v=20261231a"></script>
+  <script defer src="api-client.js?v=20261231a"></script>
+  <script defer src="learn-hub.js?v=20261231a"></script>
+  <script defer src="app.js?v=20261231a"></script>
 </body>
 </html>

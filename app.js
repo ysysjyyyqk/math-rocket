@@ -143,17 +143,352 @@
     });
   });
 
-  $$('#cabin-mobile-tabs [data-cabin-pane]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const pane = btn.dataset.cabinPane || 'dress';
-      const cc = $('#cabin-container');
-      if (cc) cc.dataset.activePane = pane;
-      $$('#cabin-mobile-tabs [data-cabin-pane]').forEach((b) => {
-        const active = b === btn;
-        b.classList.toggle('is-active', active);
-        b.setAttribute('aria-selected', String(active));
-      });
+  function switchCabinPage(pageKey = 'hub') {
+    const safe = ['hub', 'vault', 'ships', 'sky', 'stickers', 'route'].includes(pageKey) ? pageKey : 'hub';
+    const cc = $('#cabin-container');
+    if (cc) cc.dataset.cabinPage = safe;
+    $$('#panel-cabin .cabin-page').forEach((p) => {
+      p.hidden = p.id !== `cabin-page-${safe}`;
     });
+    if (safe === 'vault') renderCabinVault();
+  }
+
+  $$('#panel-cabin [data-cabin-page]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      ReminderKit.playSound('tap', state.soundEnabled);
+      switchCabinPage(btn.dataset.cabinPage || 'hub');
+    });
+  });
+
+  $('#cabin-ship-avatar')?.addEventListener('click', (e) => {
+    const el = e.currentTarget;
+    el.classList.remove('is-boing');
+    void el.offsetWidth;
+    el.classList.add('is-boing');
+    ReminderKit.playSound('launch', state.soundEnabled);
+  });
+
+  /* ==================== 全自动环节过场 + 游戏化「🎁 打开宝箱 & 藏宝舱」引擎 ==================== */
+
+  function playAutoWarp(emoji, title, sub, durationMs = 1350) {
+    const overlay = $('#voyage-warp-overlay');
+    if (!overlay) return Promise.resolve();
+    const emEl = $('#voyage-warp-emoji');
+    const tiEl = $('#voyage-warp-title');
+    const suEl = $('#voyage-warp-sub');
+    const fillEl = $('#voyage-warp-fill');
+    if (emEl) emEl.textContent = emoji;
+    if (tiEl) tiEl.textContent = title;
+    if (suEl) suEl.textContent = sub;
+    if (fillEl) {
+      fillEl.style.transition = 'none';
+      fillEl.style.inlineSize = '0%';
+      void fillEl.offsetWidth;
+      fillEl.style.transition = `inline-size ${durationMs}ms linear`;
+      fillEl.style.inlineSize = '100%';
+    }
+    overlay.hidden = false;
+    return new Promise((resolve) => {
+      setTimeout(() => {
+        overlay.hidden = true;
+        resolve();
+      }, durationMs);
+    });
+  }
+
+  let activeVaultTheme = 'all';
+  let activeChestCtx = null;
+  let homeCompBubbleTimer = null;
+
+  function renderHomeCompanion() {
+    const tv = window.TreasureVault;
+    const btn = $('#btn-home-companion');
+    const img = $('#home-companion-img');
+    const cabinPetBtn = $('#cabin-pet-avatar');
+    const cabinPetImg = $('#cabin-pet-img');
+    const comp = tv ? tv.getCompanion(state) : null;
+    if (btn && img) {
+      if (comp) {
+        img.src = comp.img;
+        img.alt = comp.name;
+        btn.hidden = false;
+      } else {
+        btn.hidden = true;
+      }
+    }
+    if (cabinPetBtn && cabinPetImg) {
+      if (comp) {
+        cabinPetImg.src = comp.img;
+        cabinPetImg.alt = comp.name;
+        cabinPetBtn.hidden = false;
+      } else {
+        cabinPetBtn.hidden = true;
+      }
+    }
+  }
+
+  function triggerCompanionPoke(fromHome = true) {
+    const tv = window.TreasureVault;
+    const comp = tv ? tv.getCompanion(state) : null;
+    if (!comp) return;
+    ReminderKit.playSound('match', state.soundEnabled);
+    if (fromHome) {
+      const btn = $('#btn-home-companion');
+      const bub = $('#home-companion-bubble');
+      if (btn) {
+        btn.classList.remove('is-boing');
+        void btn.offsetWidth;
+        btn.classList.add('is-boing');
+      }
+      if (bub) {
+        bub.textContent = comp.line;
+        bub.hidden = false;
+        clearTimeout(homeCompBubbleTimer);
+        homeCompBubbleTimer = setTimeout(() => { bub.hidden = true; }, 2800);
+      }
+    } else {
+      openTreasureChestModal({ item: comp, meta: comp.meta, isNew: false, isReplayFromVault: true }, { startRevealed: true });
+    }
+  }
+
+  $('#btn-home-companion')?.addEventListener('click', () => triggerCompanionPoke(true));
+  $('#cabin-pet-avatar')?.addEventListener('click', () => triggerCompanionPoke(false));
+
+  function renderCabinVault() {
+    const tv = window.TreasureVault;
+    if (!tv) return;
+    const tb = tv.ensureBoxState(state);
+    const ownedList = tv.getOwnedList(state);
+    const comp = tv.getCompanion(state);
+    const totalCount = tv.TREASURES.length;
+
+    const pill = $('#cabin-vault-count-pill');
+    const hubBadge = $('#cabin-tile-vault-badge');
+    if (pill) pill.textContent = `${ownedList.length} / ${totalCount}`;
+    if (hubBadge) hubBadge.textContent = `${ownedList.length} / ${totalCount}`;
+
+    const bar = $('#vault-theme-bar');
+    if (bar) {
+      bar.innerHTML = tv.THEMES.map((th) => {
+        const active = activeVaultTheme === th.id;
+        return `<button type="button" class="vault-theme-pill ${active ? 'is-active' : ''}" data-vtheme="${th.id}" role="tab" aria-selected="${active}">${th.icon} ${th.name}</button>`;
+      }).join('');
+    }
+
+    const grid = $('#cabin-vault-grid');
+    if (!grid) return;
+    const items = activeVaultTheme === 'all'
+      ? tv.TREASURES
+      : tv.TREASURES.filter((t) => t.theme === activeVaultTheme);
+
+    grid.innerHTML = items.map((item) => {
+      const meta = tb.owned[item.id];
+      const isOwned = Boolean(meta);
+      const isComp = Boolean(comp && comp.id === item.id);
+      const isRare = Boolean(item.rare || (meta && meta.shiny));
+      if (!isOwned) {
+        return `<div class="vault-card is-locked" aria-label="未解锁神秘宝物">
+          <div class="vault-thumb"><img src="${item.img}" alt="" loading="lazy" width="96" height="96"></div>
+          <span class="vault-lock-q" aria-hidden="true">?</span>
+          <strong class="vault-name">神秘宝物</strong>
+        </div>`;
+      }
+      return `<button type="button" class="vault-card is-owned ${isRare ? 'is-rare' : ''} ${isComp ? 'is-comp' : ''}" data-vault-id="${item.id}">
+        ${isRare ? '<span class="vault-crown" aria-hidden="true">👑</span>' : ''}
+        ${isComp ? '<span class="vault-comp-tag">⭐陪伴</span>' : ''}
+        <div class="vault-thumb anim-${item.anim || 'bob'}"><img src="${item.img}" alt="${escHtml(item.name)}" loading="lazy" width="96" height="96"></div>
+        <strong class="vault-name">${escHtml(item.name)}</strong>
+      </button>`;
+    }).join('');
+  }
+
+  $('#vault-theme-bar')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-vtheme]');
+    if (!btn) return;
+    activeVaultTheme = btn.dataset.vtheme || 'all';
+    ReminderKit.playSound('tap', state.soundEnabled);
+    renderCabinVault();
+  });
+
+  $('#cabin-vault-grid')?.addEventListener('click', (e) => {
+    const card = e.target.closest('[data-vault-id]');
+    if (!card || !window.TreasureVault) return;
+    const id = card.dataset.vaultId;
+    const item = window.TreasureVault.BY_ID.get(id);
+    if (!item) return;
+    const tb = window.TreasureVault.ensureBoxState(state);
+    ReminderKit.playSound('tap', state.soundEnabled);
+    openTreasureChestModal(
+      { item, meta: tb.owned[id], isNew: false, isReplayFromVault: true },
+      { startRevealed: true }
+    );
+  });
+
+  function spawnChestConfetti() {
+    const box = $('#chest-confetti');
+    if (!box) return;
+    const colors = ['#fde047', '#fb923c', '#38bdf8', '#f472b6', '#4ade80', '#c084fc'];
+    box.innerHTML = Array.from({ length: 22 }, (_, i) => {
+      const left = (i * 4.7 + (i % 3) * 2) % 96;
+      const delay = ((i % 6) * 0.08).toFixed(2);
+      const col = colors[i % colors.length];
+      return `<span class="cc-piece" style="left:${left}%;animation-delay:${delay}s;background:${col}"></span>`;
+    }).join('');
+  }
+
+  function spawnPokeHearts() {
+    const box = $('#chest-poke-hearts');
+    if (!box) return;
+    const icons = ['⭐', '💛', '✨', '💖', '🌟'];
+    box.innerHTML = Array.from({ length: 5 }, (_, i) => {
+      const dx = (i - 2) * 26;
+      return `<span class="cp-heart" style="--dx:${dx}px;animation-delay:${i * 0.05}s">${icons[i]}</span>`;
+    }).join('');
+  }
+
+  function syncChestCompanionBtn() {
+    const btn = $('#btn-chest-companion');
+    if (!btn || !activeChestCtx || !window.TreasureVault) return;
+    const curComp = window.TreasureVault.getCompanion(state);
+    const isCur = Boolean(curComp && curComp.id === activeChestCtx.item.id);
+    btn.textContent = isCur ? '✓ 正在陪你飞' : '⭐ 带它一起飞';
+    btn.classList.toggle('is-active', isCur);
+  }
+
+  function showChestPhase(phase) {
+    const stage = $('#chest-stage');
+    const closedV = $('#chest-closed-view');
+    const revealV = $('#chest-reveal-view');
+    if (stage) stage.dataset.phase = phase;
+    if (closedV) closedV.hidden = phase !== 'closed';
+    if (revealV) revealV.hidden = phase !== 'revealed';
+    if (phase === 'closed') {
+      if (activeChestCtx) activeChestCtx.taps = 0;
+      $$('#chest-tap-dots .ct-dot').forEach((d) => d.classList.remove('is-lit'));
+      const hint = $('#chest-tap-hint');
+      if (hint) hint.textContent = '👆 快点 3 下打开宝箱！';
+      const boxBtn = $('#btn-chest-tap');
+      if (boxBtn) boxBtn.classList.remove('is-shake-1', 'is-shake-2');
+    } else if (activeChestCtx) {
+      const { item, isNew, isShinyUpgrade, isTodayRepeat, isReplayFromVault } = activeChestCtx;
+      const img = $('#chest-toy-img');
+      const title = $('#chest-title');
+      const line = $('#chest-toy-line');
+      const tag = $('#chest-rarity-tag');
+      const stageBtn = $('#btn-chest-poke');
+      if (img) {
+        img.src = item.img;
+        img.alt = item.name;
+      }
+      if (stageBtn) {
+        stageBtn.className = `chest-toy-stage anim-${item.anim || 'bob'}${item.rare ? ' is-rare' : ''}`;
+      }
+      if (title) title.textContent = item.name;
+      if (line) line.textContent = item.line;
+      if (tag) {
+        if (activeChestCtx.zoneJustCompleted) tag.textContent = '🌈 整片星云 6/6 点亮！皇冠荣耀！';
+        else if (item.rare && isNew) tag.textContent = '👑 传说隐藏款！';
+        else if (isShinyUpgrade) tag.textContent = '✨ 闪耀进化成功！';
+        else if (isNew) tag.textContent = '✨ 新宝物已收入藏宝舱！';
+        else if (isTodayRepeat) tag.textContent = '🌟 幸运彩蛋 +2⭐ · 明天再来点亮新地点！';
+        else if (isReplayFromVault) tag.textContent = item.rare ? '👑 我的传说藏品' : '🎁 我的可爱藏品';
+        else tag.textContent = '🎁 星际宝物';
+      }
+      syncChestCompanionBtn();
+      spawnChestConfetti();
+      if (state.soundEnabled && window.ReminderKit && typeof window.ReminderKit.speak === 'function') {
+        try { window.ReminderKit.speak(`${item.name}！${item.line}`); } catch { /* ignore */ }
+      }
+    }
+  }
+
+  function openTreasureChestModal(drawRes, opts = {}) {
+    const dlg = $('#chest-dialog');
+    if (!dlg || !drawRes || !drawRes.item) return;
+    activeChestCtx = { ...drawRes, taps: 0 };
+    const topTag = $('#chest-top-tag');
+    if (topTag) {
+      topTag.textContent = drawRes.item.rare ? '👑 金色传说宝箱' : '🎁 今日星际宝箱';
+    }
+    showChestPhase(opts.startRevealed ? 'revealed' : 'closed');
+    if (!dlg.open) dlg.showModal();
+  }
+
+  $('#btn-chest-tap')?.addEventListener('click', () => {
+    if (!activeChestCtx) return;
+    activeChestCtx.taps = (activeChestCtx.taps || 0) + 1;
+    const t = activeChestCtx.taps;
+    const dots = $$('#chest-tap-dots .ct-dot');
+    dots.forEach((d, idx) => d.classList.toggle('is-lit', idx < t));
+    const boxBtn = $('#btn-chest-tap');
+    const hint = $('#chest-tap-hint');
+    if (t < 3) {
+      ReminderKit.playSound(t === 1 ? 'tap' : 'match', state.soundEnabled);
+      if (boxBtn) {
+        boxBtn.classList.remove('is-shake-1', 'is-shake-2');
+        void boxBtn.offsetWidth;
+        boxBtn.classList.add(t === 1 ? 'is-shake-1' : 'is-shake-2');
+      }
+      if (hint) hint.textContent = t === 1 ? '👆 再点 2 下！要开啦！' : '👆 最后 1 下！快点开！';
+    } else {
+      ReminderKit.playSound('celebrate', state.soundEnabled);
+      triggerStarBurst(true);
+      showChestPhase('revealed');
+    }
+  });
+
+  $('#btn-chest-poke')?.addEventListener('click', () => {
+    if (!activeChestCtx) return;
+    const btn = $('#btn-chest-poke');
+    if (btn) {
+      btn.classList.remove('is-boing');
+      void btn.offsetWidth;
+      btn.classList.add('is-boing');
+    }
+    spawnPokeHearts();
+    ReminderKit.playSound('match', state.soundEnabled);
+    if (state.soundEnabled && window.ReminderKit && typeof window.ReminderKit.speak === 'function') {
+      try { window.ReminderKit.speak(activeChestCtx.item.line); } catch { /* ignore */ }
+    }
+  });
+
+  $('#btn-chest-replay')?.addEventListener('click', () => {
+    ReminderKit.playSound('tap', state.soundEnabled);
+    showChestPhase('closed');
+  });
+
+  $('#btn-chest-companion')?.addEventListener('click', () => {
+    if (!activeChestCtx || !window.TreasureVault) return;
+    window.TreasureVault.setCompanion(state, activeChestCtx.item.id);
+    MathEngine.saveState(state);
+    syncPrefsToCloud({ treasureBox: state.treasureBox });
+    ReminderKit.playSound('celebrate', state.soundEnabled);
+    syncChestCompanionBtn();
+    renderHomeCompanion();
+    renderCabinVault();
+  });
+
+  $('#btn-chest-go-vault')?.addEventListener('click', () => {
+    const dlg = $('#chest-dialog');
+    if (dlg && dlg.open) dlg.close();
+    ReminderKit.playSound('tap', state.soundEnabled);
+    switchTab('cabin');
+    switchCabinPage('vault');
+  });
+
+  $('#btn-chest-home')?.addEventListener('click', () => {
+    const ctxSnap = activeChestCtx ? { ...activeChestCtx } : null;
+    const dlg = $('#chest-dialog');
+    if (dlg && dlg.open) dlg.close();
+    ReminderKit.playSound('tap', state.soundEnabled);
+    switchTab('home');
+    if (window.StarMap) {
+      if (ctxSnap && ctxSnap.isNew && ctxSnap.slotId) {
+        window.StarMap.celebrateNewHome(ctxSnap.slotId, Boolean(ctxSnap.zoneJustCompleted));
+      } else {
+        window.StarMap.refresh();
+      }
+    }
   });
 
   if (dialogEl) {
@@ -372,16 +707,84 @@
 
   let currentHomePage = 'main';
 
+  function syncQuizQuestChest(pulse = false) {
+    const badge = $('#quiz-quest-chest');
+    const planetBtn = $('#btn-progress-planet');
+    const isQuest = Boolean(quiz.isVoyageLeg1 && !quiz.isRevenge && window.TreasureVault);
+    if (planetBtn) planetBtn.hidden = isQuest;
+    if (!badge) return;
+    badge.hidden = !isQuest;
+    if (!isQuest) return;
+    const q = window.TreasureVault.getActiveQuest(state);
+    const slot = q && window.TreasureVault.SLOT_BY_ID.get(q.slotId);
+    const icon = (slot && slot.zoneIcon) || '🎁';
+    badge.textContent = `${icon} 🔒🔒`;
+    if (pulse) {
+      badge.classList.remove('is-pulse');
+      void badge.offsetWidth;
+      badge.classList.add('is-pulse');
+    }
+  }
+
+  function launchQuestForSlot(slot) {
+    if (!window.TreasureVault || !slot) {
+      launchDailyVoyage(false, false, 'auto');
+      return;
+    }
+    const quest = window.TreasureVault.startOrResumeQuest(state, slot.slotId);
+    MathEngine.saveState(state);
+    syncPrefsToCloud({ treasureBox: state.treasureBox });
+    if (window.StarMap) window.StarMap.refresh();
+
+    if (quest.leg1Done && !quest.leg2Done) {
+      launchDailyVoyage(false, false, 'leg2');
+    } else {
+      launchDailyVoyage(false, false, 'leg1');
+    }
+  }
+
   function syncSpace3DActive() {
     const isHome3D = document.body.classList.contains('view-home') && currentHomePage === 'main';
     document.body.classList.toggle('is-home-3d', isHome3D);
-    if (window.SpaceUniverse3D) {
-      if (isHome3D && !window.SpaceUniverse3D.isReady()) {
-        window.SpaceUniverse3D.init({
-          onRocketPlay: () => ReminderKit.playSound('match', state.soundEnabled),
+    if (isHome3D && window.StarMap) {
+      if (!window.StarMap.isInitialized()) {
+        window.StarMap.init({
+          getState: () => state,
+          onUnlockSlot: (slot) => launchQuestForSlot(slot),
+          onVisitOwned: (slot) => {
+            if (!window.TreasureVault) return;
+            const owner = window.TreasureVault.getSlotOwner(state, slot.slotId);
+            if (!owner) return;
+            openTreasureChestModal(
+              { item: owner, meta: owner.meta, slotId: slot.slotId, isNew: false, isReplayFromVault: true },
+              { startRevealed: false }
+            );
+          },
+          onSetCompanion: (slot) => {
+            if (!window.TreasureVault) return;
+            const owner = window.TreasureVault.getSlotOwner(state, slot.slotId);
+            if (!owner) return;
+            window.TreasureVault.setCompanion(state, owner.id);
+            MathEngine.saveState(state);
+            syncPrefsToCloud({ treasureBox: state.treasureBox });
+            ReminderKit.playSound('celebrate', state.soundEnabled);
+            renderHomeCompanion();
+            renderCabinVault();
+          },
+          onPlaySound: (sfx) => ReminderKit.playSound(sfx, state.soundEnabled),
+          onSpeak: (text) => {
+            if (state.soundEnabled && window.ReminderKit && typeof window.ReminderKit.speak === 'function') {
+              try { window.ReminderKit.speak(text); } catch { /* ignore */ }
+            }
+          },
+          onSaveState: (next) => {
+            MathEngine.saveState(next);
+            syncPrefsToCloud({ treasureBox: next.treasureBox });
+          },
         });
+      } else {
+        window.StarMap.refresh();
       }
-      window.SpaceUniverse3D.setActive(isHome3D);
     }
   }
 
@@ -393,6 +796,7 @@
       const el = $(`#home-page-${k}`);
       if (el) el.hidden = k !== safe;
     });
+    renderHomeCompanion();
     syncSpace3DActive();
   }
 
@@ -401,10 +805,12 @@
     const voyage = MathEngine.getDailyVoyageState(state);
     const prog = MathEngine.getPlanetProgress(state.totalGoldStars || 0);
     const streak = MathEngine.getStreakDays(state);
+    const activeQuest = window.TreasureVault ? window.TreasureVault.getActiveQuest(state) : null;
+    const todayBoxDone = window.TreasureVault ? window.TreasureVault.isTodayBoxClaimed(state) : voyage.bothDone;
 
     const stage = $('#space3d-stage');
     if (stage) {
-      stage.classList.toggle('is-landed', voyage.bothDone);
+      stage.classList.toggle('is-landed', todayBoxDone);
       stage.classList.remove('is-launching');
     }
 
@@ -413,55 +819,43 @@
     if (hudStars) hudStars.textContent = String(prog.stars);
     if (hudStreak) hudStreak.textContent = String(streak);
 
-    const orb1 = $('#space3d-orb-leg1');
-    const orb2 = $('#space3d-orb-leg2');
-    const val1 = $('#s3d-leg1-val');
-    const val2 = $('#s3d-leg2-val');
-    if (orb1) {
-      orb1.classList.toggle('is-done', voyage.leg1Done);
-      orb1.classList.toggle('is-current', !voyage.leg1Done);
-    }
-    if (orb2) {
-      orb2.classList.toggle('is-done', voyage.leg2Done);
-      orb2.classList.toggle('is-current', voyage.leg1Done && !voyage.leg2Done);
-    }
-    if (val1) val1.textContent = voyage.leg1Done ? '✓' : '10';
-    if (val2) val2.textContent = voyage.leg2Done ? '✓' : '5';
-
     const launchLbl = $('#voyage-launch-label');
     if (launchLbl) {
-      if (voyage.bothDone) launchLbl.textContent = '再飞一趟';
-      else if (voyage.leg1Done) launchLbl.textContent = '冲向宝箱';
-      else launchLbl.textContent = '点火出发';
+      if (activeQuest && activeQuest.leg1Done && !activeQuest.leg2Done) launchLbl.textContent = '继续开箱';
+      else if (todayBoxDone) launchLbl.textContent = '再飞一趟';
+      else launchLbl.textContent = '一键出发';
     }
 
     const lineEl = $('#home-progress-line');
     if (lineEl) {
-      lineEl.textContent = voyage.bothDone
-        ? `今日星际航程已降落 · 累计 ${prog.stars} 颗星`
-        : `第 1 站 10 题 · 第 2 站 5 关`;
+      lineEl.textContent = todayBoxDone
+        ? `今日宝箱已点亮 · 累计 ${prog.stars} 颗星`
+        : `拖动星图选宝箱 · 10 口算 + 5 综合解锁`;
     }
 
+    renderHomeCompanion();
     syncSpace3DActive();
-    if (window.SpaceUniverse3D) {
-      window.SpaceUniverse3D.setState({
-        planetId: prog.current.id,
-        leg1Done: voyage.leg1Done,
-        leg2Done: voyage.leg2Done,
-        bothDone: voyage.bothDone,
-      });
-    }
   }
 
   let voyageLaunchLock = false;
-  function launchDailyVoyage(forceBonus = false, withBlastAnim = true, targetLeg = 'auto') {
+  function launchDailyVoyage(forceBonus = false, withBlastAnim = false, targetLeg = 'auto') {
     if (voyageLaunchLock) return;
     const voyage = MathEngine.getDailyVoyageState(state);
+    if (window.TreasureVault) {
+      const existing = window.TreasureVault.getActiveQuest(state);
+      if (!existing) {
+        const rec = window.TreasureVault.getRecommendedSlot(state);
+        window.TreasureVault.startOrResumeQuest(state, rec.slotId);
+        MathEngine.saveState(state);
+      }
+    }
+    const activeQuest = window.TreasureVault ? window.TreasureVault.getActiveQuest(state) : null;
     const goNow = () => {
       voyageLaunchLock = false;
       const stage = $('#space3d-stage');
       if (stage) stage.classList.remove('is-launching');
-      const goLeg2 = targetLeg === 'leg2' || (targetLeg === 'auto' && !forceBonus && voyage.leg1Done && !voyage.leg2Done);
+      const resumeLeg2 = Boolean(activeQuest && activeQuest.leg1Done && !activeQuest.leg2Done);
+      const goLeg2 = targetLeg === 'leg2' || (targetLeg === 'auto' && !forceBonus && (resumeLeg2 || (voyage.leg1Done && !voyage.leg2Done)));
       if (goLeg2 && compHubApi) {
         switchTab('comprehensive');
         compHubApi.startDailyVoyage('standard', voyage.bonusModule);
@@ -473,27 +867,8 @@
       startQuizSession(null, { isVoyageLeg1: true });
     };
 
-    const stage = $('#space3d-stage');
-    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const inHome = document.body.classList.contains('view-home') && stage && !$('#home-page-main')?.hidden;
-
-    if (withBlastAnim && inHome && !reduced) {
-      voyageLaunchLock = true;
-      ReminderKit.playSound('launch', state.soundEnabled);
-      const launchLbl = $('#voyage-launch-label');
-      if (launchLbl) launchLbl.textContent = '起飞!!';
-      stage.classList.remove('is-launching');
-      void stage.offsetWidth;
-      stage.classList.add('is-launching');
-      if (window.SpaceUniverse3D && window.SpaceUniverse3D.isReady()) {
-        window.SpaceUniverse3D.triggerLaunch(goNow);
-      } else {
-        setTimeout(goNow, 580);
-      }
-    } else {
-      ReminderKit.playSound('launch', state.soundEnabled);
-      goNow();
-    }
+    ReminderKit.playSound('launch', state.soundEnabled);
+    goNow();
   }
 
   function switchTab(tabName) {
@@ -535,8 +910,10 @@
     if (target === 'home') {
       renderHomeView();
     } else {
-      syncSpace3DActive();
+      renderHomeCompanion();
+    syncSpace3DActive();
       if (target === 'cabin') {
+        switchCabinPage('hub');
         renderCabinView();
       } else if (target === 'parent-home') {
         renderParentHome();
@@ -2157,10 +2534,14 @@
     const shieldInfo = MathEngine.getStreakShieldStatus(state);
     const streak = MathEngine.getStreakDays(state);
     const ship = state.activeShip || prog.current.ship;
+    const shipStation = MathEngine.PLANET_STATIONS.find((s) => s.ship === ship) || prog.current;
+    const voyage = MathEngine.getDailyVoyageState(state);
 
     const shipEl = $('#cabin-ship-avatar');
+    const shipNameEl = $('#cabin-ship-name');
     const starTotalEl = $('#cabin-star-total');
-    const moodEl = $('#cabin-mood-text');
+    const shipsStarEl = $('#cabin-ships-star-pill');
+    const streakEl = $('#cabin-streak-pill');
     const dailyLabel = $('#cabin-daily-label');
     const dailyFill = $('#cabin-daily-fill');
     const planetLabel = $('#cabin-planet-label');
@@ -2168,51 +2549,49 @@
     const goBtn = $('#btn-cabin-go-daily');
 
     if (shipEl) shipEl.textContent = ship;
-    if (starTotalEl) starTotalEl.textContent = `⭐ 累计 ${prog.stars} 颗纯金星`;
-
-    if (moodEl) {
-      const voyage = MathEngine.getDailyVoyageState(state);
-      if (voyage.bothDone || todayProg.done) {
-        moodEl.textContent = `🚀 满能起飞啦！今日星际航程已降落（连续航行 ${streak} 天），好好休息眼睛，明天继续探险哦！`;
-      } else if (voyage.leg1Done) {
-        moodEl.textContent = `⚡ 第 1 站能源已加满！再飞 5 关「${voyage.theme.leg2Name}」就能盖上今日星际印章！`;
-      } else {
-        moodEl.textContent = `🔋 飞船准备起飞啦！完成今天的 2 小站星际航程，立刻点亮今日星球贴纸哦！`;
-      }
-    }
+    if (shipNameEl) shipNameEl.textContent = shipStation.shipName;
+    if (starTotalEl) starTotalEl.textContent = `⭐ ${prog.stars}`;
+    if (shipsStarEl) shipsStarEl.textContent = `⭐ ${prog.stars}`;
+    if (streakEl) streakEl.textContent = `🔥 ${streak}天`;
 
     if (dailyLabel) {
-      dailyLabel.textContent = todayProg.done
-        ? `✅ 今日航程已满能（已收集 ${todayProg.online} 题能量${todayProg.printed ? ` + ${todayProg.printed} 份卷` : ''}）`
-        : `🔋 今日充能：${todayProg.online} / ${todayProg.goal} 题（还差 ${todayProg.remain} 题就满能起飞啦！）`;
+      dailyLabel.textContent = todayProg.done ? '⚡ 已满能' : `⚡ ${todayProg.online}/${todayProg.goal}`;
     }
     if (dailyFill) dailyFill.style.inlineSize = `${todayProg.pct}%`;
 
     if (planetLabel) {
-      planetLabel.textContent = prog.next
-        ? `下一站：${prog.next.icon} ${prog.next.name}（还差 ${prog.starsToNext}⭐ 解锁 ${prog.next.ship}）`
-        : '🌌 已抵达最高站点：银河司令部！';
+      planetLabel.textContent = prog.next ? `${prog.next.icon} 差${prog.starsToNext}⭐` : '🌌 已满级';
     }
     if (planetFill) planetFill.style.inlineSize = `${prog.segmentPct}%`;
 
     if (goBtn) {
-      const voyage = MathEngine.getDailyVoyageState(state);
       goBtn.textContent = voyage.bothDone
-        ? '✨ 今日已降落 · 再加飞一趟'
-        : (voyage.leg1Done ? '🚀 继续飞第 2 站探宝' : '🚀 启动今日星际航程');
+        ? '✨ 再飞一趟'
+        : (voyage.leg1Done ? '🧩 第2站' : '🚀 出发');
     }
 
-    // 每周 1 次连胜保护盾横幅
-    const shieldBanner = $('#cabin-shield-banner');
+    // 模块入口磁贴角标
+    const skyNames = { sky: '☁️ 蓝天', meadow: '🌿 草地', space: '✨ 夜空' };
+    const bShips = $('#cabin-tile-ships-badge');
+    const bSky = $('#cabin-tile-sky-badge');
+    const bStickers = $('#cabin-tile-stickers-badge');
+    const bRoute = $('#cabin-tile-route-badge');
+    if (bShips) bShips.textContent = `${prog.unlocked.length}/${MathEngine.PLANET_STATIONS.length}`;
+    if (bSky) bSky.textContent = skyNames[state.kidTheme] || '☁️ 蓝天';
+    if (bStickers) bStickers.textContent = `🔥 ${streak}天`;
+    if (bRoute) bRoute.textContent = `${prog.unlocked.length}/${MathEngine.PLANET_STATIONS.length}站`;
+    renderHomeCompanion();
+    renderCabinVault();
+
+    // 保护盾按钮（昨天漏签且本周有盾时显示在顶栏）
+    const shieldBtn = $('#btn-use-shield');
     const shieldStatusTag = $('#cabin-shield-status');
-    if (shieldBanner) {
-      shieldBanner.hidden = !shieldInfo.canRescueYesterday;
-    }
+    if (shieldBtn) shieldBtn.hidden = !shieldInfo.canRescueYesterday;
     if (shieldStatusTag) {
-      shieldStatusTag.textContent = shieldInfo.usedIn7Days ? '🛡️ 本周保护盾已用' : '🛡️ 本周保护盾可用 (1/1)';
+      shieldStatusTag.textContent = shieldInfo.usedIn7Days ? '🛡️ 0/1' : '🛡️ 1/1';
     }
 
-    // 飞船换装区
+    // 飞船车库
     const wardrobeEl = $('#cabin-ship-wardrobe');
     if (wardrobeEl) {
       wardrobeEl.innerHTML = MathEngine.PLANET_STATIONS
@@ -2223,7 +2602,7 @@
             <button type="button" class="ship-card ${unlocked ? 'is-unlocked' : 'is-locked'} ${equipped ? 'is-equipped' : ''}" data-ship-icon="${st.ship}" ${unlocked ? '' : 'disabled'}>
               <span class="ship-emoji" aria-hidden="true">${unlocked ? st.ship : '🔒'}</span>
               <strong>${st.shipName}</strong>
-              <small>${equipped ? '✓ 驾驶中' : (unlocked ? '点击换装' : `需 ${st.needStars}⭐`)}</small>
+              <small>${equipped ? '✓ 驾驶中' : (unlocked ? '换上' : `${st.needStars}⭐`)}</small>
             </button>
           `;
         })
@@ -2247,7 +2626,7 @@
         const done = Boolean(log && (log.onlineCount > 0 || log.printedCount > 0));
         const label = key === todayKey ? '今天' : `${d.getMonth() + 1}/${d.getDate()}`;
         const icon = isShield ? '🛡️' : (done ? stickers[(d.getDate() + d.getMonth()) % stickers.length] : (key === todayKey ? '🔋' : '·'));
-        const sub = isShield ? '盾牌保护' : (done ? `${log.onlineCount || 0}题` : (key === todayKey ? '待充能' : ''));
+        const sub = isShield ? '护盾' : (done ? `${log.onlineCount || 0}题` : '');
         html.push(`
           <div class="sticker-cell ${done ? 'is-done' : ''} ${isShield ? 'is-shield' : ''} ${key === todayKey ? 'is-today' : ''}">
             <span class="st-date">${label}</span>
@@ -2259,36 +2638,24 @@
       stickerEl.innerHTML = html.join('');
     }
 
-    // 8 大星际航行站点
+    // 8 大星际航行站点（简洁卡通徽章，去掉长段文字！）
     const routeEl = $('#cabin-planet-route');
     const unlockedCountEl = $('#cabin-unlocked-count');
-    if (unlockedCountEl) unlockedCountEl.textContent = `已抵达 ${prog.unlocked.length} / ${MathEngine.PLANET_STATIONS.length} 站`;
+    if (unlockedCountEl) unlockedCountEl.textContent = `${prog.unlocked.length} / ${MathEngine.PLANET_STATIONS.length} 站`;
     if (routeEl) {
       routeEl.innerHTML = MathEngine.PLANET_STATIONS
         .map((st) => {
           const unlocked = prog.stars >= st.needStars;
           const isNext = prog.next && prog.next.id === st.id;
           return `
-            <div class="planet-stop ${unlocked ? 'is-unlocked' : ''} ${isNext ? 'is-next' : ''}">
+            <div class="planet-stop cabin-planet-card ${unlocked ? 'is-unlocked' : ''} ${isNext ? 'is-next' : ''}">
               <span class="ps-icon" aria-hidden="true">${st.icon}</span>
-              <div class="ps-info">
-                <div class="ps-head">
-                  <strong>${st.name}</strong>
-                  <span class="ps-req">${unlocked ? '✓ 已抵达' : `${st.needStars}⭐`}</span>
-                </div>
-                <small>${st.desc}</small>
-              </div>
+              <strong>${st.name}</strong>
+              <span class="ps-req">${unlocked ? `✓ ${st.ship}` : `🔒 ${st.needStars}⭐`}</span>
             </div>
           `;
         })
         .join('');
-    }
-
-    // iPad / 手机添桌一次性提示（非独立 PWA 模式下显示）
-    const pwaTip = $('#cabin-pwa-tip');
-    if (pwaTip) {
-      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-      pwaTip.hidden = Boolean(isStandalone || state.dismissPwaTip);
     }
   }
 
@@ -2695,9 +3062,18 @@
 
     const pct = Math.round((quiz.idx / quiz.problems.length) * 100);
     $('#quiz-progress-fill').style.setProperty('--pct', `${pct}%`);
+    syncQuizQuestChest(false);
+    const activeQSlot = (quiz.isVoyageLeg1 && !quiz.isRevenge && window.TreasureVault)
+      ? (() => {
+          const aq = window.TreasureVault.getActiveQuest(state);
+          return aq ? window.TreasureVault.SLOT_BY_ID.get(aq.slotId) : null;
+        })()
+      : null;
     $('#quiz-index-text').textContent = quiz.isRevenge
       ? `复仇 ${quiz.idx + 1} / ${quiz.problems.length}`
-      : (quiz.stage === 'daily' ? `任务 ${quiz.idx + 1} / ${quiz.problems.length}` : `第 ${quiz.idx + 1} / ${quiz.problems.length} 题`);
+      : (activeQSlot
+          ? `${activeQSlot.zoneIcon}🔒🔒 ${quiz.idx + 1}/${quiz.problems.length}`
+          : (quiz.stage === 'daily' ? `任务 ${quiz.idx + 1} / ${quiz.problems.length}` : `第 ${quiz.idx + 1} / ${quiz.problems.length} 题`));
 
     const hintBtn = $('#btn-quiz-hint');
     if (hintBtn) hintBtn.classList.remove('is-nudge');
@@ -3080,6 +3456,7 @@
       }
       updateComboUI();
       renderQuizStars();
+      syncQuizQuestChest(true);
 
       // 每题只记录 1 次本地统计（修复此前错一次+改对计两次的统计误差）
       MathEngine.recordAnswer(
@@ -3113,35 +3490,11 @@
       updateHeaderStats();
       renderHeatmap();
 
-      // 若孩子刚通过第 3 级「看答案」完成本题，自动在下一题插入 1 道换数字同款题趁热打铁！
-      let hotFollowupInserted = false;
-      if (quiz.hintLevel >= 3 && !p.isHotFollowup && quiz.stage && quiz.stage !== 'adaptive') {
-        try {
-          const genStage = quiz.stage === 'daily' ? (p.stage || 'carry20') : quiz.stage;
-          const pool = MathEngine.generateProblems(
-            genStage,
-            6,
-            { seed: `HOT-${Date.now() % 10000}` },
-            state
-          );
-          const sibling = pool.find((x) => x.id !== p.id && x.op === p.op) || pool.find((x) => x.id !== p.id);
-          if (sibling) {
-            sibling.isHotFollowup = true;
-            sibling.reasonLabel = '🔥 趁热打铁 · 刚才那招马上独立试 1 题！';
-            quiz.problems.splice(quiz.idx + 1, 0, sibling);
-            quiz.results.splice(quiz.idx + 1, 0, null);
-            hotFollowupInserted = true;
-            renderQuizStars();
-          }
-        } catch { /* ignore */ }
-      }
-
+      // 保持每轮严格固定题量（如 10 题），不再静默往队列里插加塞题导致“越做越多像无限循环”
       const sec = (elapsedMs / 1000).toFixed(1);
       const isComboMilestone = isGold && (quiz.combo === 3 || quiz.combo === 5 || quiz.combo === 8);
       let praise = '';
-      if (hotFollowupInserted) {
-        praise = '🌟 按对啦！趁热打铁，马上再来 1 道超像的自己拿金星！';
-      } else if (p.isWarmup) {
+      if (p.isWarmup) {
         praise = '🎁 点火成功！白送 +2 颗启动金星，出发啦！';
       } else if (isComboMilestone) {
         praise = `🔥 ${quiz.combo} 连击达成！小飞船全速冲刺！`;
@@ -3223,11 +3576,7 @@
   }
 
   function handleNumpadKey(key) {
-    if (quiz.locked) return;
-    if (!quiz.active) {
-      startQuizSession();
-      return;
-    }
+    if (quiz.locked || !quiz.active) return;
     const p = quiz.problems[quiz.idx];
     if (!p || p.kind === 'compare') return;
 
@@ -3323,33 +3672,25 @@
       }
     }
 
-    // 若本轮是「🚀 今日星际航程 · 第 1 站（10 题能源充能）」，记绿第 1 站并无缝串联第 2 站（5 关思维探宝）！
+    const planetBannerHtml = quiz.newlyUnlockedPlanet
+      ? `<div class="planet-unlock-banner">🎉 恭喜抵达新星球 <strong>${quiz.newlyUnlockedPlanet.icon} ${quiz.newlyUnlockedPlanet.name}</strong>！已解锁新飞船 <strong>${quiz.newlyUnlockedPlanet.ship} ${quiz.newlyUnlockedPlanet.shipName}</strong>！</div>`
+      : '';
+
+    // 若本轮是「🚀 今日星际航程 · 第 1 站（10 题能源充能）」，半路锁存第 1 把锁，并全自动过场跳入第 2 站（5 关综合）！
     if (quiz.isVoyageLeg1 && !quiz.isRevenge) {
       MathEngine.markVoyageLegDone(state, 'leg1', goldCount);
+      if (window.TreasureVault) {
+        window.TreasureVault.markQuestLegDone(state, 'leg1');
+        MathEngine.saveState(state);
+        syncPrefsToCloud({ treasureBox: state.treasureBox });
+      }
+      renderHomeView(false);
       const voyage = MathEngine.getDailyVoyageState(state);
-      const leg1Html = `
-        ${planetBannerHtml}
-        <div class="voyage-handoff-track">
-          <span class="vh-node is-done">✓ 第 1 站 · 能源加满</span>
-          <span class="vh-arrow">━━🚀━━▶</span>
-          <span class="vh-node is-next">🧩 第 2 站 · ${escHtml(voyage.theme.leg2Name)} (5关)</span>
-        </div>
-        <div class="battle-stats-grid">
-          <div class="battle-stat is-gold"><strong>⭐ ${goldCount} / ${total}</strong><span>纯金星</span></div>
-          <div class="battle-stat is-combo"><strong>🔥 ${quiz.maxCombo}</strong><span>最高连击</span></div>
-          <div class="battle-stat is-time"><strong>⏱️ ${roundSec}秒</strong><span>充能用时</span></div>
-        </div>
-        <p>小船长太帅啦！飞船能源已加满，现在准备降落 <strong>「${escHtml(voyage.theme.leg2Name)}」</strong>，闯过 5 关小游戏就能盖上今日星际印章！</p>
-      `;
-      const choice = await openModal({
-        title: '⚡ 第 1 站能源加满！准备降落第 2 站！',
-        html: leg1Html,
-        buttons: [
-          { label: '🏠 先回基地', value: 'home', cls: 'btn btn-secondary' },
-          { label: `🚀 继续飞第 2 站（5 关探宝）➔`, value: 'leg2', cls: 'btn btn-primary', autofocus: true },
-        ],
-      });
-      if (choice === 'leg2' && compHubApi) {
+      const q = window.TreasureVault ? window.TreasureVault.getActiveQuest(state) : null;
+      const slot = q && window.TreasureVault.SLOT_BY_ID.get(q.slotId);
+      const chestLabel = slot ? `${slot.zoneIcon} ${slot.zoneShort}宝箱` : '星际宝箱';
+      await playAutoWarp('🔓', '⚡ 第 1 把锁打开啦！', `再闯 5 关综合，解锁「${chestLabel}」！`, 1350);
+      if (compHubApi) {
         switchTab('comprehensive');
         compHubApi.startDailyVoyage('standard', voyage.bonusModule);
       } else {
@@ -3361,10 +3702,6 @@
     const justFinishedToday = !quiz.todayWasDoneBeforeRound && MathEngine.getTodayGoalProgress(state).done;
     const todayBannerHtml = justFinishedToday
       ? `<div class="today-done-banner">🎉 <strong>今日 5 分钟任务大功告成！</strong>已点亮今天的星际贴纸（连续 <strong>${MathEngine.getStreakDays(state)}</strong> 天），可以休息保护眼睛，明天再来给飞船充能哦！</div>`
-      : '';
-
-    const planetBannerHtml = quiz.newlyUnlockedPlanet
-      ? `<div class="planet-unlock-banner">🎉 恭喜抵达新星球 <strong>${quiz.newlyUnlockedPlanet.icon} ${quiz.newlyUnlockedPlanet.name}</strong>！已解锁新飞船 <strong>${quiz.newlyUnlockedPlanet.ship} ${quiz.newlyUnlockedPlanet.shipName}</strong>！</div>`
       : '';
 
     const statsHtml = `
@@ -3436,6 +3773,8 @@
       startQuizSession();
     } else if (choice === 'again') {
       startQuizSession();
+    } else {
+      switchTab('home');
     }
   }
 
@@ -4157,29 +4496,25 @@
     $('#btn-parent-flashcard')?.addEventListener('click', () => openFlashcardDialog($('#quiz-stage-select').value));
     $('#header-streak')?.addEventListener('click', () => switchTab('cabin'));
 
-    // 零选择「🚀 3D 太空探索」主点火按钮 + 3D 两站能量球 + 兜底火箭直达 + 家长航道覆盖
+    // 🗺️ 星际藏宝大地图「🚀 一键出发」：火箭直接飞去推荐/半解锁宝箱并弹出解锁气泡！
     const triggerHomeVoyage = () => {
+      if (window.StarMap && window.StarMap.isInitialized() && document.body.classList.contains('view-home') && currentHomePage === 'main') {
+        window.StarMap.flyToRecommended(false);
+        return;
+      }
       const v = MathEngine.getDailyVoyageState(state);
-      launchDailyVoyage(v.bothDone, true, 'auto');
+      launchDailyVoyage(v.bothDone, false, 'auto');
     };
     $('#btn-voyage-launch')?.addEventListener('click', triggerHomeVoyage);
-    $('#btn-voyage-rocket')?.addEventListener('click', triggerHomeVoyage);
-    $('#space3d-orb-leg1')?.addEventListener('click', () => launchDailyVoyage(false, true, 'leg1'));
-    $('#space3d-orb-leg2')?.addEventListener('click', () => launchDailyVoyage(false, true, 'leg2'));
     $('#btn-home-motion')?.addEventListener('click', () => {
-      if (!window.SpaceUniverse3D) return;
-      const paused = window.SpaceUniverse3D.togglePause();
+      if (!window.StarMap) return;
+      const paused = window.StarMap.togglePause();
       const btn = $('#btn-home-motion');
       const pIco = btn?.querySelector('.s3d-ico-pause');
       const playIco = btn?.querySelector('.s3d-ico-play');
       if (pIco) pIco.hidden = paused;
       if (playIco) playIco.hidden = !paused;
-      if (btn) btn.setAttribute('aria-label', paused ? '继续宇宙动画' : '暂停宇宙动画');
-    });
-    window.addEventListener('mathrocket:space3d-ready', () => {
-      if (document.body.classList.contains('view-home')) {
-        renderHomeView(false);
-      }
+      if (btn) btn.setAttribute('aria-label', paused ? '继续星空动画' : '暂停星空动画');
     });
     $('#btn-cabin-go-daily')?.addEventListener('click', () => {
       const v = MathEngine.getDailyVoyageState(state);
@@ -5216,36 +5551,38 @@
           renderCompDiagnosisRadar();
         },
         onRoundFinish: async ({ total, gold, silver, modName, moduleKey, weakestModule, isVoyageLeg2 }) => {
-          // 🚀 今日星际航程 · 第 2 站圆满降落！点亮星际印章 + 明日悬念预告！
+          // 🚀 选定星际宝箱 · 第 2 站圆满解开！全自动打开目标宝箱并在大地图原地安家！
           if (isVoyageLeg2) {
             MathEngine.markVoyageLegDone(state, 'leg2', gold);
-            const voyage = MathEngine.getDailyVoyageState(state);
-            const prog = MathEngine.getPlanetProgress(state.totalGoldStars || 0);
+            const q = window.TreasureVault ? window.TreasureVault.getActiveQuest(state) : null;
+            if (window.TreasureVault) window.TreasureVault.markQuestLegDone(state, 'leg2');
+            const todayKey = MathEngine.getTodayStr();
+            const leg1Stars = (state.voyageLog && state.voyageLog[todayKey] && state.voyageLog[todayKey].leg1Stars) || 0;
+            const fullGold = gold >= total && leg1Stars >= 10;
             const streak = MathEngine.getStreakDays(state);
-            const nextShipNote = prog.next
-              ? `再集 <strong>${prog.starsToNext} ⭐</strong> 就能抵达 <strong>${prog.next.icon} ${prog.next.name}</strong>，解锁新飞船 <strong>${prog.next.ship} ${prog.next.shipName}</strong>！`
-              : '你已经是最高阶的 <strong>🌌 银河总司令</strong> 啦！';
-            const grandHtml = `
-              <div class="today-done-banner">
-                🎉 <strong>今日星际航程两站全通关！</strong>已为小飞船盖上今日专属星球印章（连续航行 <strong>${streak}</strong> 天）！
-              </div>
-              <div class="voyage-handoff-track">
-                <span class="vh-node is-done">✓ 第 1 站 · 10 题充能</span>
-                <span class="vh-arrow">━━★━━</span>
-                <span class="vh-node is-done">✓ 第 2 站 · 5 关探宝</span>
-              </div>
-              <p>本轮探宝收获 <strong>${gold} ⭐</strong> 纯金星${silver ? ` + <strong>${silver} 🌟</strong> 努力星` : ''}！${nextShipNote}</p>
-              <p class="comp-round-nudge">🔮 <strong>明日航线预告</strong>：明天飞往「${escHtml(voyage.tomorrowTheme.icon)} ${escHtml(voyage.tomorrowTheme.leg2Name)}」，小船长记得保护好眼睛，明天见！</p>
-            `;
-            const choice = await openModal({
-              title: '🏆 小船长，今日星际降落成功！',
-              html: grandHtml,
-              buttons: [
-                { label: '🪐 去太空舱换飞船', value: 'cabin', cls: 'btn btn-secondary' },
-                { label: '🏠 回到首页看印章', value: 'home', cls: 'btn btn-primary', autofocus: true },
-              ],
-            });
-            switchTab(choice === 'cabin' ? 'cabin' : 'home');
+            const slotObj = q && window.TreasureVault ? window.TreasureVault.SLOT_BY_ID.get(q.slotId) : null;
+            const warpSub = slotObj ? `双锁全开！「${slotObj.zoneIcon} ${slotObj.zoneShort}」宝箱亮起来啦…` : '双锁全开！正在打开星际大宝箱…';
+            await playAutoWarp('🎁', '🔑 能量满格！开宝箱！', warpSub, 1200);
+            if (window.TreasureVault) {
+              const drawRes = window.TreasureVault.openSlotChest(state, {
+                slotId: q ? q.slotId : '',
+                theme: q ? q.theme : '',
+                fullGold,
+                streak,
+              });
+              if (drawRes.isTodayRepeat) {
+                state.totalGoldStars = (state.totalGoldStars || 0) + 2;
+              }
+              MathEngine.saveState(state);
+              syncPrefsToCloud({ treasureBox: state.treasureBox, totalGoldStars: state.totalGoldStars });
+              renderHomeView(false);
+              renderHomeCompanion();
+              renderCabinVault();
+              openTreasureChestModal(drawRes, { startRevealed: false });
+              return;
+            }
+            renderHomeView(false);
+            switchTab('home');
             return;
           }
 

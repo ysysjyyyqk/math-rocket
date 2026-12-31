@@ -170,6 +170,15 @@
       learnedSecrets: [], // 已点亮的口算提速秘籍招式 ID
       paperSheets: [], // 最近 20 份打印卷号档案（支持纸质卷错题回录）
       compStats: {}, // 综合练习四大模块掌握度：{ num/space/logic/apply: { attempts, correct } }
+      treasureBox: {
+        owned: {},
+        lastOpenDate: '',
+        lastTheme: '',
+        companionId: '',
+        slotMap: {},
+        rocketSlotId: '',
+        activeQuest: { slotId: '', theme: '', date: '', leg1Done: false, leg2Done: false, isBonusEgg: false },
+      }, // 星际宝箱藏品、大地图安家点位与半路锁存进度
     };
   }
 
@@ -185,6 +194,34 @@
         reminder: { ...def.reminder, ...(parsed.reminder || {}) },
         stats: parsed.stats || {},
         compStats: parsed.compStats && typeof parsed.compStats === 'object' ? parsed.compStats : {},
+        treasureBox: parsed.treasureBox && typeof parsed.treasureBox === 'object'
+          ? {
+              owned: parsed.treasureBox.owned && typeof parsed.treasureBox.owned === 'object' ? parsed.treasureBox.owned : {},
+              lastOpenDate: typeof parsed.treasureBox.lastOpenDate === 'string' ? parsed.treasureBox.lastOpenDate : '',
+              lastTheme: typeof parsed.treasureBox.lastTheme === 'string' ? parsed.treasureBox.lastTheme : '',
+              companionId: typeof parsed.treasureBox.companionId === 'string' ? parsed.treasureBox.companionId : '',
+              slotMap: parsed.treasureBox.slotMap && typeof parsed.treasureBox.slotMap === 'object' ? parsed.treasureBox.slotMap : {},
+              rocketSlotId: typeof parsed.treasureBox.rocketSlotId === 'string' ? parsed.treasureBox.rocketSlotId : '',
+              activeQuest: parsed.treasureBox.activeQuest && typeof parsed.treasureBox.activeQuest === 'object'
+                ? {
+                    slotId: typeof parsed.treasureBox.activeQuest.slotId === 'string' ? parsed.treasureBox.activeQuest.slotId : '',
+                    theme: typeof parsed.treasureBox.activeQuest.theme === 'string' ? parsed.treasureBox.activeQuest.theme : '',
+                    date: typeof parsed.treasureBox.activeQuest.date === 'string' ? parsed.treasureBox.activeQuest.date : '',
+                    leg1Done: Boolean(parsed.treasureBox.activeQuest.leg1Done),
+                    leg2Done: Boolean(parsed.treasureBox.activeQuest.leg2Done),
+                    isBonusEgg: Boolean(parsed.treasureBox.activeQuest.isBonusEgg),
+                  }
+                : { slotId: '', theme: '', date: '', leg1Done: false, leg2Done: false, isBonusEgg: false },
+            }
+          : {
+              owned: {},
+              lastOpenDate: '',
+              lastTheme: '',
+              companionId: '',
+              slotMap: {},
+              rocketSlotId: '',
+              activeQuest: { slotId: '', theme: '', date: '', leg1Done: false, leg2Done: false, isBonusEgg: false },
+            },
         checkins: parsed.checkins || {},
         bestRoundSec: parsed.bestRoundSec || {},
         lastWarmupDate: typeof parsed.lastWarmupDate === 'string' ? parsed.lastWarmupDate : '',

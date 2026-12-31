@@ -2442,7 +2442,7 @@
       prompt: `下面三组扑克牌（A 看成 1），每组任选 2 张或 3 张，【哪一组不能】相加等于 10？`,
       promptHtml: `下面三组扑克牌中（A 看成 1），每组任选两张或三张，<strong>哪一组不能</strong>通过相加等于 10？`,
       speakText: `下面三组扑克牌中，A 看成 1，每组任选两张或三张，哪一组不能相加等于 10？`,
-      visualHtml: `<div class="comp-big-eq">目标：选 2~3 张凑成 <span class="comp-eq-blank">10</span></div>`,
+      visualHtml: `<div class="comp-big-eq">凑成 <span class="comp-eq-blank">10</span></div>`,
       layout: 'visual-choice',
       options: groups.map((g) => ({ id: g.id, label: g.label, html: g.html, correct: g.correct })),
       printOptions: groups.map((g) => ({ html: g.printHtml, correct: g.correct })),
@@ -2457,6 +2457,1133 @@
         groups: groups.map((g) => ({ label: g.label, cards: g.cards, make: g.make, isBad: g.isBad })),
         badLabel: groups[badIdx].label,
       },
+    };
+  }
+
+  /* ==================== P1 共享参数化母题引擎（双端共用：线上互动 + A4 组卷） ==================== */
+
+  /**
+   * P1 母题引擎 4：间隔与共享元素生长规律（归属 logic）
+   * 裂变 3 大变式：晾手帕夹子 (y=n+1) / 火柴棒连拼 (y=2n+1, y=3n+1, 再摆k个) / 珠子盒遮挡最少个数
+   */
+  function genIntervalGrowth(diff = 'standard', svg = global.ExamSvg, optMode = null) {
+    const modePool = diff === 'basic'
+      ? ['handkerchief', 'handkerchief', 'matchstick']
+      : diff === 'standard'
+        ? ['handkerchief', 'matchstick', 'bead-box']
+        : ['handkerchief', 'matchstick', 'bead-box', 'bead-box'];
+    const mode = optMode || pick(modePool);
+
+    if (mode === 'handkerchief') {
+      const askReverse = (diff === 'advanced' || diff === 'challenge') && pick([true, false]);
+      const visualSvg = svg.renderClotheslineSVG({ counts: [1, 2, 3], width: 332 });
+      const printSvg = svg.renderClotheslineSVG({ counts: [1, 2, 3], width: 280 });
+      if (!askReverse) {
+        const n = randInt(4, 9);
+        const ans = n + 1;
+        const options = makeChoiceNums(ans, 3, 18, 4, '个', [n, n * 2, n - 1]);
+        return {
+          family: 'interval-growth',
+          mode: 'handkerchief-fwd',
+          badge: '🧺 间隔生长规律',
+          prompt: `照下图的样子晾手帕（相邻两块共用 1 个夹子），晾 ${n} 块手帕一共需要多少个夹子？`,
+          promptHtml: `照样子晾手帕，晾 <strong>${n}</strong> 块手帕需要（　　）个夹子。`,
+          speakText: `照下图的样子晾手帕，相邻两块共用一个夹子，晾 ${n} 块手帕一共需要多少个夹子？`,
+          visualHtml: visualSvg,
+          printVisualHtml: printSvg,
+          layout: 'text-choice',
+          options,
+          printOptions: pickPrintChoices(options, 3),
+          answer: ans,
+          answerText: `${ans} 个`,
+          explainText: `观察规律：1 块手帕 2 个夹子、2 块 3 个、3 块 4 个……夹子总是比手帕多 1 个！所以 ${n} 块手帕需要 ${n} + 1 = ${ans} 个夹子。`,
+          coachTitle: '间隔规律口诀：相邻共用 1 个夹子 → 夹子数 = 手帕数 + 1！',
+          coachText: `1块配2夹，2块配3夹，3块配4夹，夹子永远比手帕多 1 个：${n} + 1 = ${ans} 个！`,
+          coachSpec: { tpl: 'interval-growth', mode: 'handkerchief', askReverse: false, n, ans },
+        };
+      }
+      const clips = randInt(6, 10);
+      const ans = clips - 1;
+      const options = makeChoiceNums(ans, 3, 12, 4, '块', [clips, clips + 1, Math.floor(clips / 2)]);
+      return {
+        family: 'interval-growth',
+        mode: 'handkerchief-rev',
+        badge: '🧺 间隔规律反推',
+        prompt: `照下图的样子晾手帕（相邻共用夹子），一共用了 ${clips} 个夹子，能晾多少块手帕？`,
+        promptHtml: `照样子晾手帕，用了 <strong>${clips}</strong> 个夹子，一共晾了（　　）块手帕。`,
+        speakText: `照下图的样子晾手帕，一共用了 ${clips} 个夹子，能晾多少块手帕？`,
+        visualHtml: visualSvg,
+        printVisualHtml: printSvg,
+        layout: 'text-choice',
+        options,
+        printOptions: pickPrintChoices(options, 3),
+        answer: ans,
+        answerText: `${ans} 块`,
+        explainText: `因为夹子比手帕多 1 个，反过来手帕就比夹子少 1 个：${clips} − 1 = ${ans} 块！`,
+        coachTitle: '反推一样简单：夹子比手帕多 1 → 手帕 = 夹子 − 1！',
+        coachText: `用了 ${clips} 个夹子，手帕比夹子少 1 块：${clips} − 1 = ${ans} 块！`,
+        coachSpec: { tpl: 'interval-growth', mode: 'handkerchief', askReverse: true, clips, ans },
+      };
+    }
+
+    if (mode === 'matchstick') {
+      const addMore = (diff === 'advanced' || diff === 'challenge') && pick([true, false]);
+      if (addMore) {
+        const k = pick([2, 3, 4]);
+        const ans = 3 * k;
+        const visualSvg = svg.renderMatchstickGrowthSVG({ shape: 'sq', counts: [1, 2], showLabels: true, width: 300 });
+        const printSvg = svg.renderMatchstickGrowthSVG({ shape: 'sq', counts: [1, 2], showLabels: true, width: 252 });
+        const options = makeChoiceNums(ans, 4, 18, 4, '根', [4 * k, ans + 1, ans - 1]);
+        return {
+          family: 'interval-growth',
+          mode: 'matchstick-add',
+          badge: '🥢 火柴棒共享边',
+          prompt: `照样子用小棒连着摆正方形，每多摆 1 个共用 1 条边。接着再摆 ${k} 个正方形，【还需要】多少根小棒？`,
+          promptHtml: `照样子连摆正方形，接着<strong>再摆 ${k} 个</strong>正方形，还需要（　　）根小棒。`,
+          speakText: `照样子连着摆正方形，接着再摆 ${k} 个正方形，还需要多少根小棒？`,
+          visualHtml: visualSvg,
+          printVisualHtml: printSvg,
+          layout: 'text-choice',
+          options,
+          printOptions: pickPrintChoices(options, 3),
+          answer: ans,
+          answerText: `${ans} 根`,
+          explainText: `因为左边已经有一条共用竖边，后面每接着多摆 1 个正方形只需要再加 3 根小棒！再摆 ${k} 个需要 ${Array(k).fill(3).join('+')} = ${ans} 根。`,
+          coachTitle: '共享边绝招：第 1 个要 4 根，后面每加 1 个只需 +3 根！',
+          coachText: `后面每接 1 个正方形只需加 3 根小棒，再接 ${k} 个就是 ${Array(k).fill(3).join(' + ')} = ${ans} 根！`,
+          coachSpec: { tpl: 'interval-growth', mode: 'matchstick-add', k, step: 3, ans },
+        };
+      }
+
+      const shape = pick(['sq', 'tri']);
+      const isSq = shape === 'sq';
+      const step = isSq ? 3 : 2;
+      const n = isSq ? pick([4, 5]) : pick([4, 5, 6]);
+      const ans = step * n + 1;
+      const shapeName = isSq ? '正方形' : '三角形';
+      const seq = [1, 2, 3].map((c) => step * c + 1);
+      const visualSvg = svg.renderMatchstickGrowthSVG({ shape, counts: [1, 2, 3], showLabels: true, width: 332 });
+      const printSvg = svg.renderMatchstickGrowthSVG({ shape, counts: [1, 2, 3], showLabels: true, width: 280 });
+      const options = makeChoiceNums(ans, 6, 20, 4, '根', [(step + 1) * n, step * n, ans - 1]);
+      return {
+        family: 'interval-growth',
+        mode: 'matchstick-seq',
+        badge: '🥢 火柴棒规律',
+        prompt: `观察小棒根数规律（${seq.join('根、')}根……），照这样连着摆 ${n} 个${shapeName}，一共需要多少根小棒？`,
+        promptHtml: `找规律：照样子连摆 <strong>${n}</strong> 个${shapeName}，一共需要（　　）根小棒。`,
+        speakText: `观察小棒根数规律，照这样连着摆 ${n} 个${shapeName}，一共需要多少根小棒？`,
+        visualHtml: visualSvg,
+        printVisualHtml: printSvg,
+        layout: 'text-choice',
+        options,
+        printOptions: pickPrintChoices(options, 3),
+        answer: ans,
+        answerText: `${ans} 根`,
+        explainText: `每多摆 1 个${shapeName}只多用 ${step} 根小棒（${seq.join(' → ')}……每次 +${step}），摆 ${n} 个一共需要 ${ans} 根！`,
+        coachTitle: `连拼${shapeName}规律：每次只多加 ${step} 根小棒！`,
+        coachText: `1个要${seq[0]}根，2个要${seq[1]}根，3个要${seq[2]}根，每次 +${step}，推到第 ${n} 个是 ${ans} 根！`,
+        coachSpec: { tpl: 'interval-growth', mode: 'matchstick-seq', shapeName, step, seq, n, ans },
+      };
+    }
+
+    // bead-box：珠子周期遮挡，求盒子里【最少】有几颗珠子（数学唯一性严格校验！）
+    const units = [
+      { u: ['B', 'W', 'W'], desc: '1黑2白' },
+      { u: ['B', 'B', 'W'], desc: '2黑1白' },
+      { u: ['B', 'W', 'W', 'W'], desc: '1黑3白' },
+      { u: ['B', 'B', 'W', 'W'], desc: '2黑2白' },
+    ];
+    const picked = pick(units);
+    const U = picked.u;
+    const P = U.length;
+    const leftRem = randInt(0, P - 1);
+    const leftBeads = [...U, ...U, ...U.slice(0, leftRem)];
+    const hiddenLen = P === 3 ? pick([2, 3]) : pick([2, 3, 4]);
+    const rightStart = leftBeads.length + hiddenLen;
+    const rightBeads = [];
+    for (let i = 0; i < P + 2; i++) rightBeads.push(U[(rightStart + i) % P]);
+    const hiddenBeads = [];
+    for (let i = 0; i < hiddenLen; i++) hiddenBeads.push(U[(leftBeads.length + i) % P]);
+
+    // 校验最小正整数解严格等于 hiddenLen
+    let verifiedMin = hiddenLen;
+    for (let k = 1; k <= P; k++) {
+      let ok = true;
+      for (let j = 0; j < rightBeads.length; j++) {
+        if (U[(leftBeads.length + k + j) % P] !== rightBeads[j]) { ok = false; break; }
+      }
+      if (ok) { verifiedMin = k; break; }
+    }
+    const ans = verifiedMin;
+    const visualSvg = svg.renderBeadBoxSVG({ leftBeads, rightBeads, width: 332 });
+    const printSvg = svg.renderBeadBoxSVG({ leftBeads, rightBeads, width: 280 });
+    const options = makeChoiceNums(ans, 1, 6, 4, '颗', [ans - 1, ans + 1, ans + 2]);
+    const hiddenDesc = hiddenBeads.map((b) => (b === 'B' ? '●' : '○')).join(' ');
+    return {
+      family: 'interval-growth',
+      mode: 'bead-box',
+      badge: '📦 遮挡珠子推理',
+      prompt: `下面这串珠子按一定规律排列，想一想，盒子里【最少】藏着几颗珠子？`,
+      promptHtml: `下面一串珠子按规律排列，盒子里<strong>最少</strong>藏着（　　）颗珠子。`,
+      speakText: `这串珠子按规律排列，想一想，盒子里最少藏着几颗珠子？`,
+      visualHtml: visualSvg,
+      printVisualHtml: printSvg,
+      layout: 'text-choice',
+      options,
+      printOptions: pickPrintChoices(options, 3),
+      answer: ans,
+      answerText: `${ans} 颗（${hiddenDesc}）`,
+      explainText: `先看左边找出规律：每组是「${picked.desc}」（共 ${P} 颗一组）重复出现。把盒子左右接起来补全这一组，盒子里最少藏着 ${ans} 颗珠子（${hiddenDesc}）！`,
+      coachTitle: '遮挡规律绝招：先分组，再把断开的那一组补齐！',
+      coachText: `规律是「${picked.desc}」每 ${P} 颗一组！顺着补齐进盒子再接上右边，最少藏了 ${ans} 颗（${hiddenDesc}）！`,
+      coachSpec: { tpl: 'interval-growth', mode: 'bead-box', unitDesc: picked.desc, period: P, hiddenBeads, ans },
+    };
+  }
+
+  /**
+   * P1 母题引擎 5：一维线性位置大一统引擎（覆盖 num 与 apply）
+   * 裂变 5 大变式：无刻度/半刻度数轴估点 / 看数轴弧线反写算式 / 页码与电梯楼层 / 对称中点奇偶 / 青蛙连跳与猫鼠追及
+   */
+  function genLinearPos(diff = 'standard', svg = global.ExamSvg, optMode = null, domain = 'all') {
+    let modePool;
+    if (domain === 'num') {
+      modePool = diff === 'basic'
+        ? ['est-nl', 'nl-to-eq']
+        : ['est-nl', 'nl-to-eq', 'nl-to-eq', 'frog-jump'];
+    } else if (domain === 'apply') {
+      modePool = diff === 'basic'
+        ? ['pages-floor', 'frog-jump']
+        : diff === 'standard'
+          ? ['pages-floor', 'frog-jump', 'chase', 'mid-parity']
+          : ['pages-floor', 'mid-parity', 'chase', 'chase'];
+    } else {
+      modePool = ['est-nl', 'nl-to-eq', 'pages-floor', 'mid-parity', 'chase'];
+    }
+    const mode = optMode || pick(modePool);
+
+    if (mode === 'est-nl') {
+      const useSemi = diff === 'basic' ? true : pick([true, false]);
+      if (useSemi) {
+        const target = pick([7, 8, 12, 13, 14]);
+        const visualSvg = svg.renderEstNumberLineSVG({ min: 5, max: 15, target, ticks: [5, 10, 15], showMinorTicks: true, marker: 'tri', width: 320 });
+        const printSvg = svg.renderEstNumberLineSVG({ min: 5, max: 15, target, ticks: [5, 10, 15], showMinorTicks: true, marker: 'tri', width: 256 });
+        const options = makeChoiceNums(target, 6, 15, 4, '', [target - 1, target + 1, target > 10 ? target - 2 : target + 2]);
+        const anchor = target > 10 ? 10 : 5;
+        return {
+          family: 'linear-pos',
+          mode: 'est-nl-semi',
+          badge: '📏 数轴精准定位',
+          prompt: `看数轴上的小刻度，红色三角形 ▲ 指向的数是几？`,
+          promptHtml: `下图数轴中的 ▲ 表示的数是（　　）。`,
+          speakText: `看数轴上的小刻度，红色三角形指向的数是几？`,
+          visualHtml: visualSvg,
+          printVisualHtml: printSvg,
+          layout: 'text-choice',
+          options,
+          printOptions: pickPrintChoices(options, 3),
+          answer: target,
+          answerText: `${target}`,
+          explainText: `每小格表示 1，从 ${anchor} 往右数 ${target - anchor} 小格就是 ${target}！`,
+          coachTitle: '数轴定位：先找最近的整 5 或整 10，再一格一格往右数！',
+          coachText: `从 ${anchor} 开始往右数 ${target - anchor} 格：${anchor} + ${target - anchor} = ${target}！`,
+          coachSpec: { tpl: 'linear-pos', mode: 'est-nl', anchor, target, isSemi: true },
+        };
+      }
+      // 无中间刻度比例估数（对标 P14）
+      const presets = [
+        { target: 7, opts: [2, 5, 7], desc: '超过一半（5）且离 10 更近' },
+        { target: 8, opts: [3, 5, 8], desc: '远远超过一半（5），快到 10 了' },
+        { target: 3, opts: [3, 5, 8], desc: '不到一半（5），更靠近 0' },
+        { target: 2, opts: [2, 5, 7], desc: '离 0 很近，远不到一半（5）' },
+      ];
+      const p = pick(presets);
+      const visualSvg = svg.renderEstNumberLineSVG({ min: 0, max: 10, target: p.target, ticks: [0, 10], showMinorTicks: false, marker: 'dot', width: 320 });
+      const printSvg = svg.renderEstNumberLineSVG({ min: 0, max: 10, target: p.target, ticks: [0, 10], showMinorTicks: false, marker: 'dot', width: 256 });
+      const options = p.opts.map((v) => ({ id: String(v), val: v, label: String(v), text: String(v), correct: v === p.target }));
+      return {
+        family: 'linear-pos',
+        mode: 'est-nl-free',
+        badge: '📏 无刻度数轴估数',
+        prompt: `数轴上只标出了 0 和 10，估一估，红点 ● 表示的数最可能是几？`,
+        promptHtml: `估一估，下图中“●”表示的数可能是几？`,
+        speakText: `数轴上只标出了 0 和 10，估一估红点表示的数最可能是几？`,
+        visualHtml: visualSvg,
+        printVisualHtml: printSvg,
+        layout: 'text-choice',
+        options,
+        printOptions: options,
+        answer: p.target,
+        answerText: `${p.target}`,
+        explainText: `0 到 10 的正中间是 5；红点的位置${p.desc}，所以最可能是 ${p.target}！`,
+        coachTitle: '无刻度估数神技：先在心里找“正中间的 5”！',
+        coachText: `0 和 10 正中间是 5，看红点在 5 的哪一边：它${p.desc}，所以选 ${p.target}！`,
+        coachSpec: { tpl: 'linear-pos', mode: 'est-nl', anchor: 5, target: p.target, isSemi: false, desc: p.desc },
+      };
+    }
+
+    if (mode === 'nl-to-eq') {
+      const kind = pick(['add-add', 'sub-sub', 'add-sub']);
+      let min = 0, max = 10, arcs = [], ansExpr = '', traps = [], explainText = '', stepsDesc = '';
+      if (kind === 'add-add') {
+        const a = randInt(2, 4), b = randInt(2, 3), c = randInt(2, 3);
+        const mid = a + b, end = mid + c;
+        max = end <= 10 ? 10 : 12;
+        arcs = [
+          { from: 0, to: a, label: `+${a}` },
+          { from: a, to: mid, label: `+${b}` },
+          { from: mid, to: end, label: `+${c}` },
+        ];
+        ansExpr = `${a} + ${b} + ${c} = ${end}`;
+        traps = [`${a} + ${mid} + ${end} = ${a + mid + end}`, `${a} + ${b} − ${c} = ${a + b - c}`, `${a} + ${b + 1} + ${c} = ${end + 1}`];
+        stepsDesc = `从 0 往右跳 ${a} 格，再跳 ${b} 格，再跳 ${c} 格到 ${end}`;
+        explainText = `箭头一直向右跳表示连加：${stepsDesc}，列式 ${ansExpr}！`;
+      } else if (kind === 'sub-sub') {
+        const start = diff === 'basic' ? randInt(8, 10) : randInt(12, 16);
+        const a = randInt(2, 4), b = randInt(2, 4);
+        const mid = start - a, end = mid - b;
+        min = start > 10 ? Math.max(0, end - 2) : 0;
+        max = Math.max(10, start);
+        arcs = [
+          { from: start, to: mid, label: `−${a}` },
+          { from: mid, to: end, label: `−${b}` },
+        ];
+        ansExpr = `${start} − ${a} − ${b} = ${end}`;
+        traps = [`${start} − ${a} + ${b} = ${start - a + b}`, `${start} − ${mid} = ${a}`, `${start} − ${a + 1} − ${b} = ${end - 1}`];
+        stepsDesc = `从 ${start} 往左跳 ${a} 格到 ${mid}，再往左跳 ${b} 格到 ${end}`;
+        explainText = `箭头连续向左跳表示连减：${stepsDesc}，列式 ${ansExpr}！`;
+      } else {
+        const start = randInt(3, 6), a = randInt(3, 5), b = randInt(2, 4);
+        const mid = start + a, end = mid - b;
+        max = Math.max(10, mid + 1);
+        arcs = [
+          { from: start, to: mid, label: `+${a}` },
+          { from: mid, to: end, color: 'alt', label: `−${b}` },
+        ];
+        ansExpr = `${start} + ${a} − ${b} = ${end}`;
+        traps = [`${start} + ${a} + ${b} = ${mid + b}`, `${start} − ${b} + ${a} = ${end}`, `${mid} − ${b} = ${end}`];
+        // 确保干扰项不等于正确答案且互不相同
+        traps = [`${start} + ${a} + ${b} = ${mid + b}`, `${start} − ${a} + ${b} = ${Math.max(0, start - a + b)}`, `${start} + ${a - 1} − ${b} = ${end - 1}`];
+        stepsDesc = `从 ${start} 先往右跳 ${a} 格到 ${mid}（+${a}），再往左回跳 ${b} 格到 ${end}（−${b}）`;
+        explainText = `向右是加、向左是减：${stepsDesc}，列式 ${ansExpr}！`;
+      }
+      const visualSvg = svg.renderMultiJumpNumberLineSVG({ min, max, arcs, width: 332 });
+      const printSvg = svg.renderMultiJumpNumberLineSVG({ min, max, arcs, width: 278 });
+      const uniq = [ansExpr];
+      for (const t of traps) if (!uniq.includes(t)) uniq.push(t);
+      const options = shuffle(uniq.slice(0, 4)).map((expr) => ({ id: expr, label: expr, text: expr, correct: expr === ansExpr }));
+      return {
+        family: 'linear-pos',
+        mode: 'nl-to-eq',
+        badge: '➰ 看数轴列算式',
+        prompt: `看数轴上箭头的起点和方向，下面哪道算式表示图中的计算过程？`,
+        promptHtml: `看数轴上的跳格箭头，下面哪道算式是正确的？`,
+        speakText: `看数轴上箭头的起点和方向，哪道算式表示图中的计算过程？`,
+        visualHtml: visualSvg,
+        printVisualHtml: printSvg,
+        layout: 'text-choice',
+        options,
+        printOptions: pickPrintChoices(options, 3),
+        answer: ansExpr,
+        answerText: ansExpr,
+        explainText,
+        coachTitle: '数轴看图秘籍：找准起点，往右是加（+），往左是减（−）！',
+        coachText: `${stepsDesc}，所以算式是 ${ansExpr}！`,
+        coachSpec: { tpl: 'linear-pos', mode: 'nl-to-eq', stepsDesc, ansExpr },
+      };
+    }
+
+    if (mode === 'pages-floor') {
+      const isPages = pick([true, false]);
+      if (isPages) {
+        const kid = pick(['西西', '乐乐', '朵朵', '天天']);
+        const a = randInt(5, 9);
+        const b = a + randInt(5, 9);
+        const ans = b - a + 1;
+        const options = makeChoiceNums(ans, 4, 15, 4, '页', [b - a, b - a - 1, ans + 1]);
+        return {
+          family: 'linear-pos',
+          mode: 'pages',
+          badge: '📖 读书页码问题',
+          prompt: `${kid}今天看故事书，从第 ${a} 页读到了第 ${b} 页，${kid}今天一共读了多少页？`,
+          promptHtml: `${kid}今天从第 <strong>${a}</strong> 页读到了第 <strong>${b}</strong> 页，一共读了多少页？`,
+          speakText: `${kid}今天从第 ${a} 页读到了第 ${b} 页，今天一共读了多少页？`,
+          visualHtml: `<div class="comp-big-eq">第 ${a} 页 ➔ 第 ${b} 页</div>`,
+          layout: 'text-choice',
+          options,
+          printOptions: pickPrintChoices(options, 3),
+          answer: ans,
+          answerText: `${ans} 页（${b} − ${a} + 1 = ${ans}）`,
+          explainText: `第 ${a} 页和第 ${b} 页这两页【都读了】！用 ${b} − ${a} 会把第 ${a} 页减掉，所以要加回 1：${b} − ${a} + 1 = ${ans} 页！`,
+          coachTitle: '读书页码口诀：两头都算，大数减小数再 +1！',
+          coachText: `因为第 ${a} 页自己也读了，不能光算 ${b} − ${a}，要加回第 ${a} 页：${b} − ${a} + 1 = ${ans} 页！`,
+          coachSpec: { tpl: 'linear-pos', mode: 'pages', a, b, ans },
+        };
+      }
+      const low = randInt(4, 10);
+      const high = low + randInt(4, 8);
+      const ans = high - low;
+      const options = makeChoiceNums(ans, 2, 14, 4, '层', [ans + 1, ans - 1, low]);
+      return {
+        family: 'linear-pos',
+        mode: 'elevator',
+        badge: '🛗 电梯楼层问题',
+        prompt: `芳芳家住 ${low} 楼，亮亮家住 ${high} 楼。亮亮坐电梯去芳芳家，电梯一共下降了几层？`,
+        promptHtml: `芳芳住 ${low} 楼，亮亮住 ${high} 楼。从亮亮家坐电梯到芳芳家，电梯下降了（　　）层。`,
+        speakText: `芳芳家住 ${low} 楼，亮亮家住 ${high} 楼，从亮亮家坐电梯到芳芳家，电梯下降了几层？`,
+        visualHtml: `<div class="comp-big-eq">🛗 ${high} 楼 ⬇ ${low} 楼</div>`,
+        layout: 'text-choice',
+        options,
+        printOptions: pickPrintChoices(options, 3),
+        answer: ans,
+        answerText: `${ans} 层（${high} − ${low} = ${ans}）`,
+        explainText: `坐电梯算的是“跨过的层间段数”，从 ${high} 楼降到 ${low} 楼直接相减：${high} − ${low} = ${ans} 层！`,
+        coachTitle: '电梯下降层数 = 出发楼层 − 到达楼层！',
+        coachText: `从 ${high} 楼往下走，每下降 1 层数字减 1，降到 ${low} 楼一共下降 ${high} − ${low} = ${ans} 层！`,
+        coachSpec: { tpl: 'linear-pos', mode: 'elevator', low, high, ans },
+      };
+    }
+
+    if (mode === 'mid-parity') {
+      const low = pick([4, 6, 8]);
+      const high = low + 6;
+      const oddAns = pick([low + 1, low + 3, low + 5]);
+      const wrongEvens = [low + 2, low + 4];
+      const wrongOut = pick([low, high]);
+      const rawOpts = [oddAns, wrongEvens[0], wrongEvens[1], wrongOut].sort((a, b) => a - b);
+      const options = rawOpts.map((v) => ({ id: String(v), val: v, label: `${v} 个`, text: `${v}个`, correct: v === oddAns }));
+      const visualSvg = svg.renderHiddenCenterRowSVG({ width: 276 });
+      const printSvg = svg.renderHiddenCenterRowSVG({ width: 230 });
+      const sideCnt = (oddAns - 1) / 2;
+      return {
+        family: 'linear-pos',
+        mode: 'mid-parity',
+        badge: '🎯 中点对称推理',
+        prompt: `一排图形左右两边被挡住了，● 正好摆在【正中间】。这些图形比 ${low} 个多、比 ${high} 个少，可能有几个？`,
+        promptHtml: `一排图形左右被挡住，● 正好在正中间。个数比 ${low} 多、比 ${high} 少，可能有（　　）个。`,
+        speakText: `一排图形左右两边被挡住了，圆点正好摆在正中间。这些图形比 ${low} 个多，比 ${high} 个少，可能有几个？`,
+        visualHtml: visualSvg,
+        printVisualHtml: printSvg,
+        layout: 'text-choice',
+        options,
+        printOptions: pickPrintChoices(options, 3),
+        answer: oddAns,
+        answerText: `${oddAns} 个（左 ${sideCnt} 个 + 中间 1 个 + 右 ${sideCnt} 个）`,
+        explainText: `● 在正中间说明左右两边个数一样多，加上中间的 1 个，总数一定是【单数】！选项中既比 ${low} 多、比 ${high} 少，又是单数的只有 ${oddAns} 个！`,
+        coachTitle: '正中间藏秘密：左一样 + 中1个 + 右一样 = 总数必是单数！',
+        coachText: `总数必须在 ${low} 和 ${high} 之间，而且必须是单数（不能是双数），所以选 ${oddAns} 个（左${sideCnt}+中1+右${sideCnt}）！`,
+        coachSpec: { tpl: 'linear-pos', mode: 'mid-parity', low, high, ans: oddAns, sideCnt },
+      };
+    }
+
+    if (mode === 'frog-jump') {
+      const step = pick([2, 3]);
+      const jumps = step === 2 ? pick([4, 5, 6]) : pick([3, 4, 5]);
+      const ans = step * jumps;
+      const max = Math.max(10, ans);
+      const arcs = [
+        { from: 0, to: step, label: '第1次' },
+        { from: step, to: step * 2, label: '第2次' },
+      ];
+      const visualSvg = svg.renderMultiJumpNumberLineSVG({ min: 0, max, arcs, markers: [{ val: 0, icon: '🐸' }], width: 332 });
+      const printSvg = svg.renderMultiJumpNumberLineSVG({ min: 0, max, arcs, markers: [{ val: 0, icon: '🐸' }], width: 280 });
+      const options = makeChoiceNums(ans, 4, 18, 4, '', [ans - step, ans + step, step + jumps]);
+      return {
+        family: 'linear-pos',
+        mode: 'frog-jump',
+        badge: '🐸 数轴等步连跳',
+        prompt: `小青蛙从 0 开始，每次跳 ${step} 格，照这样跳下去，第 ${jumps} 次会跳到几？`,
+        promptHtml: `小青蛙从 0 开始，每次跳 ${step} 格，第 ${jumps} 次会跳到（　　）。`,
+        speakText: `小青蛙从 0 开始，每次跳 ${step} 格，第 ${jumps} 次会跳到几？`,
+        visualHtml: visualSvg,
+        printVisualHtml: printSvg,
+        layout: 'text-choice',
+        options,
+        printOptions: pickPrintChoices(options, 3),
+        answer: ans,
+        answerText: `${ans}`,
+        explainText: `${step} 个 ${step} 个地数 ${jumps} 次：${Array.from({ length: jumps }, (_, i) => (i + 1) * step).join(' → ')}，第 ${jumps} 次正好跳到 ${ans}！`,
+        coachTitle: `每次跳 ${step} 格：一跳一跳往右数 ${jumps} 次！`,
+        coachText: `落点依次是 ${Array.from({ length: jumps }, (_, i) => (i + 1) * step).join('、')}，第 ${jumps} 次跳到 ${ans}！`,
+        coachSpec: { tpl: 'linear-pos', mode: 'frog-jump', step, jumps, ans },
+      };
+    }
+
+    // chase：小猫追小老鼠（对标《小学生数学报》P28 压轴神题！）
+    const chasePresets = [
+      { v1: 3, v2: 2, d: 4, meet: 12, jumps: 4, max: 14 },
+      { v1: 3, v2: 2, d: 3, meet: 9, jumps: 3, max: 12 },
+      { v1: 3, v2: 2, d: 5, meet: 15, jumps: 5, max: 16 },
+      { v1: 4, v2: 2, d: 6, meet: 12, jumps: 3, max: 14 },
+      { v1: 3, v2: 1, d: 6, meet: 9, jumps: 3, max: 12 },
+      { v1: 4, v2: 3, d: 4, meet: 16, jumps: 4, max: 16 },
+    ];
+    const cp = pick(chasePresets);
+    const arcs = [
+      { from: 0, to: cp.v1, label: `+${cp.v1}` },
+      { from: cp.d, to: cp.d + cp.v2, color: 'alt', label: `+${cp.v2}` },
+    ];
+    const markers = [
+      { val: 0, icon: '🐱', label: `每跳${cp.v1}格` },
+      { val: cp.d, icon: '🐭', label: `每跳${cp.v2}格` },
+    ];
+    const visualSvg = svg.renderMultiJumpNumberLineSVG({ min: 0, max: cp.max, arcs, markers, width: 336 });
+    const printSvg = svg.renderMultiJumpNumberLineSVG({ min: 0, max: cp.max, arcs, markers, width: 288 });
+    const options = makeChoiceNums(cp.meet, 6, 18, 4, '', [cp.meet - cp.v1, cp.meet + cp.v2, cp.d + cp.v1]);
+    const catPath = Array.from({ length: cp.jumps }, (_, i) => (i + 1) * cp.v1);
+    const mousePath = Array.from({ length: cp.jumps }, (_, i) => cp.d + (i + 1) * cp.v2);
+    return {
+      family: 'linear-pos',
+      mode: 'chase',
+      badge: '🐱 数轴追及思维',
+      prompt: `小猫从 0 开始每次跳 ${cp.v1} 格，小老鼠从 ${cp.d} 开始每次跳 ${cp.v2} 格，每次同时跳。小猫跳到几时追上小老鼠？`,
+      promptHtml: `小猫从 0 每次跳 ${cp.v1} 格，老鼠从 ${cp.d} 每次跳 ${cp.v2} 格，同时跳，小猫跳到（　　）时追上老鼠。`,
+      speakText: `小猫从 0 开始每次跳 ${cp.v1} 格，小老鼠从 ${cp.d} 开始每次跳 ${cp.v2} 格，同时跳，小猫跳到几时追上小老鼠？`,
+      visualHtml: visualSvg,
+      printVisualHtml: printSvg,
+      layout: 'text-choice',
+      options,
+      printOptions: pickPrintChoices(options, 3),
+      answer: cp.meet,
+      answerText: `${cp.meet}（第 ${cp.jumps} 次同时跳到 ${cp.meet}）`,
+      explainText: `同步列表看每次落点：小猫跳 ${catPath.join('→')}；小老鼠跳 ${mousePath.join('→')}。第 ${cp.jumps} 次同时落到 ${cp.meet}，正好追上！`,
+      coachTitle: '数轴追及法宝：一次一次同步写落点，撞到同一个数就追上！',
+      coachText: `小猫：${catPath.join('→')}；小老鼠：${mousePath.join('→')}。第 ${cp.jumps} 次在 ${cp.meet} 相遇！`,
+      coachSpec: { tpl: 'linear-pos', mode: 'chase', ...cp, catPath, mousePath },
+    };
+  }
+
+  /**
+   * P1 母题引擎 6：两堆积木拼合 & 多立体叠放方位（归属 space）
+   * 裂变 2 大变式：两堆积木上下/左右拼合匹配 / 多立体上下左右叠放方位审题
+   */
+  function genSolidCombine(diff = 'standard', svg = global.ExamSvg, optMode = null) {
+    const mode = optMode || pick(['pile-combine', 'solid-stack']);
+
+    if (mode === 'pile-combine') {
+      const puzzles = [
+        {
+          desc: '图 1（2 块）放在图 2（3 块一排）上面，一共 5 块（下层 3 块、上层 2 块）',
+          p1: [[0, 0, 0], [1, 0, 0]],
+          p2: [[0, 0, 0], [1, 0, 0], [2, 0, 0]],
+          target: [[0, 0, 0], [1, 0, 0], [2, 0, 0], [0, 0, 1], [1, 0, 1]],
+          wrong1: [[0, 0, 0], [1, 0, 0], [2, 0, 0], [0, 0, 1]],
+          wrong2: [[0, 0, 0], [1, 0, 0], [2, 0, 0], [0, 0, 1], [1, 0, 1], [2, 0, 1]],
+        },
+        {
+          desc: '图 1（2 块）放在图 2（2×2 共 4 块）上面，一共 6 块（下层 4 块、上层 2 块）',
+          p1: [[0, 0, 0], [1, 0, 0]],
+          p2: [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0]],
+          target: [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, 1], [1, 0, 1]],
+          wrong1: [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, 1]],
+          wrong2: [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1]],
+        },
+        {
+          desc: '图 1（3 块 L 形）放在图 2（2×2 共 4 块）上面，一共 7 块（只缺右上角 1 块）',
+          p1: [[0, 0, 0], [1, 0, 0], [0, 1, 0]],
+          p2: [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0]],
+          target: [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1]],
+          wrong1: [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, 1], [1, 0, 1]],
+          wrong2: [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1]],
+        },
+        {
+          desc: '图 1（2 块竖列）放在图 2（2×2 共 4 块）左边上方，一共 6 块',
+          p1: [[0, 0, 0], [0, 1, 0]],
+          p2: [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0]],
+          target: [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, 1], [0, 1, 1]],
+          wrong1: [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, 1]],
+          wrong2: [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1]],
+        },
+        {
+          desc: '图 1（1 块）放在图 2（下层 3 块 L 形 + 上层 1 块）上面，一共 5 块（上层共 2 块）',
+          p1: [[0, 0, 0]],
+          p2: [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]],
+          target: [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1], [1, 0, 1]],
+          wrong1: [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]],
+          wrong2: [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1]],
+        },
+      ];
+      const pz = pick(puzzles);
+      const visualHtml = `<div class="comp-pile-pair">
+        <div class="comp-pile-box">${svg.renderCubePileSVG(pz.p1, 15)}<span>图 1（${pz.p1.length}块）</span></div>
+        <div class="comp-reason-arrow">+</div>
+        <div class="comp-pile-box">${svg.renderCubePileSVG(pz.p2, 15)}<span>图 2（${pz.p2.length}块）</span></div>
+      </div>`;
+      const printVisualHtml = `<div class="ex-pile-pair">
+        <span class="ex-pile-mini">${svg.renderCubePileSVG(pz.p1, 11)}<small>图1</small></span>
+        <span class="ex-pile-plus">+</span>
+        <span class="ex-pile-mini">${svg.renderCubePileSVG(pz.p2, 11)}<small>图2</small></span>
+      </div>`;
+
+      const choices = shuffle([
+        { id: 'ok', voxels: pz.target, correct: true },
+        { id: 'w1', voxels: pz.wrong1, correct: false },
+        { id: 'w2', voxels: pz.wrong2, correct: false },
+      ]).map((c, idx) => ({
+        id: c.id,
+        label: `图形 ${['A', 'B', 'C'][idx]}`,
+        html: svg.renderCubePileSVG(c.voxels, 15),
+        printHtml: svg.renderCubePileSVG(c.voxels, 12),
+        correct: c.correct,
+        cnt: c.voxels.length,
+      }));
+      const winIdx = choices.findIndex((c) => c.correct);
+      return {
+        family: 'solid-combine',
+        mode: 'pile-combine',
+        badge: '🧱 两堆积木拼合',
+        prompt: `有两堆小正方体，把图 1 放在图 2 的上面，拼出的图形是哪一个？`,
+        promptHtml: `有两堆正方体，把图 1 放在图 2 上面，拼出的图形是哪一个？`,
+        speakText: `把图 1 放在图 2 的上面，拼出的图形是哪一个？`,
+        visualHtml,
+        printVisualHtml,
+        layout: 'visual-choice',
+        options: choices.map((c) => ({ id: c.id, label: c.label, html: c.html, correct: c.correct })),
+        printOptions: choices.map((c) => ({ html: c.printHtml, correct: c.correct })),
+        answer: choices[winIdx].label,
+        answerText: `选第 ${winIdx + 1} 个（共 ${pz.target.length} 块）`,
+        explainText: `先数总块数快速排雷：图 1 有 ${pz.p1.length} 块 + 图 2 有 ${pz.p2.length} 块 = ${pz.target.length} 块！再核对上层形状，${pz.desc}。`,
+        coachTitle: '两堆拼合秒杀招：先算总块数，再看上层形状！',
+        coachText: `图 1（${pz.p1.length}块）+ 图 2（${pz.p2.length}块）= 一共 ${pz.target.length} 块，对准上层形状选 ${choices[winIdx].label}！`,
+        coachSpec: { tpl: 'solid-combine', mode: 'pile-combine', c1: pz.p1.length, c2: pz.p2.length, total: pz.target.length, winLabel: choices[winIdx].label },
+      };
+    }
+
+    // solid-stack：多立体上下左右叠放审题（对标 P18/P19/P30）
+    const solidNames = { 'cuboid-h': '长方体', cube: '正方体', 'cylinder-v': '圆柱', sphere: '球' };
+    const useT = (diff !== 'basic') && pick([true, false]);
+    if (!useT) {
+      const [bot, mid, top] = shuffle(['cuboid-h', 'cube', 'cylinder-v']);
+      const choices = shuffle([
+        { id: 'ok', spec: { layout: 'stack3', bottom: bot, mid, top }, correct: true },
+        { id: 'flip', spec: { layout: 'stack3', bottom: top, mid, top: bot }, correct: false },
+        { id: 'swap', spec: { layout: 'stack3', bottom: mid, mid: bot, top }, correct: false },
+      ]).map((c, idx) => ({
+        id: c.id,
+        label: `摆法 ${['A', 'B', 'C'][idx]}`,
+        html: svg.renderSolidStackSVG({ ...c.spec, width: 78 }),
+        printHtml: svg.renderSolidStackSVG({ ...c.spec, width: 64 }),
+        correct: c.correct,
+      }));
+      const winIdx = choices.findIndex((c) => c.correct);
+      const prompt = `在【${solidNames[mid]}】的下面摆一个【${solidNames[bot]}】，上面摆一个【${solidNames[top]}】，哪种摆法正确？`;
+      return {
+        family: 'solid-combine',
+        mode: 'solid-stack3',
+        badge: '🏗️ 立体叠放方位',
+        prompt,
+        promptHtml: `在<strong>${solidNames[mid]}</strong>的下面摆一个${solidNames[bot]}，上面摆一个${solidNames[top]}，下面摆法正确的是哪个？`,
+        speakText: `在${solidNames[mid]}的下面摆一个${solidNames[bot]}，上面摆一个${solidNames[top]}，哪种摆法正确？`,
+        visualHtml: '',
+        printVisualHtml: '',
+        layout: 'visual-choice',
+        options: choices.map((c) => ({ id: c.id, label: c.label, html: c.html, correct: c.correct })),
+        printOptions: choices.map((c) => ({ html: c.printHtml, correct: c.correct })),
+        answer: choices[winIdx].label,
+        answerText: `选第 ${winIdx + 1} 个（从下到上：${solidNames[bot]} → ${solidNames[mid]} → ${solidNames[top]}）`,
+        explainText: `先定中间的${solidNames[mid]}，再把${solidNames[bot]}放最下面、${solidNames[top]}放最上面，顺序从下到上是：${solidNames[bot]} → ${solidNames[mid]} → ${solidNames[top]}！`,
+        coachTitle: '三层叠放口诀：从下往上排好队，逐层核对！',
+        coachText: `最底下：${solidNames[bot]}；中间：${solidNames[mid]}；最上面：${solidNames[top]}，对应 ${choices[winIdx].label}！`,
+        coachSpec: { tpl: 'solid-combine', mode: 'solid-stack3', botName: solidNames[bot], midName: solidNames[mid], topName: solidNames[top], winLabel: choices[winIdx].label },
+      };
+    }
+
+    // stackT（4 件立体上下左右组合，对标 P19 Q7）
+    const cylRight = pick([true, false]);
+    const okLeft = cylRight ? 'sphere' : 'cylinder-v';
+    const okRight = cylRight ? 'cylinder-v' : 'sphere';
+    const choices = shuffle([
+      { id: 'ok', spec: { layout: 'stackT', bottom: 'cube', mid: 'cuboid-h', topLeft: okLeft, topRight: okRight }, correct: true },
+      { id: 'lr', spec: { layout: 'stackT', bottom: 'cube', mid: 'cuboid-h', topLeft: okRight, topRight: okLeft }, correct: false },
+      { id: 'ud', spec: { layout: 'stackT', bottom: 'cuboid-h', mid: 'cube', topLeft: okLeft, topRight: okRight }, correct: false },
+    ]).map((c, idx) => ({
+      id: c.id,
+      label: `摆法 ${['A', 'B', 'C'][idx]}`,
+      html: svg.renderSolidStackSVG({ ...c.spec, width: 82 }),
+      printHtml: svg.renderSolidStackSVG({ ...c.spec, width: 66 }),
+      correct: c.correct,
+    }));
+    const winIdx = choices.findIndex((c) => c.correct);
+    const dirWord = cylRight ? '右' : '左';
+    const prompt = `先摆一个正方体，再在上面摆长方体，最后在长方体上面摆圆柱和球，且【圆柱在球的${dirWord}面】。搭得正确的是哪个？`;
+    return {
+      family: 'solid-combine',
+      mode: 'solid-stackT',
+      badge: '🏗️ 立体上下左右',
+      prompt,
+      promptHtml: `先摆正方体，再在上面摆长方体，最后在长方体上面摆圆柱和球，且<strong>圆柱在球的${dirWord}面</strong>，正确的是哪个？`,
+      speakText: `先摆一个正方体，再在上面摆长方体，最后在长方体上面摆圆柱和球，而且圆柱在球的${dirWord}面，搭得正确的是哪个？`,
+      visualHtml: '',
+      printVisualHtml: '',
+      layout: 'visual-choice',
+      options: choices.map((c) => ({ id: c.id, label: c.label, html: c.html, correct: c.correct })),
+      printOptions: choices.map((c) => ({ html: c.printHtml, correct: c.correct })),
+      answer: choices[winIdx].label,
+      answerText: `选第 ${winIdx + 1} 个（底正方体→中长方体→上左${solidNames[okLeft]}、上右${solidNames[okRight]}）`,
+      explainText: `第一步查上下：正方体在最底下、长方体在中间；第二步查左右：圆柱在球的${dirWord}面（左边是${solidNames[okLeft]}、右边是${solidNames[okRight]}），所以选第 ${winIdx + 1} 个！`,
+      coachTitle: '四件积木两步审题：先查上下顺序，再查左右位置！',
+      coachText: `底正方体、中长方体，顶层左${solidNames[okLeft]}右${solidNames[okRight]}，对应 ${choices[winIdx].label}！`,
+      coachSpec: { tpl: 'solid-combine', mode: 'solid-stackT', dirWord, leftName: solidNames[okLeft], rightName: solidNames[okRight], winLabel: choices[winIdx].label },
+    };
+  }
+
+  /* ==================== P2 共享参数化母题引擎（比较分类估算 + 思维拓展专场） ==================== */
+
+  /**
+   * P2 母题引擎 7：比较、分类与视觉估算（归属 num）
+   * 裂变 4 大变式：方格草地面积(含半格) / 踩箱子比高矮与跑步用时反比 / 物品与数列找异类 / 视觉倍比估算
+   */
+  function genCompareClassify(diff = 'standard', svg = global.ExamSvg, optMode = null) {
+    const modePool = diff === 'basic'
+      ? ['grid-area', 'height-box', 'odd-one-out', 'visual-est']
+      : diff === 'standard'
+        ? ['grid-area', 'height-box', 'run-speed', 'odd-one-out', 'visual-est']
+        : ['grid-area', 'height-box', 'run-speed', 'seq-odd', 'visual-est'];
+    const mode = optMode || pick(modePool);
+
+    if (mode === 'grid-area') {
+      const shapes = [
+        { area: 3, full: [[1, 1], [2, 1]], half: [[1, 0, 'bl'], [2, 0, 'br']], desc: '2 整格 + 2 半格 = 3 格' },
+        { area: 4, full: [[0, 1], [1, 1], [2, 1]], half: [[0, 0, 'bl'], [2, 0, 'br']], desc: '3 整格 + 2 半格 = 4 格' },
+        { area: 5, full: [[0, 1], [1, 1], [2, 1], [1, 0]], half: [[0, 0, 'br'], [2, 0, 'bl']], desc: '4 整格 + 2 半格 = 5 格' },
+        { area: 6, full: [[0, 1], [1, 1], [2, 1], [0, 2], [1, 2]], half: [[0, 0, 'bl'], [2, 2, 'tl']], desc: '5 整格 + 2 半格 = 6 格' },
+      ];
+      const trio = shuffle(shapes).slice(0, 3);
+      const askMax = pick([true, false]);
+      const targetArea = askMax ? Math.max(...trio.map((x) => x.area)) : Math.min(...trio.map((x) => x.area));
+      const opts = trio.map((sh, idx) => ({
+        id: `g${idx}`,
+        label: `草地 ${['A', 'B', 'C'][idx]}`,
+        html: svg.renderGridAreaSVG({ cols: 4, rows: 3, fullCells: sh.full, halfCells: sh.half, width: 92 }),
+        printHtml: svg.renderGridAreaSVG({ cols: 4, rows: 3, fullCells: sh.full, halfCells: sh.half, width: 78 }),
+        correct: sh.area === targetArea,
+        area: sh.area,
+        desc: sh.desc,
+      }));
+      const winIdx = opts.findIndex((o) => o.correct);
+      const word = askMax ? '最大' : '最小';
+      const summary = opts.map((o) => `${o.label}占${o.area}格`).join('，');
+      return {
+        family: 'compare-classify',
+        mode: 'grid-area',
+        badge: '🟩 方格比面积',
+        prompt: `下面三块方格纸上的草地（2 个半格正好拼成 1 整格），哪一块面积【${word}】？`,
+        promptHtml: `下面方格纸上的三块草地，哪一块面积<strong>${word}</strong>？`,
+        speakText: `下面三块方格纸上的草地，两个半格拼成一整格，哪一块面积${word}？`,
+        visualHtml: '',
+        printVisualHtml: '',
+        layout: 'visual-choice',
+        options: opts.map((o) => ({ id: o.id, label: o.label, html: o.html, correct: o.correct })),
+        printOptions: opts.map((o) => ({ html: o.printHtml, correct: o.correct })),
+        answer: opts[winIdx].label,
+        answerText: `选第 ${winIdx + 1} 块（${opts[winIdx].desc}）`,
+        explainText: `先数整格，再把 2 个半格凑成 1 整格：${summary}，所以面积${word}的是 ${opts[winIdx].label}！`,
+        coachTitle: '方格数面积口诀：先数整格，再把 2 个半格拼 1 整格！',
+        coachText: `${summary}，${word}的是 ${opts[winIdx].label}（${opts[winIdx].area} 格）！`,
+        coachSpec: {
+          tpl: 'compare-classify',
+          mode: 'grid-area',
+          askMax,
+          items: opts.map((o) => ({ label: o.label, area: o.area, isWin: o.correct })),
+          winLabel: opts[winIdx].label,
+        },
+      };
+    }
+
+    if (mode === 'height-box') {
+      const names = shuffle(['乐乐', '朵朵', '天天', '轩轩', '小可', '小优']).slice(0, 3);
+      const boxes = shuffle([0, 1, 2]);
+      const kids = names.map((name, i) => ({ name, boxLevels: boxes[i] }));
+      const askTall = pick([true, false]);
+      const targetBox = askTall ? 0 : 2;
+      const winner = kids.find((k) => k.boxLevels === targetBox);
+      const word = askTall ? '最高' : '最矮';
+      const visualSvg = svg.renderHeightBoxCompareSVG({ kids, width: 316 });
+      const printSvg = svg.renderHeightBoxCompareSVG({ kids, width: 256 });
+      const options = kids.map((k) => ({ id: k.name, label: k.name, text: k.name, correct: k.name === winner.name }));
+      return {
+        family: 'compare-classify',
+        mode: 'height-box',
+        badge: '📏 还原基准比高矮',
+        prompt: `三个小朋友站在箱子上头顶一样齐。都走到平地上站好，谁其实【${word}】？`,
+        promptHtml: `三个小朋友头顶一样齐，都走到平地上站好，谁其实<strong>${word}</strong>？`,
+        speakText: `三个小朋友站在箱子上头顶一样齐，如果都走到平地上，谁其实${word}？`,
+        visualHtml: visualSvg,
+        printVisualHtml: printSvg,
+        layout: 'text-choice',
+        options,
+        printOptions: options,
+        answer: winner.name,
+        answerText: winner.name,
+        explainText: `头顶一样高时，脚下垫得越少说明本人越高、垫得越多说明本人越矮！${winner.name}脚下垫了 ${winner.boxLevels} 层箱子，所以本人${word}！`,
+        coachTitle: '比高矮必须同一起跑线：头顶齐平时，垫得越少人越高！',
+        coachText: `${winner.name}脚下垫的箱子${askTall ? '最少（0 层）' : '最多（2 层）'}，所以站到平地上${winner.name}${word}！`,
+        coachSpec: { tpl: 'compare-classify', mode: 'height-box', kids, askTall, winner: winner.name },
+      };
+    }
+
+    if (mode === 'run-speed') {
+      const names = shuffle(['文文', '娇娇', '菲菲', '乐乐', '天天', '轩轩']).slice(0, 3);
+      const base = pick([14, 15, 16]);
+      const times = shuffle([base, base + 2, base + 3]);
+      const askFast = pick([true, false]);
+      const targetTime = askFast ? Math.min(...times) : Math.max(...times);
+      const winIdx = times.indexOf(targetTime);
+      const winner = names[winIdx];
+      const word = askFast ? '最快' : '最慢';
+      const cards = names.map((n, i) => ({ name: n, time: times[i], isWin: i === winIdx }));
+      const visualHtml = `<div class="comp-speed-row">${cards.map((c) => `
+        <div class="comp-speed-card"><strong>🏃 ${c.name}</strong><span>${c.time} 秒</span></div>
+      `).join('')}</div>`;
+      const options = cards.map((c) => ({ id: c.name, label: `${c.name}（${c.time}秒）`, text: `${c.name} ${c.time}秒`, correct: c.isWin }));
+      return {
+        family: 'compare-classify',
+        mode: 'run-speed',
+        badge: '⏱️ 反直觉比快慢',
+        prompt: `三位同学参加百米赛跑，成绩如下。谁跑得【${word}】？`,
+        promptHtml: `三位同学参加百米赛跑，成绩如下，谁跑得<strong>${word}</strong>？`,
+        speakText: `三位同学参加百米赛跑，${cards.map((c) => `${c.name}用时${c.time}秒`).join('，')}，谁跑得${word}？`,
+        visualHtml,
+        printVisualHtml: '',
+        layout: 'text-choice',
+        options,
+        printOptions: options,
+        answer: winner,
+        answerText: `${winner}（${targetTime} 秒）`,
+        explainText: `跑同样远的路，用的时间【越少】跑得【越快】，用的时间【越多】跑得【越慢】！${winner}用时 ${targetTime} 秒，所以跑得${word}！`,
+        coachTitle: '赛跑易错点：用时越少越快，数字小才是冠军！',
+        coachText: `${cards.map((c) => `${c.name}${c.time}秒`).join('、')}，${targetTime} 秒${askFast ? '最短' : '最长'}，所以${winner}跑得${word}！`,
+        coachSpec: { tpl: 'compare-classify', mode: 'run-speed', cards, askFast, winner, targetTime },
+      };
+    }
+
+    if (mode === 'odd-one-out') {
+      const cats = [
+        { name: '水果', items: [{ e: '🍎', t: '苹果' }, { e: '🍌', t: '香蕉' }, { e: '🍇', t: '葡萄' }, { e: '🍐', t: '梨子' }] },
+        { name: '蔬菜', items: [{ e: '🥕', t: '胡萝卜' }, { e: '🍆', t: '茄子' }, { e: '🥦', t: '西兰花' }, { e: '🌽', t: '玉米' }] },
+        { name: '交通工具', items: [{ e: '🚗', t: '小汽车' }, { e: '🚌', t: '公交车' }, { e: '✈️', t: '飞机' }, { e: '🚢', t: '轮船' }] },
+        { name: '文具', items: [{ e: '✏️', t: '铅笔' }, { e: '📏', t: '直尺' }, { e: '✂️', t: '剪刀' }, { e: '📚', t: '课本' }] },
+      ];
+      const [mainCat, oddCat] = shuffle(cats).slice(0, 2);
+      const three = shuffle(mainCat.items).slice(0, 3).map((x) => ({ ...x, isOdd: false }));
+      const odd = { ...pick(oddCat.items), isOdd: true };
+      const all4 = shuffle([...three, odd]);
+      const opts = all4.map((x, i) => ({
+        id: `c${i}`,
+        label: `${x.e} ${x.t}`,
+        text: `${x.e} ${x.t}`,
+        correct: x.isOdd,
+      }));
+      return {
+        family: 'compare-classify',
+        mode: 'odd-one-out',
+        badge: '🗂️ 分类找不同',
+        prompt: `下面四个物品中，哪一个与其他三个【不是同一类】？`,
+        promptHtml: `下面哪一个物品与其他三个<strong>不是同一类</strong>？`,
+        speakText: `下面四个物品中，哪一个与其他三个不是同一类？`,
+        visualHtml: `<div class="comp-big-eq">🔍 找出不同类</div>`,
+        printVisualHtml: '',
+        layout: 'text-choice',
+        options: opts,
+        printOptions: opts,
+        answer: `${odd.e} ${odd.t}`,
+        answerText: `${odd.t}（其余三个都是${mainCat.name}）`,
+        explainText: `其余三个（${three.map((x) => x.t).join('、')}）都属于【${mainCat.name}】，只有「${odd.t}」属于【${oddCat.name}】，与其他三个不同类！`,
+        coachTitle: '分类口诀：先给 3 个一样的起个共同名字，剩下的就是异类！',
+        coachText: `${three.map((x) => x.t).join('、')}都是${mainCat.name}，只有${odd.t}是${oddCat.name}！`,
+        coachSpec: { tpl: 'compare-classify', mode: 'odd-one-out', mainName: mainCat.name, oddName: oddCat.name, oddItem: odd.t, threeNames: three.map((x) => x.t) },
+      };
+    }
+
+    if (mode === 'seq-odd') {
+      const usePlus2 = pick([true, false]);
+      let normalRows, oddRow, ruleDesc, oddDesc;
+      if (usePlus2) {
+        normalRows = [[1, 3, 5, 7], [2, 4, 6, 8], [3, 5, 7, 9]];
+        oddRow = pick([[6, 7, 9, 10], [2, 3, 4, 5], [9, 7, 5, 3]]);
+        ruleDesc = '每次 +2';
+        oddDesc = oddRow[1] - oddRow[0] === -2 ? '每次 −2（倒着减）' : '不是每次 +2';
+      } else {
+        normalRows = [[1, 2, 3, 4], [3, 4, 5, 6], [5, 6, 7, 8]];
+        oddRow = pick([[6, 5, 4, 3], [8, 7, 6, 5], [2, 4, 6, 8]]);
+        ruleDesc = '每次 +1（从小到大）';
+        oddDesc = oddRow[1] < oddRow[0] ? '每次 −1（从大到小）' : '每次 +2';
+      }
+      const rows = shuffle([
+        ...normalRows.map((r) => ({ nums: r, isOdd: false })),
+        { nums: oddRow, isOdd: true },
+      ]);
+      const opts = rows.map((r, i) => ({
+        id: `r${i}`,
+        label: r.nums.join('  '),
+        text: r.nums.join('  '),
+        correct: r.isOdd,
+      }));
+      const oddStr = oddRow.join('、');
+      return {
+        family: 'compare-classify',
+        mode: 'seq-odd',
+        badge: '🔎 数列找不同规律',
+        prompt: `下面四行数字中，哪一行的排列规律与其他三行【不同】？`,
+        promptHtml: `下面四行数字中，哪一行规律与其他三行<strong>不同</strong>？`,
+        speakText: `仔细看下面四行数字，哪一行的排列规律与其他三行不同？`,
+        visualHtml: `<div class="comp-big-eq">🔢 找出不同规律的一行</div>`,
+        printVisualHtml: '',
+        layout: 'text-choice',
+        options: opts,
+        printOptions: opts,
+        answer: oddRow.join('  '),
+        answerText: `${oddStr}（其他三行都是${ruleDesc}）`,
+        explainText: `先算每行相邻两数相差几：有三行都是「${ruleDesc}」，只有「${oddStr}」是「${oddDesc}」！`,
+        coachTitle: '找规律异类：先看每行是变大还是变小，再看每次跳几！',
+        coachText: `三行都是「${ruleDesc}」，只有「${oddStr}」是「${oddDesc}」！`,
+        coachSpec: { tpl: 'compare-classify', mode: 'seq-odd', ruleDesc, oddDesc, oddStr },
+      };
+    }
+
+    // visual-est：视觉倍比估算（对标 P22 Q2）
+    const preset = pick([
+      { smallCount: 5, mult: 2, ans: 10, opts: [5, 7, 10, 15] },
+      { smallCount: 4, mult: 2, ans: 8, opts: [4, 6, 8, 12] },
+      { smallCount: 4, mult: 3, ans: 12, opts: [4, 8, 12, 16] },
+      { smallCount: 5, mult: 3, ans: 15, opts: [5, 10, 15, 20] },
+    ]);
+    const visualSvg = svg.renderVisualEstBoxSVG({ smallCount: preset.smallCount, mult: preset.mult, width: 320 });
+    const printSvg = svg.renderVisualEstBoxSVG({ smallCount: preset.smallCount, mult: preset.mult, width: 258 });
+    const options = preset.opts.map((v) => ({ id: String(v), val: v, label: `${v} 个`, text: `${v}个`, correct: v === preset.ans }));
+    return {
+      family: 'compare-classify',
+      mode: 'visual-est',
+      badge: '👁️ 视觉倍比估算',
+      prompt: `如图，小盒最多能装 ${preset.smallCount} 个球。估一估，下面的大盒最多大约能装多少个球？`,
+      promptHtml: `小盒最多能装 ${preset.smallCount} 个球，估一估，大盒最多大约能装多少个球？`,
+      speakText: `小盒最多能装 ${preset.smallCount} 个球，估一估，下面的大盒最多大约能装多少个球？`,
+      visualHtml: visualSvg,
+      printVisualHtml: printSvg,
+      layout: 'text-choice',
+      options,
+      printOptions: pickPrintChoices(options, 3),
+      answer: preset.ans,
+      answerText: `${preset.ans} 个（大约是小盒的 ${preset.mult} 倍）`,
+      explainText: `用眼睛比一比长度：大盒的长度正好大约是 ${preset.mult} 个小盒接在一起，所以大约能装 ${Array(preset.mult).fill(preset.smallCount).join('+')} = ${preset.ans} 个球！`,
+      coachTitle: '视觉估算秘籍：拿小盒当尺子，量一量大盒有几个小盒长！',
+      coachText: `大盒大约有 ${preset.mult} 个小盒那么长：${Array(preset.mult).fill(preset.smallCount).join(' + ')} = ${preset.ans} 个！`,
+      coachSpec: { tpl: 'compare-classify', mode: 'visual-est', smallCount: preset.smallCount, mult: preset.mult, ans: preset.ans },
+    };
+  }
+
+  /**
+   * P2 母题引擎 8：思维拓展专场（微型数阵图 / 逻辑排序 / 3×3 儿童趣味扫雷，归属 logic）
+   */
+  function genMindLogic(diff = 'standard', svg = global.ExamSvg, optMode = null) {
+    const modePool = diff === 'basic'
+      ? ['logic-order', 'number-web']
+      : diff === 'standard'
+        ? ['number-web', 'logic-order', 'mini-mine']
+        : ['number-web', 'logic-order', 'mini-mine', 'mini-mine'];
+    const mode = optMode || pick(modePool);
+
+    if (mode === 'number-web') {
+      // 构造 5 个严格互不相同的 1..9 数字组成两条线，每条线之和均为 targetSum
+      const webPresets = [
+        { S: 10, c: 2, tl: 1, br: 7, tr: 3, bl: 5 }, // 1+2+7=10, 3+2+5=10 (1,2,3,5,7)
+        { S: 10, c: 3, tl: 1, br: 6, tr: 2, bl: 5 }, // 1+3+6=10, 2+3+5=10 (1,2,3,5,6)
+        { S: 10, c: 4, tl: 1, br: 5, tr: 2, bl: 4 }, // skip dup
+        { S: 12, c: 4, tl: 1, br: 7, tr: 2, bl: 6 }, // 1+4+7=12, 2+4+6=12 (1,2,4,6,7)
+        { S: 12, c: 4, tl: 2, br: 6, tr: 3, bl: 5 }, // 2+4+6=12, 3+4+5=12 (2,3,4,5,6)
+        { S: 12, c: 2, tl: 1, br: 9, tr: 3, bl: 7 }, // 1+2+9=12, 3+2+7=12 (1,2,3,7,9)
+        { S: 14, c: 4, tl: 1, br: 9, tr: 2, bl: 8 }, // 1+4+9=14, 2+4+8=14 (1,2,4,8,9)
+        { S: 15, c: 5, tl: 1, br: 9, tr: 3, bl: 7 }, // 1+5+9=15, 3+5+7=15 (1,3,5,7,9)
+      ].filter((w) => new Set([w.c, w.tl, w.br, w.tr, w.bl]).size === 5);
+
+      const wb = pick(webPresets);
+      const askKey = diff === 'basic' ? pick(['br', 'bl']) : pick(['c', 'br', 'bl']);
+      const ans = wb[askKey];
+      const nodes = { tl: wb.tl, tr: wb.tr, c: wb.c, bl: wb.bl, br: wb.br };
+      nodes[askKey] = null;
+
+      let knownA, knownB;
+      if (askKey === 'c') { knownA = wb.tl; knownB = wb.br; }
+      else if (askKey === 'br') { knownA = wb.tl; knownB = wb.c; }
+      else { knownA = wb.tr; knownB = wb.c; }
+
+      const visualSvg = svg.renderNumberWebSVG({ targetSum: wb.S, nodes, width: 210 });
+      const printSvg = svg.renderNumberWebSVG({ targetSum: wb.S, nodes, width: 144 });
+      const options = makeChoiceNums(ans, 1, 9, 4, '', [wb.S - knownA, Math.max(1, ans - 1), Math.min(9, ans + 1)]);
+      return {
+        family: 'mind-logic',
+        mode: 'number-web',
+        badge: '🕸️ 微型数阵图',
+        prompt: `在“?”圆圈里填上合适的数，使每条直线上 3 个数连加都等于 ${wb.S}（数字不重复）。“?”里应填几？`,
+        promptHtml: `数阵图：在“?”里填数，使每条线上 3 个数连加都等于 <strong>${wb.S}</strong>，“?”里应填（　　）。`,
+        speakText: `在问号圆圈里填上合适的数，使每条直线上三个数连加都等于 ${wb.S}，问号里应该填几？`,
+        visualHtml: visualSvg,
+        printVisualHtml: printSvg,
+        layout: 'text-choice',
+        options,
+        printOptions: pickPrintChoices(options, 3),
+        answer: ans,
+        answerText: `${ans}（${knownA} + ${knownB} + ${ans} = ${wb.S}）`,
+        explainText: `盯紧含“?”的那条直线：已经有两个数 ${knownA} 和 ${knownB}，先算 ${knownA} + ${knownB} = ${knownA + knownB}，再算 ${wb.S} − ${knownA + knownB} = ${ans}！`,
+        coachTitle: '数阵图口诀：找含“?”的直线，总和减去已知两个数！',
+        coachText: `已知两个数相加：${knownA} + ${knownB} = ${knownA + knownB}；再用总和减：${wb.S} − ${knownA + knownB} = ${ans}！`,
+        coachSpec: { tpl: 'mind-logic', mode: 'number-web', S: wb.S, knownA, knownB, ans },
+      };
+    }
+
+    if (mode === 'logic-order') {
+      const useTower = pick([true, false]);
+      if (useTower) {
+        const kids = shuffle(['心心', '西西', '乐乐', '冬冬', '朵朵', '天天']).slice(0, 4);
+        // kids[0]=4楼, kids[1]=3楼, kids[2]=2楼, kids[3]=1楼
+        const clues = [
+          `① ${kids[0]} 住在最上面（4 楼）`,
+          `② ${kids[3]} 住在最下面（1 楼）`,
+          `③ ${kids[1]} 住在 ${kids[0]} 下面、${kids[2]} 上面`,
+        ];
+        const askFloor = pick([2, 3]);
+        const ans = askFloor === 3 ? kids[1] : kids[2];
+        const visualSvg = svg.renderLogicTowerSVG({ clues, askFloor, width: 326 });
+        const printSvg = svg.renderLogicTowerSVG({ clues, askFloor, width: 256 });
+        const options = shuffle(kids).map((name) => ({ id: name, label: name, text: name, correct: name === ans }));
+        return {
+          family: 'mind-logic',
+          mode: 'logic-tower',
+          badge: '🏢 逻辑排楼层',
+          prompt: `4 位小朋友住在 1~4 楼，根据右边的线索推理：谁住在【${askFloor} 楼】？`,
+          promptHtml: `根据线索推理：谁住在 <strong>${askFloor} 楼</strong>？（　　）`,
+          speakText: `四位小朋友住在 1 到 4 楼，${clues.join('，')}，请问谁住在 ${askFloor} 楼？`,
+          visualHtml: visualSvg,
+          printVisualHtml: printSvg,
+          layout: 'text-choice',
+          options,
+          printOptions: pickPrintChoices(options, 3),
+          answer: ans,
+          answerText: `${ans}（从上到下：4楼${kids[0]}、3楼${kids[1]}、2楼${kids[2]}、1楼${kids[3]}）`,
+          explainText: `先固定两头：4 楼是${kids[0]}，1 楼是${kids[3]}；剩下 3 楼和 2 楼，因为${kids[1]}在${kids[2]}上面，所以 3 楼是${kids[1]}、2 楼是${kids[2]}！`,
+          coachTitle: '排楼层秘籍：先钉住“最上面和最下面”，再排中间两位！',
+          coachText: `4楼${kids[0]}，1楼${kids[3]}；${kids[1]}在${kids[2]}上面 → 3楼${kids[1]}，2楼${kids[2]}！`,
+          coachSpec: { tpl: 'mind-logic', mode: 'logic-tower', order: kids, askFloor, ans },
+        };
+      }
+
+      // age3：三人对话比年龄（对标 P32 压轴）
+      const [oldest, mid, youngest] = shuffle(['小红', '小兰', '小丽', '乐乐', '朵朵', '天天']).slice(0, 3);
+      const midAge = randInt(6, 8);
+      const speeches = shuffle([
+        { name: youngest, say: `「${mid} 比我年龄大。」` },
+        { name: mid, say: `「我今年 ${midAge} 岁了。」` },
+        { name: oldest, say: `「我比 ${mid} 年龄大。」` },
+      ]);
+      const askType = pick(['oldest', 'youngest']);
+      const ans = askType === 'oldest' ? oldest : youngest;
+      const word = askType === 'oldest' ? '最大' : '最小';
+      const visualHtml = `<div class="comp-speed-row">${speeches.map((s) => `
+        <div class="comp-speed-card comp-clue-card"><strong>🗣️ ${s.name}</strong><span>${s.say}</span></div>
+      `).join('')}</div>`;
+      const options = speeches.map((s) => ({ id: s.name, label: s.name, text: s.name, correct: s.name === ans }));
+      return {
+        family: 'mind-logic',
+        mode: 'logic-age',
+        badge: '🎂 逻辑比年龄',
+        prompt: `读一读三位小朋友的话，想一想：谁的年龄【${word}】？`,
+        promptHtml: `逻辑推理：${speeches.map((s) => `${s.name}说${s.say}`).join('')}年龄<strong>${word}</strong>的是（　　）。`,
+        speakText: `读一读三位小朋友的话：${speeches.map((s) => `${s.name}说${s.say}`).join('')}，谁的年龄${word}？`,
+        visualHtml,
+        printVisualHtml: '',
+        layout: 'text-choice',
+        options,
+        printOptions: options,
+        answer: ans,
+        answerText: `${ans}（从大到小：${oldest} > ${mid} > ${youngest}）`,
+        explainText: `以「${mid}」为中间桥梁：${oldest}比${mid}大，${mid}又比${youngest}大，所以从大到小排是：${oldest} > ${mid} > ${youngest}，年龄${word}的是${ans}！`,
+        coachTitle: '三人比大小绝招：找“都被提到”的那个人站中间！',
+        coachText: `${oldest} > ${mid} > ${youngest}，所以年龄${word}的是${ans}！`,
+        coachSpec: { tpl: 'mind-logic', mode: 'logic-age', oldest, mid, youngest, askType, ans },
+      };
+    }
+
+    // mini-mine：3×3 儿童趣味扫雷（100% 唯一解模板 × 4 种 90° 旋转 = 12 种盘面！）
+    const rotCoord = (r, c, times) => {
+      let nr = r, nc = c;
+      for (let t = 0; t < times; t++) {
+        const tmp = nr;
+        nr = nc;
+        nc = 2 - tmp;
+      }
+      return `${nr},${nc}`;
+    };
+
+    const mineTemplates = [
+      {
+        // T1: (0,0)=3 逼出3雷 (0,1),(1,0),(1,1)；(2,0)=2 和 (0,2)=2 逼出 (2,1),(1,2) 安全
+        clues: [[0, 0, 3], [2, 0, 2], [0, 2, 2], [2, 2, 1]],
+        mines: [[0, 1], [1, 0], [1, 1]],
+        safes: [[2, 1], [1, 2]],
+        askSafe: false, // 选1个雷 + 2个安全，问“一定有💣”
+        tip: '角上的「3」周围正好只有 3 个空格，所以它贴着的 3 格全是 💣！',
+      },
+      {
+        // T2: (0,2)=0 逼出 (0,1),(1,1),(1,2)全安全；(0,0)=1 逼出 (1,0) 是雷；(2,0)=2 逼出 (2,1) 是雷
+        clues: [[0, 0, 1], [0, 2, 0], [2, 0, 2], [2, 2, 1]],
+        mines: [[1, 0], [2, 1]],
+        safes: [[0, 1], [1, 1], [1, 2]],
+        askSafe: false,
+        tip: '「0」周围 1 颗 💣 都没有！把它们划掉，就能立刻锁定「1」和「2」旁边的 💣！',
+      },
+      {
+        // T3: (0,0)=3 逼出 (0,1),(1,0),(1,1) 全雷；(0,2)=3 逼出 (1,2) 也是雷；(2,0)=2 逼出 (2,1) 唯一安全！
+        clues: [[0, 0, 3], [0, 2, 3], [2, 0, 2], [2, 2, 2]],
+        mines: [[0, 1], [1, 0], [1, 1], [1, 2]],
+        safes: [[2, 1]],
+        askSafe: true, // 选1个安全 + 2个雷，问“一定没有💣”
+        tip: '两个角上的「3」周围全都是 💣，只剩下最远那 1 格一定是安全的！',
+      },
+    ];
+
+    const tpl = pick(mineTemplates);
+    const rot = randInt(0, 3);
+    const clues = {};
+    tpl.clues.forEach(([r, c, v]) => { clues[rotCoord(r, c, rot)] = v; });
+    const mines = tpl.mines.map(([r, c]) => rotCoord(r, c, rot));
+    const safes = tpl.safes.map(([r, c]) => rotCoord(r, c, rot));
+
+    // 在线选择题：挑 3 个候选格标上 A / B / C（恰好 1 个目标 + 2 个对立）
+    const targetCell = tpl.askSafe ? pick(safes) : pick(mines);
+    const otherPool = tpl.askSafe ? shuffle(mines).slice(0, 2) : shuffle(safes).slice(0, 2);
+    const candKeys = shuffle([targetCell, ...otherPool]);
+    const letters = ['A', 'B', 'C'];
+    const marks = {};
+    candKeys.forEach((k, i) => { marks[k] = letters[i]; });
+    const winLetter = marks[targetCell];
+
+    const visualSvg = svg.renderMiniMineSVG({ clues, marks, width: 152 });
+    const printSvg = svg.renderMiniMineSVG({ clues, marks: {}, width: 108 });
+    const ansSvg = svg.renderMiniMineSVG({ clues, showMines: mines, width: 92 });
+    const options = letters.map((lt) => ({ id: lt, label: `格子 ${lt}`, text: `格子 ${lt}`, correct: lt === winLetter }));
+
+    return {
+      family: 'mind-logic',
+      mode: 'mini-mine',
+      badge: '💣 趣味小扫雷',
+      prompt: tpl.askSafe
+        ? `趣味扫雷：数字表示它周围 8 格里藏着几颗 💣。想一想，A、B、C 哪一格【一定安全（没有 💣）】？`
+        : `趣味扫雷：数字表示它周围 8 格里藏着几颗 💣。想一想，A、B、C 哪一格【一定藏着 💣】？`,
+      promptHtml: `趣味“扫雷”：数字表示周围 8 格里有几颗 💣，请在空格里画 ○ 标出全部 ${mines.length} 颗 💣 的位置。`,
+      speakText: tpl.askSafe
+        ? `趣味扫雷：数字表示周围 8 格里藏着几颗地雷，A、B、C 哪一格一定安全没有地雷？`
+        : `趣味扫雷：数字表示周围 8 格里藏着几颗地雷，A、B、C 哪一格一定藏着地雷？`,
+      visualHtml: visualSvg,
+      printVisualHtml: printSvg,
+      answerVisualHtml: ansSvg,
+      layout: 'text-choice',
+      options,
+      printOptions: options,
+      answer: `格子 ${winLetter}`,
+      answerText: `共 ${mines.length} 颗 💣（在线答案：格子 ${winLetter}）`,
+      explainText: `${tpl.tip} 依次对照每个数字周围的 8 格即可 100% 锁定所有 💣 位置！`,
+      coachTitle: '小扫雷突破口：先盯最大数字「3」或最小数字「0」！',
+      coachText: tpl.tip,
+      coachSpec: { tpl: 'mind-logic', mode: 'mini-mine', clues, marks, mines, askSafe: tpl.askSafe, winLetter, tip: tpl.tip },
     };
   }
 
@@ -2480,13 +3607,34 @@
       sec7: config.sec7 !== false,
     };
 
-    // 让「一、选一选」第 3 题在同步/进阶/培优时智能轮换融入 P0 新素养题（算理反推/拨珠推理/策略选优），实现一键换卷千变万化！
+    // 让「一、选一选」第 2 题在进阶/培优时智能轮换融入 P1 空间拼搭题（两堆积木拼合 / 立体叠放方位）
+    let q2;
+    if ((diff === 'advanced' || diff === 'challenge') && pick([true, false])) {
+      const scRaw = genSolidCombine(diff, svg);
+      q2 = {
+        qNum: 2,
+        layout: 'visual-choice',
+        promptHtml: scRaw.promptHtml,
+        extraVisualHtml: scRaw.printVisualHtml || '',
+        options: scRaw.printOptions || scRaw.options,
+        answerText: scRaw.answerText,
+        explainText: scRaw.explainText,
+      };
+    } else {
+      q2 = genQ2(diff, svg);
+    }
+
+    // 让「一、选一选」第 3 题在同步/进阶/培优时智能轮换融入 P0/P1/P2 新素养题（算理反推/拨珠/策略/数轴/比较分类估算）
     let q3;
     if (diff !== 'basic' && pick([true, false])) {
-      const p0Choice = pick(['calc-reason', 'strategy-pick']);
-      const raw = p0Choice === 'calc-reason'
+      const choiceType = pick(['calc-reason', 'strategy-pick', 'linear-pos', 'compare-classify']);
+      const raw = choiceType === 'calc-reason'
         ? genCalcReason(diff, svg, pick(['step-reverse', 'abacus-bead', 'method-trap']))
-        : genStrategyPick(diff, svg, pick(['vehicles', 'poker-make10']));
+        : choiceType === 'strategy-pick'
+          ? genStrategyPick(diff, svg, pick(['vehicles', 'poker-make10']))
+          : choiceType === 'linear-pos'
+            ? genLinearPos(diff, svg, pick(['est-nl', 'nl-to-eq', 'frog-jump']), 'num')
+            : genCompareClassify(diff, svg, pick(['grid-area', 'height-box', 'run-speed', 'visual-est']));
       q3 = {
         qNum: 3,
         layout: raw.layout === 'visual-choice' ? 'visual-choice' : 'text-choice',
@@ -2500,8 +3648,15 @@
       q3 = genQ3(diff);
     }
 
-    // 附加板块七：⭐ 思维拓展营（图形代换 / 天平定量代换）
-    const q21Raw = genSymbolReplace(diff, svg);
+    // 附加板块七：⭐ 思维拓展营（在图形代换 / 天平定量 / 间隔规律 / 猫鼠追及 / 数阵图 / 逻辑排楼层 / 趣味扫雷间轮换！）
+    const bonusPick = pick(['symbol', 'interval', 'linear', 'mind']);
+    const q21Raw = bonusPick === 'symbol'
+      ? genSymbolReplace(diff, svg)
+      : bonusPick === 'interval'
+        ? genIntervalGrowth(diff, svg)
+        : bonusPick === 'linear'
+          ? genLinearPos(diff, svg, pick(['chase', 'mid-parity']), 'apply')
+          : genMindLogic(diff, svg);
     const q21 = {
       qNum: 21,
       badge: q21Raw.badge,
@@ -2509,6 +3664,7 @@
       visualHtml: q21Raw.printVisualHtml || q21Raw.visualHtml,
       answerText: q21Raw.answerText,
       explainText: q21Raw.explainText,
+      answerVisualHtml: q21Raw.answerVisualHtml || '',
     };
 
     return {
@@ -2519,7 +3675,7 @@
       dateLabel,
       sections,
       q1: genQ1(diff, svg),
-      q2: genQ2(diff, svg),
+      q2,
       q3,
       q4: genQ4(diff, svg),
       q5: genQ5(diff, svg),
@@ -2637,6 +3793,7 @@
             </div>
             <div class="ex-q">
               <div class="ex-q-prompt"><strong>2、</strong>${exam.q2.promptHtml}</div>
+              ${exam.q2.extraVisualHtml ? `<div class="ex-p0-extra-art">${exam.q2.extraVisualHtml}</div>` : ''}
               ${renderChoiceRow(exam.q2)}
             </div>
           </div>
@@ -2944,7 +4101,7 @@
         pushAns(exam.q17); pushAns(exam.q18); pushAns(exam.q19); pushAns(exam.q20);
       }
       if (sec.sec7 && exam.q21) {
-        pushAns(exam.q21);
+        pushAns(exam.q21, exam.q21.answerVisualHtml || '');
       }
 
       answerHtml = `
@@ -3149,7 +4306,12 @@
       const q6 = genQ6(diff, svg);
       const clock = genClockTrio(diff, svg);
       const q7 = genQ7(diff, svg);
-      const reasonRaw = genCalcReason(diff, svg);
+      const numPick = pick(['reason', 'linear', 'compare']);
+      const reasonRaw = numPick === 'reason'
+        ? genCalcReason(diff, svg)
+        : numPick === 'linear'
+          ? genLinearPos(diff, svg, null, 'num')
+          : genCompareClassify(diff, svg);
       const reasonTask = {
         layout: reasonRaw.layout === 'visual-choice' ? 'visual-choice' : 'text-choice',
         promptHtml: reasonRaw.promptHtml,
@@ -3164,20 +4326,28 @@
         { kind: 'count4', title: '看图写数。', data: q6 },
         { kind: 'clock3', title: '认一认钟表，填一填时间。', data: clock },
         { kind: 'numline', title: '看数轴填一填。', data: q7 },
-        { kind: 'p0-choice', title: '算理辨析与拨珠推理（在 □ 里画 “√”）。', data: reasonTask },
+        { kind: 'p0-choice', title: '算理辨析、数轴与比较分类（在 □ 里画 “√”）。', data: reasonTask },
         { kind: 'compare8', title: '在 ○ 里填上 “>” “<” 或 “=”。', data: q9 },
         { kind: 'blanks', title: q11.promptTitle, data: q11 },
       ];
     } else if (modKey === 'space') {
       const q1 = genQ1(diff, svg);
-      const q2 = genQ2(diff, svg);
+      const scRaw = genSolidCombine(diff, svg);
+      const scTask = {
+        layout: 'visual-choice',
+        promptHtml: scRaw.promptHtml,
+        extraVisualHtml: scRaw.printVisualHtml || '',
+        options: scRaw.printOptions || scRaw.options,
+        answerText: scRaw.answerText,
+        explainText: scRaw.explainText,
+      };
       const q10 = genQ10(diff, svg);
       const q14 = genQ14(diff, svg);
       const flat = genFlatCountItem(svg);
       const q18 = genQ18(diff, svg);
       tasks = [
         { kind: 'choice', title: '选一选（在正确答案下面的 □ 中画 “√”）。', data: q1 },
-        { kind: 'choice', title: '立体拼搭与空间计数（在 □ 中画 “√”）。', data: q2 },
+        { kind: 'p0-choice', title: '立体拼合与叠放方位（在 □ 中画 “√”）。', data: scTask },
         { kind: 'solids-row', title: '认识立体图形与位置。', data: q10 },
         { kind: 'grid3x3', title: '按要求在右边的九宫格里画一画。', data: q14 },
         { kind: 'flat-count', title: '认识平面图形，数一数填一填。', data: flat },
@@ -3186,15 +4356,17 @@
     } else if (modKey === 'logic') {
       const q4 = genQ4(diff, svg);
       const q5 = genQ5(diff, svg);
-      const symEq = genSymbolReplace(diff, svg, diff === 'basic' ? 'single-step' : pick(['double-sub', 'triple-chain']));
-      const quantScale = genSymbolReplace(diff === 'basic' ? 'standard' : diff, svg, 'quant-scale');
+      const symEq = pick([true, false])
+        ? genSymbolReplace(diff, svg, diff === 'basic' ? 'single-step' : pick(['double-sub', 'triple-chain', 'quant-scale']))
+        : genMindLogic(diff, svg);
+      const intervalItem = genIntervalGrowth(diff, svg);
       const q8 = genQ8(diff, svg);
       const q15 = genQ15(diff, svg);
       tasks = [
         { kind: 'seq-choice', title: '图形周期规律（在正确答案下面画 “√”）。', data: q4 },
         { kind: 'choice', title: '反推推理（在正确答案下面画 “√”）。', data: q5 },
-        { kind: 'p0-bonus', title: '图形代换推理。', data: { ...symEq, visualHtml: symEq.printVisualHtml || symEq.visualHtml } },
-        { kind: 'p0-bonus', title: '天平等量代换。', data: { ...quantScale, visualHtml: quantScale.printVisualHtml || quantScale.visualHtml } },
+        { kind: 'p0-bonus', title: '等量代换与逻辑推理。', data: { ...symEq, visualHtml: symEq.printVisualHtml || symEq.visualHtml } },
+        { kind: 'p0-bonus', title: '间隔生长与遮挡规律。', data: { ...intervalItem, visualHtml: intervalItem.printVisualHtml || intervalItem.visualHtml } },
         { kind: 'pattern3', title: '找规律填数、画图与分合砖块。', data: q8 },
         { kind: 'dotpat', title: '点阵规律画一画、填一填。', data: q15 },
       ];
@@ -3213,14 +4385,14 @@
       const q18 = genQ18(diff, svg);
       const q19 = genQ19(diff);
       const q20 = genQ20(diff);
-      const sp = genSpecialWordProblem(diff);
+      const linRaw = genLinearPos(diff, svg, null, 'apply');
       tasks = [
         { kind: 'pict', title: '看图列式（含连加、连减、一图三式与大括号）。', data: q16 },
         { kind: 'p0-choice', title: '生活策略选优（在 □ 里画 “√”）。', data: stratTask },
         { kind: 'cube-word', title: '数积木与减法应用题。', data: q18 },
         { kind: 'word2', title: '两问连续应用题。', data: q19 },
         { kind: 'word', title: '两步加减混合应用题。', data: q20 },
-        { kind: 'word', title: '一年级高频思维应用题。', data: sp },
+        { kind: 'p0-bonus', title: '一年级高频位置与追及思维题。', data: { ...linRaw, visualHtml: linRaw.printVisualHtml || linRaw.visualHtml } },
       ];
     }
 
@@ -3437,6 +4609,7 @@
           if (t.kind === 'grid3x3') vis = d.answerGridSvg;
           else if (t.kind === 'pattern3') vis = d.bricksAnsSvg;
           else if (t.kind === 'dotpat') vis = d.answerSvg;
+          else if (d.answerVisualHtml) vis = d.answerVisualHtml;
           return `<div class="ex-ans-card">
             <div class="ex-ans-head"><strong>第 ${idx + 1} 题：</strong><span>${escHtml(d.answerText)}</span></div>
             <div class="ex-ans-exp">${escHtml(d.explainText)}</div>
@@ -3469,6 +4642,15 @@
       genSymbolReplace,
       genCalcReason,
       genStrategyPick,
+    },
+    P1: {
+      genIntervalGrowth,
+      genLinearPos,
+      genSolidCombine,
+    },
+    P2: {
+      genCompareClassify,
+      genMindLogic,
     },
     generateExamPaper,
     renderExamSheetsHTML,

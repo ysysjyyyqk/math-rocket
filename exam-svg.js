@@ -1477,6 +1477,594 @@
     return `<svg class="ex-svg" viewBox="0 0 ${vbW} ${vbH}" width="${width}" height="${h}" aria-hidden="true">${parts.join('')}</svg>`;
   }
 
+  /* ==================== P1 新增母题通用 SVG 组件 ==================== */
+
+  /**
+   * 1. 晾手帕夹子（共享元素间隔生长规律 y = n + 1）
+   * 展示 1 块手帕（2 夹）与 2 块/3 块手帕（共享夹子）的对比示意图
+   */
+  function renderClotheslineSVG(spec = {}) {
+    const { counts = [1, 2, 3], width = 330 } = spec;
+    const vbW = 340;
+    const vbH = 74;
+    const parts = [];
+    const segW = vbW / counts.length;
+
+    counts.forEach((cnt, idx) => {
+      const ox = idx * segW;
+      const clothW = cnt >= 3 ? 25 : 28;
+      const totalW = cnt * clothW;
+      const startX = ox + (segW - totalW) / 2;
+      const ropeY = 16;
+      parts.push(`<rect x="${(ox + 3).toFixed(1)}" y="3" width="${(segW - 6).toFixed(1)}" height="${vbH - 6}" rx="8" class="ex-mcard-box"/>`);
+      // 晾衣绳
+      parts.push(`<line x1="${(startX - 10).toFixed(1)}" y1="${ropeY}" x2="${(startX + totalW + 10).toFixed(1)}" y2="${ropeY}" class="ex-ink-stroke"/>`);
+      // 手帕
+      for (let i = 0; i < cnt; i++) {
+        const cx = startX + i * clothW;
+        parts.push(`<rect x="${(cx + 1.5).toFixed(1)}" y="${ropeY + 2}" width="${(clothW - 3).toFixed(1)}" height="32" rx="3" class="ex-cloth-rect"/>`);
+        parts.push(`<line x1="${(cx + 5).toFixed(1)}" y1="${ropeY + 12}" x2="${(cx + clothW - 5).toFixed(1)}" y2="${ropeY + 12}" class="ex-cloth-dec"/>`);
+        parts.push(`<line x1="${(cx + 5).toFixed(1)}" y1="${ropeY + 22}" x2="${(cx + clothW - 5).toFixed(1)}" y2="${ropeY + 22}" class="ex-cloth-dec"/>`);
+      }
+      // 夹子（cnt + 1 个，中间的正好夹住相邻两块！）
+      for (let p = 0; p <= cnt; p++) {
+        const px = startX + p * clothW;
+        parts.push(`<rect x="${(px - 2.6).toFixed(1)}" y="${ropeY - 7}" width="5.2" height="14" rx="2" class="ex-clip-pin"/>`);
+      }
+      parts.push(`<text x="${(ox + segW / 2).toFixed(1)}" y="64" class="ex-veh-lbl">${cnt}块手帕·${cnt + 1}个夹</text>`);
+    });
+
+    const h = Math.round((width * vbH) / vbW);
+    return `<svg class="ex-svg" viewBox="0 0 ${vbW} ${vbH}" width="${width}" height="${h}" aria-hidden="true">${parts.join('')}</svg>`;
+  }
+
+  /**
+   * 2. 火柴棒共享边连拼图（三角形 y=2n+1 / 正方形 y=3n+1）
+   * @param {{ shape:'tri'|'sq', counts:number[], showLabels?:boolean, width?:number }} spec
+   */
+  function renderMatchstickGrowthSVG(spec = {}) {
+    const { shape = 'sq', counts = [1, 2, 3], showLabels = true, width = 330 } = spec;
+    const vbW = 340;
+    const vbH = 72;
+    const parts = [];
+    const nCards = counts.length;
+    const cardW = vbW / nCards;
+
+    const drawStick = (x1, y1, x2, y2) =>
+      `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" class="ex-match-stick"/>` +
+      `<circle cx="${x1.toFixed(1)}" cy="${y1.toFixed(1)}" r="2.1" class="ex-match-head"/>`;
+
+    counts.forEach((cnt, idx) => {
+      const ox = idx * cardW;
+      parts.push(`<rect x="${(ox + 3).toFixed(1)}" y="3" width="${(cardW - 6).toFixed(1)}" height="${vbH - 6}" rx="8" class="ex-mcard-box"/>`);
+
+      if (shape === 'sq') {
+        const s = Math.min(24, (cardW - 22) / Math.max(1, cnt));
+        const totalW = cnt * s;
+        const sx = ox + (cardW - totalW) / 2;
+        const sy = 16;
+        // 竖边 (cnt + 1 条)
+        for (let i = 0; i <= cnt; i++) {
+          parts.push(drawStick(sx + i * s, sy, sx + i * s, sy + s));
+        }
+        // 上下横边 (各 cnt 条)
+        for (let i = 0; i < cnt; i++) {
+          parts.push(drawStick(sx + i * s, sy, sx + (i + 1) * s, sy));
+          parts.push(drawStick(sx + i * s, sy + s, sx + (i + 1) * s, sy + s));
+        }
+        if (showLabels) {
+          parts.push(`<text x="${(ox + cardW / 2).toFixed(1)}" y="60" class="ex-veh-lbl">${cnt}个（${3 * cnt + 1}根）</text>`);
+        }
+      } else {
+        // 交错共享边三角形链：第 0 个正三角，第 1 个倒三角，第 2 个正三角... 每加 1 个三角多 2 根！
+        const edge = Math.min(24, (cardW - 18) / (0.5 * cnt + 0.6));
+        const triH = edge * 0.86;
+        const totalW = (cnt + 1) * (edge / 2);
+        const sx = ox + (cardW - totalW) / 2;
+        const topY = 15;
+        const botY = topY + triH;
+        // 顶点序列 v[0..cnt+1] 交替在底/顶
+        const pts = [];
+        for (let k = 0; k <= cnt + 1; k++) {
+          pts.push({ x: sx + k * (edge / 2), y: k % 2 === 0 ? botY : topY });
+        }
+        // 斜边 v[k] -> v[k+1]
+        for (let k = 0; k <= cnt; k++) {
+          parts.push(drawStick(pts[k].x, pts[k].y, pts[k + 1].x, pts[k + 1].y));
+        }
+        // 底/顶水平边 v[k] -> v[k+2]
+        for (let k = 0; k < cnt; k++) {
+          parts.push(drawStick(pts[k].x, pts[k].y, pts[k + 2].x, pts[k + 2].y));
+        }
+        if (showLabels) {
+          parts.push(`<text x="${(ox + cardW / 2).toFixed(1)}" y="60" class="ex-veh-lbl">${cnt}个（${2 * cnt + 1}根）</text>`);
+        }
+      }
+    });
+
+    const h = Math.round((width * vbH) / vbW);
+    return `<svg class="ex-svg" viewBox="0 0 ${vbW} ${vbH}" width="${width}" height="${h}" aria-hidden="true">${parts.join('')}</svg>`;
+  }
+
+  /**
+   * 3. 珠子周期规律 + 方盒遮挡图
+   * @param {{ leftBeads: ('B'|'W')[], rightBeads: ('B'|'W')[], width?: number }} spec
+   */
+  function renderBeadBoxSVG(spec = {}) {
+    const { leftBeads = ['B', 'W', 'W', 'B', 'W', 'W', 'B'], rightBeads = ['B', 'W', 'W'], width = 330 } = spec;
+    const vbW = 340;
+    const vbH = 66;
+    const boxW = 62;
+    const r = 7.4;
+    const step = 17.5;
+    const leftW = leftBeads.length * step;
+    const rightW = rightBeads.length * step;
+    const totalW = leftW + boxW + rightW + 16;
+    const sx = Math.max(12, (vbW - totalW) / 2);
+    const cy = 36;
+    const parts = [
+      // 贯穿绳子
+      `<line x1="${(sx - 6).toFixed(1)}" y1="${cy}" x2="${(sx + totalW + 6).toFixed(1)}" y2="${cy}" class="ex-ink-stroke"/>`,
+    ];
+
+    leftBeads.forEach((b, i) => {
+      const cx = sx + i * step + r;
+      parts.push(`<circle cx="${cx.toFixed(1)}" cy="${cy}" r="${r}" class="${b === 'B' ? 'ex-bead-dark' : 'ex-bead-light'}"/>`);
+    });
+
+    // 中间立体遮挡方盒
+    const bx = sx + leftW + 6;
+    const by = 14;
+    const bh = 42;
+    parts.push(`
+      <polygon points="${bx},${by} ${bx + 10},${by - 7} ${bx + boxW + 10},${by - 7} ${bx + boxW},${by}" class="ex-box-top"/>
+      <polygon points="${bx + boxW},${by} ${bx + boxW + 10},${by - 7} ${bx + boxW + 10},${by + bh - 7} ${bx + boxW},${by + bh}" class="ex-box-side"/>
+      <rect x="${bx}" y="${by}" width="${boxW}" height="${bh}" rx="3" class="ex-box-front"/>
+      <text x="${bx + boxW / 2}" y="${by + bh / 2 + 6}" class="ex-symeq-q" font-size="18">?</text>
+    `);
+
+    const rx0 = bx + boxW + 14;
+    rightBeads.forEach((b, i) => {
+      const cx = rx0 + i * step + r;
+      parts.push(`<circle cx="${cx.toFixed(1)}" cy="${cy}" r="${r}" class="${b === 'B' ? 'ex-bead-dark' : 'ex-bead-light'}"/>`);
+    });
+
+    const h = Math.round((width * vbH) / vbW);
+    return `<svg class="ex-svg" viewBox="0 0 ${vbW} ${vbH}" width="${width}" height="${h}" aria-hidden="true">${parts.join('')}</svg>`;
+  }
+
+  /**
+   * 4. 无刻度 / 半刻度数轴估点图
+   * @param {{ min:number, max:number, target:number, ticks?:number[], showMinorTicks?:boolean, marker?:'dot'|'tri', width?:number }} spec
+   */
+  function renderEstNumberLineSVG(spec = {}) {
+    const { min = 0, max = 10, target = 7, ticks = [0, 10], showMinorTicks = false, marker = 'dot', width = 310 } = spec;
+    const vbW = 320;
+    const vbH = 58;
+    const x0 = 24;
+    const x1 = vbW - 26;
+    const y = 34;
+    const span = Math.max(1, max - min);
+    const mapX = (v) => x0 + ((v - min) / span) * (x1 - x0);
+    const parts = [
+      `<line x1="${x0 - 8}" y1="${y}" x2="${x1 + 12}" y2="${y}" class="ex-ink-stroke" stroke-width="1.8"/>`,
+      `<polygon points="${x1 + 14},${y} ${x1 + 7},${y - 3.6} ${x1 + 7},${y + 3.6}" class="ex-ink-fill"/>`,
+    ];
+
+    if (showMinorTicks) {
+      for (let v = min; v <= max; v++) {
+        const tx = mapX(v);
+        const isMajor = ticks.includes(v);
+        parts.push(`<line x1="${tx.toFixed(1)}" y1="${y - (isMajor ? 8 : 5)}" x2="${tx.toFixed(1)}" y2="${y + 1}" class="ex-ink-stroke"/>`);
+      }
+    } else {
+      for (const v of ticks) {
+        const tx = mapX(v);
+        parts.push(`<line x1="${tx.toFixed(1)}" y1="${y - 8}" x2="${tx.toFixed(1)}" y2="${y + 2}" class="ex-ink-stroke"/>`);
+      }
+    }
+
+    for (const v of ticks) {
+      const tx = mapX(v);
+      parts.push(`<text x="${tx.toFixed(1)}" y="${y + 16}" class="ex-nl-num">${v}</text>`);
+    }
+
+    // 目标点精确比例位置
+    const mx = mapX(target);
+    if (marker === 'tri') {
+      parts.push(`<polygon points="${mx.toFixed(1)},${y + 3} ${(mx - 6).toFixed(1)},${y + 14} ${(mx + 6).toFixed(1)},${y + 14}" class="ex-est-marker"/>`);
+      parts.push(`<text x="${mx.toFixed(1)}" y="${y - 11}" class="ex-est-q">?</text>`);
+    } else {
+      parts.push(`<circle cx="${mx.toFixed(1)}" cy="${y}" r="5.2" class="ex-est-marker"/>`);
+      parts.push(`<text x="${mx.toFixed(1)}" y="${y - 12}" class="ex-est-q">?</text>`);
+    }
+
+    const h = Math.round((width * vbH) / vbW);
+    return `<svg class="ex-svg" viewBox="0 0 ${vbW} ${vbH}" width="${width}" height="${h}" aria-hidden="true">${parts.join('')}</svg>`;
+  }
+
+  /**
+   * 5. 多段跳格 / 青蛙连跳 / 猫鼠追及数轴图
+   * @param {{ min:number, max:number, arcs: Array<{from:number, to:number, color?:'primary'|'alt', label?:string}>, markers?: Array<{val:number, icon:string, label?:string}>, width?:number }} spec
+   */
+  function renderMultiJumpNumberLineSVG(spec = {}) {
+    const { min = 0, max = 10, arcs = [], markers = [], width = 330 } = spec;
+    const vbW = 340;
+    const vbH = markers.length ? 96 : 68;
+    const x0 = 18;
+    const x1 = vbW - 22;
+    const y = markers.length ? 74 : 46;
+    const span = Math.max(1, max - min);
+    const mapX = (v) => x0 + ((v - min) / span) * (x1 - x0);
+
+    const parts = [
+      `<line x1="${x0 - 6}" y1="${y}" x2="${x1 + 10}" y2="${y}" class="ex-ink-stroke" stroke-width="1.6"/>`,
+      `<polygon points="${x1 + 12},${y} ${x1 + 6},${y - 3.2} ${x1 + 6},${y + 3.2}" class="ex-ink-fill"/>`,
+    ];
+
+    for (let v = min; v <= max; v++) {
+      const tx = mapX(v);
+      parts.push(`<line x1="${tx.toFixed(1)}" y1="${y - 5}" x2="${tx.toFixed(1)}" y2="${y + 1}" class="ex-ink-stroke"/>`);
+      if (span <= 14 || v % 2 === 0 || v === max) {
+        parts.push(`<text x="${tx.toFixed(1)}" y="${y + 15}" class="ex-mcard-nlnum" font-size="${span > 12 ? 8.5 : 10}">${v}</text>`);
+      }
+    }
+
+    arcs.forEach((arc, idx) => {
+      const ax1 = mapX(arc.from);
+      const ax2 = mapX(arc.to);
+      const midX = (ax1 + ax2) / 2;
+      const dist = Math.abs(arc.to - arc.from);
+      const lift = Math.min(28, 15 + dist * 3.0 + (arc.color === 'alt' ? 4 : 0));
+      const peakY = y - lift;
+      const cls = arc.color === 'alt' ? 'ex-jump-arc ex-jump-arc--alt' : 'ex-jump-arc';
+      parts.push(`<path d="M ${ax1.toFixed(1)} ${y - 5} Q ${midX.toFixed(1)} ${peakY.toFixed(1)} ${ax2.toFixed(1)} ${y - 5}" fill="none" class="${cls}"/>`);
+      const dir = arc.to >= arc.from ? 1 : -1;
+      const backX = ax2 - dir * 5;
+      parts.push(`<polyline points="${backX.toFixed(1)},${y - 10} ${ax2.toFixed(1)},${y - 5} ${backX.toFixed(1)},${y - 2}" fill="none" class="${cls}"/>`);
+      if (arc.label) {
+        parts.push(`<text x="${midX.toFixed(1)}" y="${(peakY + 1).toFixed(1)}" class="ex-jump-lbl">${arc.label}</text>`);
+      }
+      if (idx === 0) {
+        parts.push(`<circle cx="${ax1.toFixed(1)}" cy="${y}" r="3" class="ex-ink-fill"/>`);
+      }
+    });
+
+    markers.forEach((mk) => {
+      const mx = mapX(mk.val);
+      parts.push(`<circle cx="${mx.toFixed(1)}" cy="${y}" r="3.5" class="ex-est-marker"/>`);
+      parts.push(`<text x="${mx.toFixed(1)}" y="18" text-anchor="middle" font-size="16">${mk.icon}</text>`);
+      if (mk.label) {
+        parts.push(`<text x="${mx.toFixed(1)}" y="31" class="ex-jump-lbl">${mk.label}</text>`);
+      }
+    });
+
+    const h = Math.round((width * vbH) / vbW);
+    return `<svg class="ex-svg" viewBox="0 0 ${vbW} ${vbH}" width="${width}" height="${h}" aria-hidden="true">${parts.join('')}</svg>`;
+  }
+
+  /**
+   * 6. 对称中点挡板图（左右各一块遮挡板，正中露出 1 个圆球）
+   */
+  function renderHiddenCenterRowSVG(spec = {}) {
+    const { width = 260 } = spec;
+    const vbW = 260;
+    const vbH = 54;
+    const h = Math.round((width * vbH) / vbW);
+    return `<svg class="ex-svg" viewBox="0 0 ${vbW} ${vbH}" width="${width}" height="${h}" aria-hidden="true">
+      <rect x="14" y="14" width="96" height="28" rx="6" class="ex-shield-bar"/>
+      <text x="62" y="32" class="ex-mcard-txt">左边被挡住</text>
+      <circle cx="130" cy="28" r="12" class="ex-sym ex-sym--circle"/>
+      <rect x="150" y="14" width="96" height="28" rx="6" class="ex-shield-bar"/>
+      <text x="198" y="32" class="ex-mcard-txt">右边被挡住</text>
+    </svg>`;
+  }
+
+  /**
+   * 7. 多立体图形叠放组合图（支持三层竖叠 & 四件 T 型组合）
+   * @param {{ layout:'stack3'|'stackT', bottom:string, mid:string, top?:string, topLeft?:string, topRight?:string, width?:number }} spec
+   */
+  function renderSolidStackSVG(spec = {}) {
+    const { layout = 'stack3', bottom = 'cuboid-h', mid = 'cube', top = 'cylinder-v', topLeft = 'sphere', topRight = 'cylinder-v', width = 88 } = spec;
+    const vbW = 96;
+    const vbH = 96;
+
+    const drawPiece = (type, cx, bottomY) => {
+      if (type === 'cuboid-h') {
+        const w = 52, h = 16, dx = 8, dy = -6;
+        const x = cx - w / 2 - dx / 2, y = bottomY - h;
+        return {
+          topY: y + dy,
+          svg: `<g>
+            <polygon points="${x},${y} ${x + dx},${y + dy} ${x + w + dx},${y + dy} ${x + w},${y}" class="ex-3d-top"/>
+            <polygon points="${x + w},${y} ${x + w + dx},${y + dy} ${x + w + dx},${y + h + dy} ${x + w},${y + h}" class="ex-3d-right"/>
+            <rect x="${x}" y="${y}" width="${w}" height="${h}" class="ex-3d-left"/>
+          </g>`,
+        };
+      }
+      if (type === 'cube') {
+        const s = 22, dx = 7, dy = -6;
+        const x = cx - s / 2 - dx / 2, y = bottomY - s;
+        return {
+          topY: y + dy,
+          svg: `<g>
+            <polygon points="${x},${y} ${x + dx},${y + dy} ${x + s + dx},${y + dy} ${x + s},${y}" class="ex-3d-top"/>
+            <polygon points="${x + s},${y} ${x + s + dx},${y + dy} ${x + s + dx},${y + s + dy} ${x + s},${y + s}" class="ex-3d-right"/>
+            <rect x="${x}" y="${y}" width="${s}" height="${s}" class="ex-3d-left"/>
+          </g>`,
+        };
+      }
+      if (type === 'cylinder-v') {
+        const rx = 10, ry = 4, h = 23;
+        const topCy = bottomY - h;
+        return {
+          topY: topCy - ry,
+          svg: `<g>
+            <path d="M ${cx - rx} ${topCy} L ${cx - rx} ${bottomY - ry} A ${rx} ${ry} 0 0 0 ${cx + rx} ${bottomY - ry} L ${cx + rx} ${topCy} Z" class="ex-3d-left"/>
+            <ellipse cx="${cx}" cy="${topCy}" rx="${rx}" ry="${ry}" class="ex-3d-top"/>
+            <path d="M ${cx - rx} ${bottomY - ry} A ${rx} ${ry} 0 0 0 ${cx + rx} ${bottomY - ry}" fill="none" class="ex-3d-stroke"/>
+          </g>`,
+        };
+      }
+      // sphere
+      const r = 10.5;
+      return {
+        topY: bottomY - r * 2,
+        svg: `<g>
+          <circle cx="${cx}" cy="${bottomY - r}" r="${r}" class="ex-3d-top"/>
+          <path d="M ${cx - r + 2} ${bottomY - r} A ${r - 2} 4 0 0 0 ${cx + r - 2} ${bottomY - r}" fill="none" class="ex-3d-stroke" stroke-dasharray="2.5 2"/>
+        </g>`,
+      };
+    };
+
+    const parts = [];
+    const baseY = 88;
+    const p1 = drawPiece(bottom, 48, baseY);
+    parts.push(p1.svg);
+    const p2 = drawPiece(mid, 48, p1.topY + 4);
+    parts.push(p2.svg);
+
+    if (layout === 'stack3') {
+      const p3 = drawPiece(top, 48, p2.topY + 4);
+      parts.push(p3.svg);
+    } else {
+      const pL = drawPiece(topLeft, 34, p2.topY + 4);
+      const pR = drawPiece(topRight, 62, p2.topY + 4);
+      parts.push(pL.svg, pR.svg);
+    }
+
+    const h = Math.round((width * vbH) / vbW);
+    return `<svg class="ex-svg ex-stack-svg" viewBox="0 0 ${vbW} ${vbH}" width="${width}" height="${h}" aria-hidden="true">${parts.join('')}</svg>`;
+  }
+
+  /* ==================== P2 新增母题通用 SVG 组件 ==================== */
+
+  /**
+   * 1. 方格草地面积图（支持整格 + 半格斜切，用于比面积大小）
+   * @param {{ cols?:number, rows?:number, fullCells: Array<[number,number]>, halfCells?: Array<[number,number,'tl'|'tr'|'bl'|'br']>, width?:number }} spec
+   */
+  function renderGridAreaSVG(spec = {}) {
+    const { cols = 4, rows = 3, fullCells = [], halfCells = [], width = 94 } = spec;
+    const cell = 20;
+    const pad = 6;
+    const vbW = cols * cell + pad * 2;
+    const vbH = rows * cell + pad * 2;
+    const parts = [];
+
+    // 先画绿色草地填充（整格 + 半格三角形）
+    fullCells.forEach(([c, r]) => {
+      parts.push(`<rect x="${pad + c * cell}" y="${pad + r * cell}" width="${cell}" height="${cell}" class="ex-grass-fill"/>`);
+    });
+    halfCells.forEach(([c, r, corner]) => {
+      const x = pad + c * cell;
+      const y = pad + r * cell;
+      let pts = `${x},${y} ${x + cell},${y} ${x},${y + cell}`;
+      if (corner === 'tr') pts = `${x},${y} ${x + cell},${y} ${x + cell},${y + cell}`;
+      else if (corner === 'bl') pts = `${x},${y} ${x},${y + cell} ${x + cell},${y + cell}`;
+      else if (corner === 'br') pts = `${x + cell},${y} ${x},${y + cell} ${x + cell},${y + cell}`;
+      parts.push(`<polygon points="${pts}" class="ex-grass-fill ex-grass-fill--half"/>`);
+    });
+
+    // 再叠加清晰方格网线，方便逐格数数
+    for (let c = 0; c <= cols; c++) {
+      const x = pad + c * cell;
+      parts.push(`<line x1="${x}" y1="${pad}" x2="${x}" y2="${pad + rows * cell}" class="ex-grid-line"/>`);
+    }
+    for (let r = 0; r <= rows; r++) {
+      const y = pad + r * cell;
+      parts.push(`<line x1="${pad}" y1="${y}" x2="${pad + cols * cell}" y2="${y}" class="ex-grid-line"/>`);
+    }
+    parts.push(`<rect x="${pad}" y="${pad}" width="${cols * cell}" height="${rows * cell}" fill="none" class="ex-ink-stroke" stroke-width="1.4"/>`);
+
+    const h = Math.round((width * vbH) / vbW);
+    return `<svg class="ex-svg ex-grid-area-svg" viewBox="0 0 ${vbW} ${vbH}" width="${width}" height="${h}" aria-hidden="true">${parts.join('')}</svg>`;
+  }
+
+  /**
+   * 2. 垫箱子比高矮（头顶齐平，脚下木箱高度不同，还原真实身高）
+   * @param {{ kids: Array<{ name:string, boxLevels:number }>, width?:number }} spec
+   */
+  function renderHeightBoxCompareSVG(spec = {}) {
+    const { kids = [], width = 310 } = spec;
+    const vbW = 300;
+    const vbH = 104;
+    const groundY = 86;
+    const headTopY = 20;
+    const boxUnitH = 11;
+    const segW = vbW / Math.max(1, kids.length);
+    const colors = ['#60a5fa', '#f472b6', '#34d399'];
+
+    const parts = [
+      // 头顶齐平参考虚线
+      `<line x1="18" y1="${headTopY}" x2="${vbW - 18}" y2="${headTopY}" class="ex-ref-dash"/>`,
+      `<text x="${vbW - 16}" y="${headTopY - 4}" text-anchor="end" class="ex-qscale-idx">头顶一样齐</text>`,
+      // 地面线
+      `<line x1="14" y1="${groundY}" x2="${vbW - 14}" y2="${groundY}" class="ex-ink-stroke" stroke-width="1.8"/>`,
+    ];
+
+    kids.forEach((k, idx) => {
+      const cx = segW * idx + segW / 2;
+      const boxH = k.boxLevels * boxUnitH;
+      const feetY = groundY - boxH;
+      const bodyTop = headTopY + 18;
+      const bodyH = Math.max(14, feetY - bodyTop - 12);
+
+      // 木箱（每格清晰分层）
+      for (let b = 0; b < k.boxLevels; b++) {
+        const by = groundY - (b + 1) * boxUnitH;
+        parts.push(`<rect x="${cx - 18}" y="${by}" width="36" height="${boxUnitH}" rx="2" class="ex-wood-box"/>`);
+      }
+
+      // 卡通小朋友（头顶严格对齐 headTopY，脚严格站在 feetY）
+      parts.push(`<circle cx="${cx}" cy="${headTopY + 9}" r="8.5" class="ex-kid-head"/>`);
+      parts.push(`<circle cx="${cx - 2.6}" cy="${headTopY + 8}" r="1.2" class="ex-ink-fill"/>`);
+      parts.push(`<circle cx="${cx + 2.6}" cy="${headTopY + 8}" r="1.2" class="ex-ink-fill"/>`);
+      parts.push(`<path d="M ${cx - 3} ${headTopY + 12} Q ${cx} ${headTopY + 14.5} ${cx + 3} ${headTopY + 12}" fill="none" class="ex-ink-stroke"/>`);
+      parts.push(`<rect x="${cx - 9}" y="${bodyTop}" width="18" height="${bodyH}" rx="5" fill="${colors[idx % colors.length]}" stroke="#1e293b" stroke-width="1.3" class="ex-kid-body"/>`);
+      // 双腿
+      parts.push(`<line x1="${cx - 4}" y1="${bodyTop + bodyH}" x2="${cx - 4}" y2="${feetY}" class="ex-ink-stroke" stroke-width="2.2"/>`);
+      parts.push(`<line x1="${cx + 4}" y1="${bodyTop + bodyH}" x2="${cx + 4}" y2="${feetY}" class="ex-ink-stroke" stroke-width="2.2"/>`);
+      // 姓名
+      parts.push(`<text x="${cx}" y="99" class="ex-veh-lbl">${k.name}</text>`);
+    });
+
+    const h = Math.round((width * vbH) / vbW);
+    return `<svg class="ex-svg" viewBox="0 0 ${vbW} ${vbH}" width="${width}" height="${h}" aria-hidden="true">${parts.join('')}</svg>`;
+  }
+
+  /**
+   * 3. 视觉倍比估算盒（小盒装满 n 球，大盒长 k 倍）
+   * @param {{ smallCount:number, mult:number, width?:number }} spec
+   */
+  function renderVisualEstBoxSVG(spec = {}) {
+    const { smallCount = 5, mult = 2, width = 310 } = spec;
+    const vbW = 300;
+    const vbH = 82;
+    const ballR = 8.5;
+    const smallW = smallCount * (ballR * 2 + 2) + 10;
+    const bigW = Math.min(276, smallW * mult);
+    const sx = 12;
+    const parts = [
+      // 小盒
+      `<rect x="${sx}" y="12" width="${smallW}" height="24" rx="4" class="ex-est-box"/>`,
+      `<text x="${sx + smallW + 8}" y="28" class="ex-qscale-idx">小盒（装满 ${smallCount} 个球）</text>`,
+    ];
+    for (let i = 0; i < smallCount; i++) {
+      const cx = sx + 5 + ballR + i * (ballR * 2 + 2);
+      parts.push(`<circle cx="${cx.toFixed(1)}" cy="24" r="${ballR - 1}" class="ex-sym ex-sym--circle"/>`);
+    }
+    // 大盒（与小盒严格左对齐，长度恰好 mult 倍）
+    parts.push(`<rect x="${sx}" y="46" width="${bigW}" height="24" rx="4" class="ex-est-box ex-est-box--big"/>`);
+    parts.push(`<text x="${(sx + bigW / 2).toFixed(1)}" y="62" class="ex-symeq-q" font-size="13">大盒大约能装 ? 个球</text>`);
+
+    const h = Math.round((width * vbH) / vbW);
+    return `<svg class="ex-svg" viewBox="0 0 ${vbW} ${vbH}" width="${width}" height="${h}" aria-hidden="true">${parts.join('')}</svg>`;
+  }
+
+  /**
+   * 4. 微型交叉数阵图（5 圆 2 线共用中心圆，每条线之和等于 targetSum）
+   * @param {{ targetSum:number, nodes: { tl:number|null, tr:number|null, c:number|null, bl:number|null, br:number|null }, width?:number }} spec
+   */
+  function renderNumberWebSVG(spec = {}) {
+    const { targetSum = 10, nodes = {}, width = 200 } = spec;
+    const vbW = 190;
+    const vbH = 124;
+    const pos = {
+      tl: [38, 28],
+      tr: [152, 28],
+      c: [95, 66],
+      bl: [38, 104],
+      br: [152, 104],
+    };
+    const parts = [
+      // 两条交叉斜线
+      `<line x1="${pos.tl[0]}" y1="${pos.tl[1]}" x2="${pos.br[0]}" y2="${pos.br[1]}" class="ex-web-line"/>`,
+      `<line x1="${pos.tr[0]}" y1="${pos.tr[1]}" x2="${pos.bl[0]}" y2="${pos.bl[1]}" class="ex-web-line"/>`,
+      `<text x="95" y="16" class="ex-qscale-idx" text-anchor="middle">每条线 3 数和 = ${targetSum}</text>`,
+    ];
+    Object.keys(pos).forEach((k) => {
+      const [cx, cy] = pos[k];
+      const v = nodes[k];
+      const isBlank = v === null || v === undefined;
+      parts.push(`<circle cx="${cx}" cy="${cy}" r="16" class="${isBlank ? 'ex-web-node ex-web-node--ask' : 'ex-web-node'}"/>`);
+      parts.push(`<text x="${cx}" y="${cy + 5.5}" class="${isBlank ? 'ex-symeq-q' : 'ex-symeq-txt'}">${isBlank ? '?' : v}</text>`);
+    });
+    const h = Math.round((width * vbH) / vbW);
+    return `<svg class="ex-svg ex-web-svg" viewBox="0 0 ${vbW} ${vbH}" width="${width}" height="${h}" aria-hidden="true">${parts.join('')}</svg>`;
+  }
+
+  /**
+   * 5. 3×3 儿童趣味扫雷盘（数字代表周围 8 格雷数）
+   * @param {{ clues: Record<string, number>, marks?: Record<string, string>, showMines?: string[], width?:number }} spec
+   */
+  function renderMiniMineSVG(spec = {}) {
+    const { clues = {}, marks = {}, showMines = [], width = 136 } = spec;
+    const cell = 38;
+    const pad = 6;
+    const vbW = cell * 3 + pad * 2;
+    const vbH = cell * 3 + pad * 2;
+    const mineSet = new Set(showMines);
+    const parts = [];
+
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 3; c++) {
+        const key = `${r},${c}`;
+        const x = pad + c * cell;
+        const y = pad + r * cell;
+        const isClue = clues[key] !== undefined;
+        const isMark = Boolean(marks[key]);
+        const isMine = mineSet.has(key);
+        const cls = isClue
+          ? 'ex-mine-cell ex-mine-cell--clue'
+          : isMine
+            ? 'ex-mine-cell ex-mine-cell--mine'
+            : isMark
+              ? 'ex-mine-cell ex-mine-cell--mark'
+              : 'ex-mine-cell';
+        parts.push(`<rect x="${x}" y="${y}" width="${cell}" height="${cell}" rx="4" class="${cls}"/>`);
+        if (isClue) {
+          parts.push(`<text x="${x + cell / 2}" y="${y + cell / 2 + 6}" class="ex-mine-num">${clues[key]}</text>`);
+        } else if (isMine) {
+          parts.push(`<text x="${x + cell / 2}" y="${y + cell / 2 + 6}" text-anchor="middle" font-size="18">💣</text>`);
+        } else if (isMark) {
+          parts.push(`<text x="${x + cell / 2}" y="${y + cell / 2 + 6}" class="ex-mine-mark">${marks[key]}</text>`);
+        }
+      }
+    }
+
+    const h = Math.round((width * vbH) / vbW);
+    return `<svg class="ex-svg ex-mine-svg" viewBox="0 0 ${vbW} ${vbH}" width="${width}" height="${h}" aria-hidden="true">${parts.join('')}</svg>`;
+  }
+
+  /**
+   * 6. 四层小楼逻辑推理示意图
+   * @param {{ clues: string[], askFloor?: number, width?: number }} spec
+   */
+  function renderLogicTowerSVG(spec = {}) {
+    const { clues = [], askFloor = 0, width = 316 } = spec;
+    const vbW = 320;
+    const vbH = 104;
+    const parts = [
+      // 左侧 4 层小楼
+      `<rect x="10" y="14" width="66" height="82" rx="5" class="ex-tower-body"/>`,
+      `<polygon points="6,14 43,3 80,14" class="ex-tower-roof"/>`,
+    ];
+    for (let fl = 4; fl >= 1; fl--) {
+      const fy = 18 + (4 - fl) * 19;
+      const isAsk = fl === askFloor;
+      parts.push(`<rect x="18" y="${fy}" width="50" height="15" rx="3" class="${isAsk ? 'ex-symeq-askbg' : 'ex-mcard-box'}"/>`);
+      parts.push(`<text x="43" y="${fy + 11.5}" class="${isAsk ? 'ex-est-q' : 'ex-mcard-txt'}" font-size="10.5">${fl}楼${isAsk ? ' ?' : ''}</text>`);
+    }
+    // 右侧线索气泡卡
+    clues.slice(0, 4).forEach((txt, idx) => {
+      const cy = 10 + idx * 23;
+      parts.push(`<rect x="86" y="${cy}" width="226" height="19" rx="6" class="ex-symeq-rowbg"/>`);
+      parts.push(`<text x="94" y="${cy + 13}" class="ex-clue-txt">${txt}</text>`);
+    });
+    const h = Math.round((width * vbH) / vbW);
+    return `<svg class="ex-svg" viewBox="0 0 ${vbW} ${vbH}" width="${width}" height="${h}" aria-hidden="true">${parts.join('')}</svg>`;
+  }
+
   global.ExamSvg = {
     renderSolidSVG,
     renderPaperFoldDiagram,
@@ -1510,5 +2098,18 @@
     renderMathMethodCardSVG,
     renderStrategyCardsSVG,
     renderSymbolPlaceValSVG,
+    renderClotheslineSVG,
+    renderMatchstickGrowthSVG,
+    renderBeadBoxSVG,
+    renderEstNumberLineSVG,
+    renderMultiJumpNumberLineSVG,
+    renderHiddenCenterRowSVG,
+    renderSolidStackSVG,
+    renderGridAreaSVG,
+    renderHeightBoxCompareSVG,
+    renderVisualEstBoxSVG,
+    renderNumberWebSVG,
+    renderMiniMineSVG,
+    renderLogicTowerSVG,
   };
 })(window);

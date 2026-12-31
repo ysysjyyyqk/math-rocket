@@ -1103,6 +1103,382 @@
     return `<svg class="cs-svg" viewBox="0 0 320 108" aria-hidden="true">${rows.join('')}</svg>`;
   }
 
+  /* ==================== P1 教具 11：间隔生长规律 & 遮挡珠子动效 ==================== */
+
+  function renderIntervalGrowthCoachSVG(spec, stepIdx) {
+    if (spec.mode === 'handkerchief') {
+      const { askReverse, n, clips, ans } = spec;
+      const formula = askReverse ? `手帕数 = 夹子数 − 1` : `夹子数 = 手帕数 + 1`;
+      const calc = askReverse ? `${clips} − 1 = ${ans} 块` : `${n} + 1 = ${ans} 个`;
+      return `<svg class="cs-svg" viewBox="0 0 320 112" aria-hidden="true">
+        <g class="cs-pop">
+          <rect x="16" y="10" width="90" height="36" rx="9" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.8"/>
+          <text x="61" y="32" text-anchor="middle" fill="#1e40af" font-size="12" font-weight="900">1块 → 2夹</text>
+        </g>
+        <g class="cs-pop" style="--d:0.08s">
+          <rect x="115" y="10" width="90" height="36" rx="9" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.8"/>
+          <text x="160" y="32" text-anchor="middle" fill="#1e40af" font-size="12" font-weight="900">2块 → 3夹</text>
+        </g>
+        <g class="cs-pop" style="--d:0.16s">
+          <rect x="214" y="10" width="90" height="36" rx="9" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.8"/>
+          <text x="259" y="32" text-anchor="middle" fill="#1e40af" font-size="12" font-weight="900">3块 → 4夹</text>
+        </g>
+        <g class="${stepIdx >= 2 ? 'cs-hero-jump' : 'cs-pop'}">
+          <rect x="34" y="60" width="252" height="38" rx="12" fill="${stepIdx >= 2 ? '#d1fae5' : '#fef3c7'}" stroke="${stepIdx >= 2 ? '#10b981' : '#f59e0b'}" stroke-width="2"/>
+          <text x="160" y="84" text-anchor="middle" fill="${stepIdx >= 2 ? '#047857' : '#92400e'}" font-size="14" font-weight="900">${stepIdx >= 2 ? `${calc} ✨` : (stepIdx === 1 ? formula : '夹子永远比手帕多 1 个！')}</text>
+        </g>
+      </svg>`;
+    }
+
+    if (spec.mode === 'matchstick-add') {
+      const { k, step, ans } = spec;
+      const pills = Array.from({ length: k }, (_, i) => {
+        const w = Math.min(62, Math.floor(260 / k) - 8);
+        const totalW = k * w + (k - 1) * 10;
+        const x = (320 - totalW) / 2 + i * (w + 10);
+        return `<g class="${stepIdx >= 1 ? 'cs-hero-jump' : 'cs-pop'}" style="--d:${(i * 0.1).toFixed(2)}s">
+          <rect x="${x}" y="14" width="${w}" height="40" rx="10" fill="#fff7ed" stroke="#f97316" stroke-width="2"/>
+          <text x="${x + w / 2}" y="39" text-anchor="middle" fill="#9a3412" font-size="14" font-weight="900">+${step}根</text>
+        </g>`;
+      }).join('');
+      return `<svg class="cs-svg" viewBox="0 0 320 112" aria-hidden="true">
+        ${pills}
+        <g class="${stepIdx >= 2 ? 'cs-hero-jump' : 'cs-pop'}">
+          <rect x="38" y="68" width="244" height="32" rx="12" fill="${stepIdx >= 2 ? '#d1fae5' : '#eff6ff'}" stroke="${stepIdx >= 2 ? '#10b981' : '#3b82f6'}" stroke-width="2"/>
+          <text x="160" y="89" text-anchor="middle" fill="${stepIdx >= 2 ? '#047857' : '#1e40af'}" font-size="13.5" font-weight="900">${stepIdx >= 2 ? `${Array(k).fill(step).join(' + ')} = ${ans} 根 ✨` : `共用 1 条边，后面每个只需加 ${step} 根！`}</text>
+        </g>
+      </svg>`;
+    }
+
+    if (spec.mode === 'matchstick-seq') {
+      const { step, seq, n, ans } = spec;
+      const fullSeq = Array.from({ length: n }, (_, i) => seq[0] + i * step);
+      const count = fullSeq.length;
+      const w = Math.min(46, Math.floor(284 / count) - 6);
+      const totalW = count * w + (count - 1) * 6;
+      const sx = (320 - totalW) / 2;
+      const boxes = fullSeq.map((val, i) => {
+        const x = sx + i * (w + 6);
+        const isAns = i === count - 1;
+        const show = !isAns || stepIdx >= 2;
+        return `<g class="${isAns && stepIdx >= 2 ? 'cs-hero-jump' : 'cs-pop'}" style="--d:${(i * 0.08).toFixed(2)}s">
+          <rect x="${x}" y="18" width="${w}" height="38" rx="8" fill="${isAns ? (stepIdx >= 2 ? '#d1fae5' : '#fef3c7') : '#eff6ff'}" stroke="${isAns ? (stepIdx >= 2 ? '#10b981' : '#f59e0b') : '#3b82f6'}" stroke-width="1.8"/>
+          <text x="${x + w / 2}" y="42" text-anchor="middle" fill="${isAns ? (stepIdx >= 2 ? '#047857' : '#b45309') : '#1e40af'}" font-size="15" font-weight="900">${show ? val : '?'}</text>
+        </g>`;
+      }).join('');
+      return `<svg class="cs-svg" viewBox="0 0 320 112" aria-hidden="true">
+        ${boxes}
+        <g class="cs-pop">
+          <rect x="44" y="70" width="232" height="30" rx="12" fill="${stepIdx >= 2 ? '#d1fae5' : '#fff7ed'}" stroke="${stepIdx >= 2 ? '#10b981' : '#fb923c'}" stroke-width="1.8"/>
+          <text x="160" y="90" text-anchor="middle" fill="${stepIdx >= 2 ? '#047857' : '#c2410c'}" font-size="13" font-weight="900">${stepIdx >= 2 ? `每次 +${step}，第 ${n} 个是 ${ans} 根 ✨` : `规律：每多摆 1 个，小棒每次 +${step} 根！`}</text>
+        </g>
+      </svg>`;
+    }
+
+    // bead-box：揭开盒子露出隐藏珠子！
+    const { unitDesc, period, hiddenBeads, ans } = spec;
+    const step = 28;
+    const sx = 160 - ((hiddenBeads.length - 1) * step) / 2;
+    const beadsSvg = hiddenBeads.map((b, i) => `
+      <circle cx="${sx + i * step}" cy="44" r="10.5" fill="${b === 'B' ? '#1e293b' : '#ffffff'}" stroke="#1e293b" stroke-width="2" class="cs-hero-jump" style="--d:${(i * 0.1).toFixed(2)}s"/>
+    `).join('');
+    return `<svg class="cs-svg" viewBox="0 0 320 112" aria-hidden="true">
+      <rect x="64" y="16" width="192" height="54" rx="12" fill="${stepIdx >= 1 ? '#fefce8' : '#f1f5f9'}" stroke="${stepIdx >= 1 ? '#eab308' : '#94a3b8'}" stroke-width="2" stroke-dasharray="5 3"/>
+      ${stepIdx >= 1 ? beadsSvg : `<text x="160" y="48" text-anchor="middle" fill="#64748b" font-size="14" font-weight="900">规律：「${esc(unitDesc)}」（${period}颗一组）</text>`}
+      <text x="160" y="96" text-anchor="middle" fill="${stepIdx >= 2 ? '#047857' : '#92400e'}" font-size="13" font-weight="900">${stepIdx >= 2 ? `打开盒子数一数：最少藏了 ${ans} 颗珠子 ✨` : '按每组规律补齐盒子里断开的珠子！'}</text>
+    </svg>`;
+  }
+
+  /* ==================== P1 教具 12：一维位置大一统（数轴/页码/中点/猫鼠追及） ==================== */
+
+  function renderLinearPosCoachSVG(spec, stepIdx) {
+    if (spec.mode === 'chase') {
+      const { v1, v2, d, meet, jumps, catPath, mousePath } = spec;
+      const showSteps = stepIdx === 0 ? 1 : (stepIdx === 1 ? Math.max(2, jumps - 1) : jumps);
+      const colW = Math.min(52, Math.floor(240 / jumps));
+      const startX = 76;
+      const cells = [];
+      for (let i = 0; i < jumps; i++) {
+        const x = startX + i * colW;
+        const vis = i < showSteps;
+        const isHit = i === jumps - 1 && stepIdx >= 2;
+        cells.push(`<text x="${x + colW / 2}" y="20" text-anchor="middle" fill="#64748b" font-size="10.5" font-weight="800">第${i + 1}跳</text>`);
+        cells.push(`<rect x="${x + 3}" y="26" width="${colW - 6}" height="24" rx="6" fill="${isHit ? '#d1fae5' : '#eff6ff'}" stroke="${isHit ? '#10b981' : '#93c5fd'}" stroke-width="1.5"/>`);
+        cells.push(`<text x="${x + colW / 2}" y="42" text-anchor="middle" fill="${isHit ? '#047857' : '#1e40af'}" font-size="13" font-weight="900">${vis ? catPath[i] : '?'}</text>`);
+        cells.push(`<rect x="${x + 3}" y="56" width="${colW - 6}" height="24" rx="6" fill="${isHit ? '#d1fae5' : '#fff7ed'}" stroke="${isHit ? '#10b981' : '#fdba74'}" stroke-width="1.5"/>`);
+        cells.push(`<text x="${x + colW / 2}" y="72" text-anchor="middle" fill="${isHit ? '#047857' : '#9a3412'}" font-size="13" font-weight="900">${vis ? mousePath[i] : '?'}</text>`);
+      }
+      return `<svg class="cs-svg" viewBox="0 0 320 112" aria-hidden="true">
+        <text x="14" y="42" fill="#1e40af" font-size="12" font-weight="900">🐱 0 (+${v1})</text>
+        <text x="14" y="72" fill="#9a3412" font-size="12" font-weight="900">🐭 ${d} (+${v2})</text>
+        ${cells.join('')}
+        <text x="160" y="102" text-anchor="middle" fill="${stepIdx >= 2 ? '#047857' : '#475569'}" font-size="12.5" font-weight="900">${stepIdx >= 2 ? `第 ${jumps} 跳同时落到 ${meet}，正好追上！✨` : '每次同时跳，对齐找一样的数字！'}</text>
+      </svg>`;
+    }
+
+    if (spec.mode === 'mid-parity') {
+      const { low, high, ans, sideCnt } = spec;
+      return `<svg class="cs-svg" viewBox="0 0 320 112" aria-hidden="true">
+        <g class="cs-pop">
+          <rect x="20" y="20" width="94" height="42" rx="10" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8"/>
+          <text x="67" y="45" text-anchor="middle" fill="#1e40af" font-size="13" font-weight="900">${stepIdx >= 2 ? `左边 ${sideCnt} 个` : '左边同样多'}</text>
+        </g>
+        <circle cx="160" cy="41" r="16" fill="#fb923c" stroke="#c2410c" stroke-width="2" class="cs-hero-jump"/>
+        <text x="160" y="46" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="900">中 1</text>
+        <g class="cs-pop" style="--d:0.1s">
+          <rect x="206" y="20" width="94" height="42" rx="10" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8"/>
+          <text x="253" y="45" text-anchor="middle" fill="#1e40af" font-size="13" font-weight="900">${stepIdx >= 2 ? `右边 ${sideCnt} 个` : '右边同样多'}</text>
+        </g>
+        <text x="160" y="92" text-anchor="middle" fill="${stepIdx >= 2 ? '#047857' : '#92400e'}" font-size="12.5" font-weight="900">${stepIdx >= 2 ? `${sideCnt} + 1 + ${sideCnt} = ${ans} 个（${low} 与 ${high} 之间的单数）✨` : `左右相等 + 中间 1 个 → 总数一定是【单数】！`}</text>
+      </svg>`;
+    }
+
+    if (spec.mode === 'pages') {
+      const { a, b, ans } = spec;
+      return `<svg class="cs-svg" viewBox="0 0 320 112" aria-hidden="true">
+        <rect x="22" y="18" width="276" height="44" rx="12" fill="#eff6ff" stroke="#3b82f6" stroke-width="2"/>
+        <text x="160" y="45" text-anchor="middle" fill="#1e3a8a" font-size="15" font-weight="900">第 ${a} 页 ━━━▶ 第 ${b} 页（两头都读了！）</text>
+        <g class="${stepIdx >= 2 ? 'cs-hero-jump' : 'cs-pop'}">
+          <rect x="34" y="72" width="252" height="30" rx="12" fill="${stepIdx >= 2 ? '#d1fae5' : '#fef3c7'}" stroke="${stepIdx >= 2 ? '#10b981' : '#f59e0b'}" stroke-width="2"/>
+          <text x="160" y="92" text-anchor="middle" fill="${stepIdx >= 2 ? '#047857' : '#92400e'}" font-size="14" font-weight="900">${stepIdx >= 2 ? `${b} − ${a} + 1 = ${ans} 页 ✨` : `列式：${b} − ${a} + 1 = ?（别忘把第${a}页加回来!）`}</text>
+        </g>
+      </svg>`;
+    }
+
+    if (spec.mode === 'elevator') {
+      const { low, high, ans } = spec;
+      return `<svg class="cs-svg" viewBox="0 0 320 112" aria-hidden="true">
+        <rect x="36" y="16" width="96" height="44" rx="10" fill="#ffedd5" stroke="#ea580c" stroke-width="2"/>
+        <text x="84" y="43" text-anchor="middle" fill="#9a3412" font-size="16" font-weight="900">出发 ${high}楼</text>
+        <text x="160" y="44" text-anchor="middle" fill="#2563eb" font-size="22" font-weight="900">⬇</text>
+        <rect x="188" y="16" width="96" height="44" rx="10" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+        <text x="236" y="43" text-anchor="middle" fill="#1e40af" font-size="16" font-weight="900">到达 ${low}楼</text>
+        <text x="160" y="92" text-anchor="middle" fill="${stepIdx >= 2 ? '#047857' : '#475569'}" font-size="14" font-weight="900">${stepIdx >= 2 ? `下降了 ${high} − ${low} = ${ans} 层 ✨` : `直接相减：${high} − ${low} = ?`}</text>
+      </svg>`;
+    }
+
+    if (spec.mode === 'frog-jump') {
+      const { step, jumps, ans } = spec;
+      const pts = Array.from({ length: jumps }, (_, i) => (i + 1) * step);
+      return `<svg class="cs-svg" viewBox="0 0 320 112" aria-hidden="true">
+        <rect x="18" y="16" width="284" height="44" rx="12" fill="#ecfdf5" stroke="#10b981" stroke-width="2"/>
+        <text x="160" y="43" text-anchor="middle" fill="#065f46" font-size="15" font-weight="900">🐸 0 ➔ ${stepIdx >= 1 ? pts.join(' ➔ ') : `${step} ➔ ${step * 2} ➔ …`}</text>
+        <text x="160" y="90" text-anchor="middle" fill="${stepIdx >= 2 ? '#047857' : '#92400e'}" font-size="14" font-weight="900">${stepIdx >= 2 ? `第 ${jumps} 次正好跳到 ${ans} ✨` : `每次 +${step}，一共往右跳 ${jumps} 次！`}</text>
+      </svg>`;
+    }
+
+    // est-nl & nl-to-eq
+    const mainTxt = spec.mode === 'nl-to-eq' ? (stepIdx >= 2 ? `算式：${spec.ansExpr} ✨` : spec.stepsDesc.slice(0, 26)) : (stepIdx >= 2 ? `答案是 ${spec.target} ✨` : (spec.isSemi ? `从 ${spec.anchor} 往右数 ${spec.target - spec.anchor} 格` : `以正中间 5 为参考：${spec.desc || ''}`));
+    return `<svg class="cs-svg" viewBox="0 0 320 112" aria-hidden="true">
+      <rect x="18" y="24" width="284" height="58" rx="14" fill="${stepIdx >= 2 ? '#d1fae5' : '#eff6ff'}" stroke="${stepIdx >= 2 ? '#10b981' : '#3b82f6'}" stroke-width="2"/>
+      <text x="160" y="59" text-anchor="middle" fill="${stepIdx >= 2 ? '#047857' : '#1e40af'}" font-size="13.5" font-weight="900">${esc(mainTxt)}</text>
+    </svg>`;
+  }
+
+  /* ==================== P1 教具 13：两堆积木拼合 & 立体叠放方位动效 ==================== */
+
+  function renderSolidCombineCoachSVG(spec, stepIdx) {
+    if (spec.mode === 'pile-combine') {
+      const { c1, c2, total, winLabel } = spec;
+      return `<svg class="cs-svg" viewBox="0 0 320 112" aria-hidden="true">
+        <rect x="20" y="18" width="84" height="44" rx="10" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+        <text x="62" y="45" text-anchor="middle" fill="#1e40af" font-size="15" font-weight="900">图1: ${c1}块</text>
+        <text x="122" y="46" text-anchor="middle" fill="#f97316" font-size="22" font-weight="900">+</text>
+        <rect x="140" y="18" width="84" height="44" rx="10" fill="#ffedd5" stroke="#ea580c" stroke-width="2"/>
+        <text x="182" y="45" text-anchor="middle" fill="#9a3412" font-size="15" font-weight="900">图2: ${c2}块</text>
+        <text x="241" y="46" text-anchor="middle" fill="#059669" font-size="20" font-weight="900">=</text>
+        <rect x="256" y="18" width="48" height="44" rx="10" fill="${stepIdx >= 1 ? '#d1fae5' : '#fef3c7'}" stroke="${stepIdx >= 1 ? '#10b981' : '#f59e0b'}" stroke-width="2"/>
+        <text x="280" y="45" text-anchor="middle" fill="${stepIdx >= 1 ? '#047857' : '#b45309'}" font-size="15" font-weight="900">${stepIdx >= 1 ? `${total}块` : '?'}</text>
+        <text x="160" y="92" text-anchor="middle" fill="${stepIdx >= 2 ? '#047857' : '#475569'}" font-size="13" font-weight="900">${stepIdx >= 2 ? `共 ${total} 块，对应 ${esc(winLabel)} ✨` : '先算总块数排雷，再核对上层形状！'}</text>
+      </svg>`;
+    }
+
+    if (spec.mode === 'solid-stack3') {
+      const { botName, midName, topName, winLabel } = spec;
+      return `<svg class="cs-svg" viewBox="0 0 320 112" aria-hidden="true">
+        <rect x="92" y="8" width="136" height="24" rx="7" fill="${stepIdx >= 1 ? '#d1fae5' : '#f8fafc'}" stroke="#10b981" stroke-width="1.6"/>
+        <text x="160" y="24" text-anchor="middle" fill="#047857" font-size="12.5" font-weight="900">顶层：${esc(topName)}</text>
+        <rect x="92" y="36" width="136" height="24" rx="7" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.6"/>
+        <text x="160" y="52" text-anchor="middle" fill="#1e40af" font-size="12.5" font-weight="900">中间：${esc(midName)}</text>
+        <rect x="92" y="64" width="136" height="24" rx="7" fill="#fff7ed" stroke="#f97316" stroke-width="1.6"/>
+        <text x="160" y="80" text-anchor="middle" fill="#9a3412" font-size="12.5" font-weight="900">底层：${esc(botName)}</text>
+        <text x="160" y="106" text-anchor="middle" fill="${stepIdx >= 2 ? '#047857' : '#64748b'}" font-size="12" font-weight="900">${stepIdx >= 2 ? `对照三层顺序 → 选 ${esc(winLabel)} ✨` : '从下往上逐层对照，绝不看反！'}</text>
+      </svg>`;
+    }
+
+    const { dirWord, leftName, rightName, winLabel } = spec;
+    return `<svg class="cs-svg" viewBox="0 0 320 112" aria-hidden="true">
+      <rect x="44" y="10" width="108" height="28" rx="8" fill="${stepIdx >= 1 ? '#d1fae5' : '#f8fafc'}" stroke="#10b981" stroke-width="1.8"/>
+      <text x="98" y="28" text-anchor="middle" fill="#047857" font-size="12.5" font-weight="900">上左：${esc(leftName)}</text>
+      <rect x="168" y="10" width="108" height="28" rx="8" fill="${stepIdx >= 1 ? '#d1fae5' : '#f8fafc'}" stroke="#10b981" stroke-width="1.8"/>
+      <text x="222" y="28" text-anchor="middle" fill="#047857" font-size="12.5" font-weight="900">上右：${esc(rightName)}</text>
+      <rect x="64" y="44" width="192" height="22" rx="7" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.6"/>
+      <text x="160" y="59" text-anchor="middle" fill="#1e40af" font-size="12" font-weight="900">中层：长方体 ⬇ 底层：正方体</text>
+      <text x="160" y="96" text-anchor="middle" fill="${stepIdx >= 2 ? '#047857' : '#92400e'}" font-size="12.5" font-weight="900">${stepIdx >= 2 ? `圆柱在球的${dirWord}面 → 选 ${esc(winLabel)} ✨` : `第一步查上下，第二步查「圆柱在球的${dirWord}面」！`}</text>
+    </svg>`;
+  }
+
+  /* ==================== P2 教具 14：比较、分类与视觉估算动效 ==================== */
+
+  function renderCompareClassifyCoachSVG(spec, stepIdx) {
+    if (spec.mode === 'grid-area') {
+      const { items, askMax, winLabel } = spec;
+      const pills = items.map((it, idx) => {
+        const x = 18 + idx * 98;
+        const hi = stepIdx >= 2 && it.isWin;
+        return `<g class="${hi ? 'cs-hero-jump' : 'cs-pop'}" style="--d:${(idx * 0.08).toFixed(2)}s">
+          <rect x="${x}" y="14" width="88" height="48" rx="10" fill="${hi ? '#d1fae5' : '#eff6ff'}" stroke="${hi ? '#10b981' : '#3b82f6'}" stroke-width="2"/>
+          <text x="${x + 44}" y="35" text-anchor="middle" fill="#1e293b" font-size="13" font-weight="900">${esc(it.label)}</text>
+          <text x="${x + 44}" y="53" text-anchor="middle" fill="${hi ? '#047857' : '#1d4ed8'}" font-size="13.5" font-weight="900">${stepIdx >= 1 ? `${it.area} 格` : '数一数'}</text>
+        </g>`;
+      }).join('');
+      return `<svg class="cs-svg" viewBox="0 0 320 110" aria-hidden="true">
+        ${pills}
+        <text x="160" y="92" text-anchor="middle" fill="${stepIdx >= 2 ? '#047857' : '#92400e'}" font-size="13" font-weight="900">${stepIdx >= 2 ? `面积${askMax ? '最大' : '最小'}的是 ${esc(winLabel)} ✨` : '记住：2 个半格正好拼成 1 整格！'}</text>
+      </svg>`;
+    }
+
+    if (spec.mode === 'height-box') {
+      const { kids, askTall, winner } = spec;
+      const pills = kids.map((k, idx) => {
+        const x = 18 + idx * 98;
+        const hi = stepIdx >= 2 && k.name === winner;
+        return `<g class="${hi ? 'cs-hero-jump' : 'cs-pop'}" style="--d:${(idx * 0.08).toFixed(2)}s">
+          <rect x="${x}" y="14" width="88" height="48" rx="10" fill="${hi ? '#d1fae5' : '#fff7ed'}" stroke="${hi ? '#10b981' : '#f97316'}" stroke-width="2"/>
+          <text x="${x + 44}" y="35" text-anchor="middle" fill="#1e293b" font-size="13" font-weight="900">${esc(k.name)}</text>
+          <text x="${x + 44}" y="53" text-anchor="middle" fill="${hi ? '#047857' : '#9a3412'}" font-size="12" font-weight="900">垫 ${k.boxLevels} 层箱</text>
+        </g>`;
+      }).join('');
+      return `<svg class="cs-svg" viewBox="0 0 320 110" aria-hidden="true">
+        ${pills}
+        <text x="160" y="92" text-anchor="middle" fill="${stepIdx >= 2 ? '#047857' : '#92400e'}" font-size="12.5" font-weight="900">${stepIdx >= 2 ? `头顶齐平时垫得越少越高 → ${esc(winner)}${askTall ? '最高' : '最矮'} ✨` : '头顶一样齐：脚下垫得越少，其实人越高！'}</text>
+      </svg>`;
+    }
+
+    if (spec.mode === 'run-speed') {
+      const { cards, askFast, winner, targetTime } = spec;
+      const pills = cards.map((c, idx) => {
+        const x = 18 + idx * 98;
+        const hi = stepIdx >= 2 && c.isWin;
+        return `<g class="${hi ? 'cs-hero-jump' : 'cs-pop'}" style="--d:${(idx * 0.08).toFixed(2)}s">
+          <rect x="${x}" y="14" width="88" height="48" rx="10" fill="${hi ? '#d1fae5' : '#eff6ff'}" stroke="${hi ? '#10b981' : '#3b82f6'}" stroke-width="2"/>
+          <text x="${x + 44}" y="35" text-anchor="middle" fill="#1e293b" font-size="13" font-weight="900">${esc(c.name)}</text>
+          <text x="${x + 44}" y="53" text-anchor="middle" fill="${hi ? '#047857' : '#1e40af'}" font-size="14" font-weight="900">${c.time} 秒</text>
+        </g>`;
+      }).join('');
+      return `<svg class="cs-svg" viewBox="0 0 320 110" aria-hidden="true">
+        ${pills}
+        <text x="160" y="92" text-anchor="middle" fill="${stepIdx >= 2 ? '#047857' : '#92400e'}" font-size="12.5" font-weight="900">${stepIdx >= 2 ? `${targetTime} 秒${askFast ? '最短' : '最长'} → ${esc(winner)}跑得${askFast ? '最快' : '最慢'} ✨` : '记住：赛跑用时越少越快，用时越多越慢！'}</text>
+      </svg>`;
+    }
+
+    if (spec.mode === 'visual-est') {
+      const { smallCount, mult, ans } = spec;
+      const segs = Array.from({ length: mult }, (_, i) => {
+        const w = Math.floor(252 / mult) - 6;
+        const x = 34 + i * (w + 6);
+        return `<g class="${stepIdx >= 1 ? 'cs-hero-jump' : 'cs-pop'}" style="--d:${(i * 0.1).toFixed(2)}s">
+          <rect x="${x}" y="18" width="${w}" height="38" rx="8" fill="#fff7ed" stroke="#f97316" stroke-width="2"/>
+          <text x="${x + w / 2}" y="42" text-anchor="middle" fill="#9a3412" font-size="14" font-weight="900">${smallCount} 球</text>
+        </g>`;
+      }).join('');
+      return `<svg class="cs-svg" viewBox="0 0 320 110" aria-hidden="true">
+        ${segs}
+        <text x="160" y="88" text-anchor="middle" fill="${stepIdx >= 2 ? '#047857' : '#1e40af'}" font-size="13.5" font-weight="900">${stepIdx >= 2 ? `大盒约 ${mult} 个小盒长 → ${ans} 个球 ✨` : `比比长度：大盒大约是 ${mult} 个小盒接在一起！`}</text>
+      </svg>`;
+    }
+
+    const txt1 = spec.mode === 'odd-one-out'
+      ? `三个同类都是「${spec.mainName}」`
+      : `三行共同规律：${spec.ruleDesc}`;
+    const txt2 = spec.mode === 'odd-one-out'
+      ? `只有「${spec.oddItem}」是${spec.oddName} ✨`
+      : `异类是「${spec.oddStr}」(${spec.oddDesc}) ✨`;
+    return `<svg class="cs-svg" viewBox="0 0 320 110" aria-hidden="true">
+      <rect x="20" y="14" width="280" height="36" rx="10" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.8"/>
+      <text x="160" y="37" text-anchor="middle" fill="#1e40af" font-size="13" font-weight="900">${esc(txt1)}</text>
+      <rect x="20" y="60" width="280" height="36" rx="10" fill="${stepIdx >= 2 ? '#d1fae5' : '#fef3c7'}" stroke="${stepIdx >= 2 ? '#10b981' : '#f59e0b'}" stroke-width="1.8"/>
+      <text x="160" y="83" text-anchor="middle" fill="${stepIdx >= 2 ? '#047857' : '#92400e'}" font-size="13" font-weight="900">${stepIdx >= 2 ? esc(txt2) : '把符合共同规律的 3 个划掉，剩下的就是异类！'}</text>
+    </svg>`;
+  }
+
+  /* ==================== P2 教具 15：微型数阵图 / 逻辑排序 / 3×3 趣味扫雷动效 ==================== */
+
+  function renderMindLogicCoachSVG(spec, stepIdx) {
+    if (spec.mode === 'number-web') {
+      const { S, knownA, knownB, ans } = spec;
+      const sumAB = knownA + knownB;
+      return `<svg class="cs-svg" viewBox="0 0 320 112" aria-hidden="true">
+        <g class="cs-pop">
+          <rect x="18" y="14" width="130" height="44" rx="10" fill="#eff6ff" stroke="#3b82f6" stroke-width="2"/>
+          <text x="83" y="32" text-anchor="middle" fill="#1e40af" font-size="11" font-weight="800">① 已知两数相加</text>
+          <text x="83" y="50" text-anchor="middle" fill="#1e3a8a" font-size="14.5" font-weight="900">${knownA} + ${knownB} = ${sumAB}</text>
+        </g>
+        <text x="160" y="42" text-anchor="middle" fill="#f97316" font-size="18" font-weight="900">➔</text>
+        <g class="${stepIdx >= 1 ? 'cs-pop' : ''}">
+          <rect x="172" y="14" width="130" height="44" rx="10" fill="#fff7ed" stroke="#f97316" stroke-width="2"/>
+          <text x="237" y="32" text-anchor="middle" fill="#9a3412" font-size="11" font-weight="800">② 总和减去它</text>
+          <text x="237" y="50" text-anchor="middle" fill="#7c2d12" font-size="14.5" font-weight="900">${S} − ${sumAB} = ${stepIdx >= 2 ? ans : '?'}</text>
+        </g>
+        <text x="160" y="92" text-anchor="middle" fill="${stepIdx >= 2 ? '#047857' : '#475569'}" font-size="13.5" font-weight="900">${stepIdx >= 2 ? `“?”里填 ${ans}（${knownA}+${knownB}+${ans}=${S}）✨` : `盯紧含“?”的直线，3 个数合起来要等于 ${S}！`}</text>
+      </svg>`;
+    }
+
+    if (spec.mode === 'logic-tower') {
+      const { order, askFloor, ans } = spec;
+      const rows = order.map((name, idx) => {
+        const fl = 4 - idx;
+        const isEnd = fl === 4 || fl === 1;
+        const show = isEnd || stepIdx >= 1;
+        const hi = fl === askFloor && stepIdx >= 2;
+        const y = 6 + idx * 25;
+        return `<g class="${hi ? 'cs-hero-jump' : 'cs-pop'}">
+          <rect x="54" y="${y}" width="212" height="21" rx="6" fill="${hi ? '#d1fae5' : (isEnd ? '#eff6ff' : '#fff7ed')}" stroke="${hi ? '#10b981' : '#94a3b8'}" stroke-width="1.5"/>
+          <text x="160" y="${y + 15}" text-anchor="middle" fill="${hi ? '#047857' : '#1e293b'}" font-size="12.5" font-weight="900">${fl} 楼：${show ? esc(name) : '?'}${hi ? ' ✨' : ''}</text>
+        </g>`;
+      }).join('');
+      return `<svg class="cs-svg" viewBox="0 0 320 110" aria-hidden="true">${rows}</svg>`;
+    }
+
+    if (spec.mode === 'logic-age') {
+      const { oldest, mid, youngest, askType, ans } = spec;
+      const items = [
+        { tag: '① 最大', name: oldest, win: askType === 'oldest' },
+        { tag: '② 中间', name: mid, win: false },
+        { tag: '③ 最小', name: youngest, win: askType === 'youngest' },
+      ];
+      const boxes = items.map((it, i) => {
+        const x = 18 + i * 100;
+        const hi = stepIdx >= 2 && it.win;
+        const show = i === 1 || stepIdx >= 1;
+        return `<g class="${hi ? 'cs-hero-jump' : 'cs-pop'}">
+          <rect x="${x}" y="18" width="84" height="50" rx="10" fill="${hi ? '#d1fae5' : '#eff6ff'}" stroke="${hi ? '#10b981' : '#3b82f6'}" stroke-width="2"/>
+          <text x="${x + 42}" y="38" text-anchor="middle" fill="#64748b" font-size="11" font-weight="800">${it.tag}</text>
+          <text x="${x + 42}" y="58" text-anchor="middle" fill="${hi ? '#047857' : '#1e293b'}" font-size="14" font-weight="900">${show ? esc(it.name) : '?'}</text>
+        </g>`;
+      }).join('');
+      return `<svg class="cs-svg" viewBox="0 0 320 110" aria-hidden="true">
+        ${boxes}
+        <text x="110" y="48" text-anchor="middle" fill="#f97316" font-size="18" font-weight="900">&gt;</text>
+        <text x="210" y="48" text-anchor="middle" fill="#f97316" font-size="18" font-weight="900">&gt;</text>
+        <text x="160" y="96" text-anchor="middle" fill="${stepIdx >= 2 ? '#047857' : '#92400e'}" font-size="12.5" font-weight="900">${stepIdx >= 2 ? `排好队啦 → 年龄${askType === 'oldest' ? '最大' : '最小'}的是 ${esc(ans)} ✨` : `先把中间人「${esc(mid)}」放中间，再排大和小！`}</text>
+      </svg>`;
+    }
+
+    // mini-mine：揭晓全部 💣 位置！
+    const { clues, marks, mines, askSafe, winLetter, tip } = spec;
+    const gridSvg = global.ExamSvg?.renderMiniMineSVG({
+      clues,
+      marks: stepIdx >= 2 ? {} : marks,
+      showMines: stepIdx >= 2 ? mines : [],
+      width: 96,
+    }) || '';
+    return `<div class="cs-mine-wrap">
+      ${gridSvg}
+      <div class="cs-mine-note">${stepIdx >= 2 ? `💣 全标出来啦！${askSafe ? '一定安全' : '一定藏雷'}的是 <strong>格子 ${esc(winLetter)}</strong> ✨` : esc(tip)}</div>
+    </div>`;
+  }
+
   /* ==================== 综合题错因精准诊断（踩坑瞬间直击要害！） ==================== */
 
   function buildMistakeHint(q, wrongLabel) {
@@ -1169,6 +1545,57 @@
       if (spec.mode === 'poker-make10') {
         return `那一组其实能凑出 10 哦！题目要找【不能】凑出 10 的那一组！`;
       }
+    }
+    if (spec.tpl === 'interval-growth') {
+      if (spec.mode === 'handkerchief' && !spec.askReverse && wNum === spec.n) {
+        return `差 1 个！相邻手帕共用夹子，但两头还各要夹住，所以夹子比手帕多 1 个！`;
+      }
+      if (spec.mode === 'handkerchief' && !spec.askReverse && wNum === spec.n * 2) {
+        return `哈哈！中间两块手帕共用 1 个夹子，不用每块都单独拿 2 个哦！`;
+      }
+      if (spec.mode === 'matchstick-add' && wNum === 4 * spec.k) {
+        return `注意共用边！后面每接 1 个正方形只需要再加 3 根小棒，不是 4 根哦！`;
+      }
+      if (spec.mode === 'bead-box') {
+        return `先找出每组重复规律，再把盒子里断开的那一段补齐数一数！`;
+      }
+    }
+    if (spec.tpl === 'linear-pos') {
+      if (spec.mode === 'pages' && wNum === spec.b - spec.a) {
+        return `差 1 页！直接相减把第 ${spec.a} 页减掉了，两头都读了要 +1 哦！`;
+      }
+      if (spec.mode === 'mid-parity' && wNum % 2 === 0) {
+        return `哈哈踩坑啦！${wNum} 是双数，排一排时正中间是空的，放不下单个圆点哦！`;
+      }
+      if (spec.mode === 'chase') {
+        return `小猫和小老鼠是一起跳的！一步步写出它们每次落到几，找到相同的数！`;
+      }
+    }
+    if (spec.tpl === 'solid-combine') {
+      return spec.mode === 'pile-combine'
+        ? `先算图 1 + 图 2 一共有 ${spec.total} 块，把块数不对的选项先排除掉！`
+        : `别看反上下和左右哦，从最底层往上逐层对照检查！`;
+    }
+    if (spec.tpl === 'compare-classify') {
+      if (spec.mode === 'run-speed') {
+        return `哈哈踩坑啦！赛跑时间【越少】跑得【越快】，数字小的才是冠军哦！`;
+      }
+      if (spec.mode === 'height-box') {
+        return `头顶一样齐时，脚下垫的箱子越少，说明本人其实越高哦！`;
+      }
+      if (spec.mode === 'grid-area') {
+        return `别忘了把 2 个斜切半格拼成 1 整格，再把三块草地格数比一比！`;
+      }
+      return `先找出 3 个相同的共同点，剩下的那 1 个就是异类！`;
+    }
+    if (spec.tpl === 'mind-logic') {
+      if (spec.mode === 'number-web') {
+        return `先算已知那两个数加起来是多少，再用总和 ${spec.S} 减去它哦！`;
+      }
+      if (spec.mode === 'mini-mine') {
+        return `先找角上的数字「3」或「0」，看看它周围 8 个格子里有几颗 💣！`;
+      }
+      return `先钉住最确定的人物位置，再顺着线索一步步排！`;
     }
     return `刚才选的「${wStr}」差一点点，跟着图再看一眼！`;
   }
@@ -1652,6 +2079,162 @@
           { tier: 1, badge: '💡 先找好朋友', caption: '先在每组里找 <em>2 张凑 10</em>，再试 3 张！', speak: `在每组牌里先找两张凑十好朋友，找不到再试三张合十。`, stageHtml: renderStrategyPickCoachSVG(spec, 0) },
           { tier: 2, badge: '🤝 划掉能凑的', caption: '能凑出 10 的两组画 ✓，看谁凑不出！', speak: `把能凑出 10 的两组排除掉！`, stageHtml: renderStrategyPickCoachSVG(spec, 1) },
           { tier: 3, isReveal: true, badge: '✨ 答案揭晓', caption: `<em>${esc(spec.badLabel)}</em> 凑不出 10 ✨`, speak: `${spec.badLabel} 凑不出 10！`, stageHtml: renderStrategyPickCoachSVG(spec, 2) },
+        ];
+      }
+
+      case 'interval-growth': {
+        if (spec.mode === 'handkerchief') {
+          return [
+            { tier: 1, badge: '💡 找规律', caption: '1块配2夹、2块配3夹 → <em>夹子比手帕多 1</em>！', speak: `观察规律，夹子永远比手帕多 1 个。`, stageHtml: renderIntervalGrowthCoachSVG(spec, 0) },
+            {
+              tier: 2,
+              badge: '🤝 用规律算',
+              caption: spec.askReverse ? `手帕 = ${spec.clips} − 1 = ?` : `夹子 = ${spec.n} + 1 = ?`,
+              speak: spec.askReverse ? `用夹子数减 1 就是手帕块数！` : `用手帕块数加 1 就是夹子个数！`,
+              stageHtml: renderIntervalGrowthCoachSVG(spec, 1),
+              choice: {
+                prompt: '相邻两块手帕共用夹子，夹子数比手帕数？',
+                options: [
+                  { label: '多 1 个', ok: true },
+                  { label: '一样多', ok: false },
+                ],
+                okMsg: '太棒了！夹子永远比手帕多 1 个 ✨',
+                wrongMsg: '数一数 1 块手帕用 2 个夹子，比手帕多 1 个哦～',
+              },
+            },
+            { tier: 3, isReveal: true, badge: '✨ 答案揭晓', caption: `答案是 <em>${spec.ans}</em> ✨`, speak: `答案是 ${spec.ans}！`, stageHtml: renderIntervalGrowthCoachSVG(spec, 2) },
+          ];
+        }
+        if (spec.mode === 'matchstick-add') {
+          return [
+            { tier: 1, badge: '💡 看共享边', caption: `后面每接 1 个正方形，只需加 <em>${spec.step} 根</em>！`, speak: `因为共用一条边，后面每加一个正方形只需要 3 根小棒。`, stageHtml: renderIntervalGrowthCoachSVG(spec, 0) },
+            { tier: 2, badge: '🤝 连加起来', caption: `再摆 ${spec.k} 个：<em>${Array(spec.k).fill(spec.step).join(' + ')} = ?</em>`, speak: `把 ${spec.k} 个 3 加起来是多少？`, stageHtml: renderIntervalGrowthCoachSVG(spec, 1) },
+            { tier: 3, isReveal: true, badge: '✨ 答案揭晓', caption: `还需要 <em>${spec.ans} 根</em>小棒 ✨`, speak: `还需要 ${spec.ans} 根小棒！`, stageHtml: renderIntervalGrowthCoachSVG(spec, 2) },
+          ];
+        }
+        if (spec.mode === 'matchstick-seq') {
+          return [
+            { tier: 1, badge: '💡 找跳数', caption: `每多摆 1 个${esc(spec.shapeName)}，小棒每次 <em>+${spec.step}</em>！`, speak: `观察每次增加了 ${spec.step} 根小棒。`, stageHtml: renderIntervalGrowthCoachSVG(spec, 0) },
+            { tier: 2, badge: '🤝 顺着往后加', caption: `顺着每次 +${spec.step} 推到第 ${spec.n} 个！`, speak: `顺着每次加 ${spec.step} 往后算！`, stageHtml: renderIntervalGrowthCoachSVG(spec, 1) },
+            { tier: 3, isReveal: true, badge: '✨ 答案揭晓', caption: `一共需要 <em>${spec.ans} 根</em> ✨`, speak: `一共需要 ${spec.ans} 根小棒！`, stageHtml: renderIntervalGrowthCoachSVG(spec, 2) },
+          ];
+        }
+        return [
+          { tier: 1, badge: '💡 先分组', caption: `每 <em>${spec.period} 颗</em> 一组（${esc(spec.unitDesc)}）重复！`, speak: `先看左边找出规律，每 ${spec.period} 颗为一组。`, stageHtml: renderIntervalGrowthCoachSVG(spec, 0) },
+          { tier: 2, badge: '🤝 透视盒子', caption: '把盒子里断开的珠子补齐，数数有几颗！', speak: `打开盒子看看补齐了哪几颗珠子！`, stageHtml: renderIntervalGrowthCoachSVG(spec, 1) },
+          { tier: 3, isReveal: true, badge: '✨ 答案揭晓', caption: `盒子里最少藏了 <em>${spec.ans} 颗</em> ✨`, speak: `最少藏了 ${spec.ans} 颗珠子！`, stageHtml: renderIntervalGrowthCoachSVG(spec, 2) },
+        ];
+      }
+
+      case 'linear-pos': {
+        if (spec.mode === 'chase') {
+          return [
+            { tier: 1, badge: '💡 同步列表', caption: `第 1 跳：🐱 到 <em>${spec.catPath[0]}</em>，🐭 到 <em>${spec.mousePath[0]}</em>`, speak: `一次一次同步写出小猫和小老鼠的落点。`, stageHtml: renderLinearPosCoachSVG(spec, 0) },
+            { tier: 2, badge: '🤝 接着往下跳', caption: '再跳几步，看它们在哪个数相遇？', speak: `继续同步往后跳，看看在哪个数撞在一起！`, stageHtml: renderLinearPosCoachSVG(spec, 1) },
+            { tier: 3, isReveal: true, badge: '✨ 答案揭晓', caption: `第 ${spec.jumps} 跳在 <em>${spec.meet}</em> 追上 ✨`, speak: `小猫跳到 ${spec.meet} 时追上小老鼠！`, stageHtml: renderLinearPosCoachSVG(spec, 2) },
+          ];
+        }
+        if (spec.mode === 'mid-parity') {
+          return [
+            { tier: 1, badge: '💡 对称秘密', caption: '● 在正中间 → 左右一样多 → <em>总数必是单数</em>！', speak: `圆点在正中间，左右两边个数相同，加上中间一个，总数一定是单数。`, stageHtml: renderLinearPosCoachSVG(spec, 0) },
+            { tier: 2, badge: '🤝 排除双数', caption: `在 ${spec.low} 和 ${spec.high} 之间找【单数】！`, speak: `把双数和超范围的数都排除掉！`, stageHtml: renderLinearPosCoachSVG(spec, 1) },
+            { tier: 3, isReveal: true, badge: '✨ 答案揭晓', caption: `可能是 <em>${spec.ans} 个</em> ✨`, speak: `可能是 ${spec.ans} 个！`, stageHtml: renderLinearPosCoachSVG(spec, 2) },
+          ];
+        }
+        if (spec.mode === 'pages') {
+          return [
+            { tier: 1, badge: '💡 两头都算', caption: `第 ${spec.a} 页和第 ${spec.b} 页 <em>都读了</em>！`, speak: `第 ${spec.a} 页自己也读了，不能直接减完就结束。`, stageHtml: renderLinearPosCoachSVG(spec, 0) },
+            {
+              tier: 2,
+              badge: '🤝 别忘 +1',
+              caption: `大数减小数再加 1：<em>${spec.b} − ${spec.a} + 1 = ?</em>`,
+              speak: `用 ${spec.b} 减 ${spec.a} 再加 1 是多少？`,
+              stageHtml: renderLinearPosCoachSVG(spec, 1),
+              choice: {
+                prompt: `算从第 ${spec.a} 页到第 ${spec.b} 页一共读了几页？`,
+                options: [
+                  { label: `${spec.b} − ${spec.a} + 1`, ok: true },
+                  { label: `${spec.b} − ${spec.a}`, ok: false },
+                ],
+                okMsg: `太稳啦！两头都算必须 +1 ✨`,
+                wrongMsg: `直接相减会把第 ${spec.a} 页减掉，要加回 1 哦～`,
+              },
+            },
+            { tier: 3, isReveal: true, badge: '✨ 答案揭晓', caption: `一共读了 <em>${spec.ans} 页</em> ✨`, speak: `一共读了 ${spec.ans} 页！`, stageHtml: renderLinearPosCoachSVG(spec, 2) },
+          ];
+        }
+        return [
+          { tier: 1, badge: '💡 找基准', caption: '顺着数轴起点和方向一步步数！', speak: q.coachTitle, stageHtml: renderLinearPosCoachSVG(spec, 0) },
+          { tier: 2, badge: '🤝 跟着算', caption: '核对每一步的方向和格数！', speak: q.coachText, stageHtml: renderLinearPosCoachSVG(spec, 1) },
+          { tier: 3, isReveal: true, badge: '✨ 答案揭晓', caption: `答案揭晓 ✨`, speak: q.coachText, stageHtml: renderLinearPosCoachSVG(spec, 2) },
+        ];
+      }
+
+      case 'solid-combine': {
+        if (spec.mode === 'pile-combine') {
+          return [
+            { tier: 1, badge: '💡 先算总块数', caption: `图 1（${spec.c1}块）+ 图 2（${spec.c2}块）= <em>${spec.total} 块</em>！`, speak: `先把两堆积木的块数加起来，一共 ${spec.total} 块。`, stageHtml: renderSolidCombineCoachSVG(spec, 0) },
+            { tier: 2, badge: '🤝 排除错块数', caption: `数选项块数，只留 <em>${spec.total} 块</em> 的图形！`, speak: `把不是 ${spec.total} 块的选项排除掉！`, stageHtml: renderSolidCombineCoachSVG(spec, 1) },
+            { tier: 3, isReveal: true, badge: '✨ 答案揭晓', caption: `拼出的是 <em>${esc(spec.winLabel)}</em> ✨`, speak: `拼出的是 ${spec.winLabel}！`, stageHtml: renderSolidCombineCoachSVG(spec, 2) },
+          ];
+        }
+        return [
+          { tier: 1, badge: '💡 排好层次', caption: '从最下面一层一层往上看！', speak: q.coachTitle, stageHtml: renderSolidCombineCoachSVG(spec, 0) },
+          { tier: 2, badge: '🤝 逐层核对', caption: '对照上下位置和左右方向排除错误图！', speak: q.coachText, stageHtml: renderSolidCombineCoachSVG(spec, 1) },
+          { tier: 3, isReveal: true, badge: '✨ 答案揭晓', caption: `正确摆法是 <em>${esc(spec.winLabel)}</em> ✨`, speak: `正确摆法是 ${spec.winLabel}！`, stageHtml: renderSolidCombineCoachSVG(spec, 2) },
+        ];
+      }
+
+      case 'compare-classify': {
+        if (spec.mode === 'run-speed') {
+          return [
+            { tier: 1, badge: '💡 防踩坑', caption: '赛跑成绩：用时 <em>越少</em> 跑得 <em>越快</em>！', speak: '赛跑比的是谁花的时间更少，用时越少跑得越快。', stageHtml: renderCompareClassifyCoachSVG(spec, 0) },
+            {
+              tier: 2,
+              badge: '🤝 选大还是选小',
+              caption: spec.askFast ? '找跑得最快 → 挑时间【最小】的！' : '找跑得最慢 → 挑时间【最大】的！',
+              speak: spec.askFast ? '找跑得最快的，要挑秒数最小的！' : '找跑得最慢的，要挑秒数最大的！',
+              stageHtml: renderCompareClassifyCoachSVG(spec, 1),
+              choice: {
+                prompt: '百米赛跑，谁跑得最快？',
+                options: [
+                  { label: '秒数最少的', ok: true },
+                  { label: '秒数最多的', ok: false },
+                ],
+                okMsg: '完全正确！时间用得越少，跑得越快 ✨',
+                wrongMsg: '花的时间越长说明跑得越慢哦～',
+              },
+            },
+            { tier: 3, isReveal: true, badge: '✨ 答案揭晓', caption: `<em>${esc(spec.winner)}</em>（${spec.targetTime}秒）✨`, speak: `${spec.winner}跑得${spec.askFast ? '最快' : '最慢'}！`, stageHtml: renderCompareClassifyCoachSVG(spec, 2) },
+          ];
+        }
+        return [
+          { tier: 1, badge: '💡 抓标准', caption: esc((q.coachTitle || '').slice(0, 22)), speak: q.coachTitle, stageHtml: renderCompareClassifyCoachSVG(spec, 0) },
+          { tier: 2, badge: '🤝 逐个比一比', caption: '按统一标准算清或排好再选！', speak: q.coachText, stageHtml: renderCompareClassifyCoachSVG(spec, 1) },
+          { tier: 3, isReveal: true, badge: '✨ 答案揭晓', caption: `答案揭晓 ✨`, speak: q.coachText, stageHtml: renderCompareClassifyCoachSVG(spec, 2) },
+        ];
+      }
+
+      case 'mind-logic': {
+        if (spec.mode === 'number-web') {
+          const sumAB = spec.knownA + spec.knownB;
+          return [
+            { tier: 1, badge: '💡 先加已知两数', caption: `先把这条线上已知两数相加：<em>${spec.knownA} + ${spec.knownB} = ${sumAB}</em>`, speak: `先算 ${spec.knownA} 加 ${spec.knownB} 等于 ${sumAB}。`, stageHtml: renderMindLogicCoachSVG(spec, 0) },
+            { tier: 2, badge: '🤝 用总和来减', caption: `每条线和是 ${spec.S}：<em>${spec.S} − ${sumAB} = ?</em>`, speak: `用 ${spec.S} 减去 ${sumAB} 等于几？`, stageHtml: renderMindLogicCoachSVG(spec, 1) },
+            { tier: 3, isReveal: true, badge: '✨ 答案揭晓', caption: `“?”里填 <em>${spec.ans}</em> ✨`, speak: `问号里填 ${spec.ans}！`, stageHtml: renderMindLogicCoachSVG(spec, 2) },
+          ];
+        }
+        if (spec.mode === 'mini-mine') {
+          return [
+            { tier: 1, badge: '💡 找突破口', caption: '先盯角上的 <em>「3」或「0」</em>！', speak: spec.tip, stageHtml: renderMindLogicCoachSVG(spec, 0) },
+            { tier: 2, badge: '🤝 数周围 8 格', caption: '「3」旁全有雷、「0」旁全安全！', speak: '把确定有雷和确定安全的格子逐一标出来！', stageHtml: renderMindLogicCoachSVG(spec, 1) },
+            { tier: 3, isReveal: true, badge: '✨ 答案揭晓', caption: `答案是 <em>格子 ${esc(spec.winLetter)}</em> ✨`, speak: `答案是格子 ${spec.winLetter}！`, stageHtml: renderMindLogicCoachSVG(spec, 2) },
+          ];
+        }
+        return [
+          { tier: 1, badge: '💡 找基准人', caption: '先钉住最确定的位置或中间人！', speak: q.coachTitle, stageHtml: renderMindLogicCoachSVG(spec, 0) },
+          { tier: 2, badge: '🤝 顺着排好队', caption: '把每个人的顺序排出来再看问题！', speak: q.coachText, stageHtml: renderMindLogicCoachSVG(spec, 1) },
+          { tier: 3, isReveal: true, badge: '✨ 答案揭晓', caption: `答案是 <em>${esc(spec.ans)}</em> ✨`, speak: `答案是 ${spec.ans}！`, stageHtml: renderMindLogicCoachSVG(spec, 2) },
         ];
       }
 

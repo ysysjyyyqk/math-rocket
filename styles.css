@@ -12541,6 +12541,7 @@ body.view-comprehensive .comp-action-bar .btn {
 .ex-mcard-box { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.4; }
 .ex-mcard-dot { fill: #dbeafe; stroke: #2563eb; stroke-width: 1.6; }
 .ex-mcard-dot-cut { fill: #fee2e2; stroke: #ef4444; stroke-width: 1.5; }
+.ex-cut-line { stroke: #dc2626; stroke-width: 2.1; stroke-linecap: round; }
 .ex-mcard-grp { fill: #eff6ff; stroke: #93c5fd; stroke-width: 1.2; stroke-dasharray: 3 2; }
 .ex-mcard-nlnum { font-size: 9px; font-weight: 800; fill: #334155; text-anchor: middle; }
 .ex-mcard-txt { font-size: 11.5px; font-weight: 700; fill: #334155; text-anchor: middle; }
@@ -12633,6 +12634,10 @@ body.view-comprehensive .comp-action-bar .btn {
   align-items: center;
   justify-content: flex-end;
 }
+.ex-bonus-art svg {
+  max-height: 66px;
+  width: auto;
+}
 
 /* 省墨黑白打印模式适配 */
 .exam-mono .ex-sym--circle { fill: #e5e7eb; stroke: #111; }
@@ -12671,4 +12676,1734 @@ body.view-comprehensive .comp-reason-step strong {
 body.view-comprehensive .comp-q-visual svg {
   max-width: 100%;
   height: auto;
+}
+
+/* ==================== P1 母题引擎：晾手帕 / 火柴棒 / 遮挡珠子 / 数轴 / 积木拼合 ==================== */
+
+.ex-cloth-rect { fill: #dbeafe; stroke: #2563eb; stroke-width: 1.4; }
+.ex-cloth-dec { stroke: #93c5fd; stroke-width: 1.1; stroke-linecap: round; }
+.ex-clip-pin { fill: #f97316; stroke: #9a3412; stroke-width: 1; }
+
+.ex-match-stick { stroke: #b45309; stroke-width: 2.3; stroke-linecap: round; }
+.ex-match-head { fill: #dc2626; }
+
+.ex-bead-dark { fill: #1e293b; stroke: #0f172a; stroke-width: 1.4; }
+.ex-bead-light { fill: #ffffff; stroke: #334155; stroke-width: 1.6; }
+.ex-box-front { fill: #fef3c7; stroke: #b45309; stroke-width: 1.6; }
+.ex-box-top { fill: #fde68a; stroke: #b45309; stroke-width: 1.3; }
+.ex-box-side { fill: #fcd34d; stroke: #b45309; stroke-width: 1.3; }
+
+.ex-est-marker { fill: #ef4444; stroke: #991b1b; stroke-width: 1.3; }
+.ex-est-q { font-size: 13px; font-weight: 900; fill: #dc2626; text-anchor: middle; }
+.ex-jump-arc--alt { stroke: #0284c7 !important; }
+.ex-jump-lbl { font-size: 9.5px; font-weight: 900; fill: #475569; text-anchor: middle; }
+.ex-shield-bar { fill: #e2e8f0; stroke: #64748b; stroke-width: 1.5; stroke-dasharray: 4 2; }
+
+.comp-pile-pair {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.7rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: 14px;
+  background: #f8fafc;
+  border: 1.8px solid #cbd5e1;
+}
+.comp-pile-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+}
+.comp-pile-box span {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #475569;
+}
+.ex-pile-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.ex-pile-mini {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #475569;
+}
+.ex-pile-plus {
+  font-size: 14px;
+  font-weight: 900;
+  color: #b45309;
+}
+.ex-bonus-art .comp-big-eq {
+  font-size: 12.5px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border-width: 1.4px;
+}
+
+/* P1 省墨黑白打印适配 */
+.exam-mono .ex-cloth-rect,
+.exam-mono .ex-box-front,
+.exam-mono .ex-box-top,
+.exam-mono .ex-box-side,
+.exam-mono .ex-shield-bar {
+  fill: #ffffff;
+  stroke: #222;
+}
+.exam-mono .ex-clip-pin,
+.exam-mono .ex-match-head,
+.exam-mono .ex-est-marker,
+.exam-mono .ex-est-q {
+  fill: #111;
+  stroke: #111;
+}
+.exam-mono .ex-match-stick,
+.exam-mono .ex-jump-arc--alt {
+  stroke: #111 !important;
+}
+
+/* ==================== P2 母题引擎：方格面积 / 垫箱比高矮 / 估算 / 数阵图 / 扫雷 / 排楼层 ==================== */
+
+.ex-grass-fill { fill: #86efac; stroke: #16a34a; stroke-width: 0.8; }
+.ex-grass-fill--half { fill: #4ade80; }
+.ex-grid-line { stroke: #94a3b8; stroke-width: 0.9; }
+
+.ex-ref-dash { stroke: #f97316; stroke-width: 1.4; stroke-dasharray: 4 3; }
+.ex-wood-box { fill: #fde68a; stroke: #b45309; stroke-width: 1.3; }
+.ex-kid-head { fill: #ffedd5; stroke: #1e293b; stroke-width: 1.3; }
+
+.ex-est-box { fill: #ffffff; stroke: #334155; stroke-width: 1.6; }
+.ex-est-box--big { fill: #fffbeb; stroke: #d97706; stroke-dasharray: 4 2; }
+
+.ex-web-line { stroke: #64748b; stroke-width: 2.2; }
+.ex-web-node { fill: #ffffff; stroke: #2563eb; stroke-width: 2; }
+.ex-web-node--ask { fill: #fffbeb; stroke: #f59e0b; stroke-width: 2.2; stroke-dasharray: 4 2; }
+
+.ex-mine-cell { fill: #f8fafc; stroke: #64748b; stroke-width: 1.5; }
+.ex-mine-cell--clue { fill: #e0f2fe; stroke: #0284c7; }
+.ex-mine-cell--mark { fill: #fef3c7; stroke: #d97706; stroke-width: 1.8; }
+.ex-mine-cell--mine { fill: #fee2e2; stroke: #dc2626; }
+.ex-mine-num { font-size: 18px; font-weight: 900; fill: #0369a1; text-anchor: middle; }
+.ex-mine-mark { font-size: 16px; font-weight: 900; fill: #b45309; text-anchor: middle; }
+
+.ex-tower-body { fill: #e2e8f0; stroke: #475569; stroke-width: 1.4; }
+.ex-tower-roof { fill: #fb923c; stroke: #9a3412; stroke-width: 1.4; }
+.ex-clue-txt { font-size: 10.5px; font-weight: 800; fill: #1e293b; }
+
+.comp-speed-row {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+.comp-speed-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.5rem 0.85rem;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 2px solid #bfdbfe;
+  box-shadow: 0 3px 8px rgba(37, 99, 235, 0.08);
+  min-width: 92px;
+}
+.comp-speed-card strong { font-size: 0.96rem; color: #1e293b; }
+.comp-speed-card span { font-size: 1.05rem; font-weight: 900; color: #2563eb; }
+.comp-clue-card { max-width: 122px; padding: 0.45rem 0.55rem; }
+.comp-clue-card span { font-size: 0.82rem; font-weight: 800; color: #334155; text-align: center; }
+
+.cs-mine-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 0.25rem 0.5rem;
+}
+.cs-mine-note {
+  max-width: 195px;
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: #1e293b;
+  line-height: 1.4;
+}
+
+/* P2 省墨黑白打印适配 */
+.exam-mono .ex-grass-fill { fill: #d1d5db; stroke: #222; }
+.exam-mono .ex-grass-fill--half { fill: #9ca3af; }
+.exam-mono .ex-wood-box,
+.exam-mono .ex-kid-head,
+.exam-mono .ex-est-box--big,
+.exam-mono .ex-web-node,
+.exam-mono .ex-web-node--ask,
+.exam-mono .ex-mine-cell,
+.exam-mono .ex-mine-cell--clue,
+.exam-mono .ex-mine-cell--mark,
+.exam-mono .ex-mine-cell--mine,
+.exam-mono .ex-tower-body,
+.exam-mono .ex-tower-roof {
+  fill: #ffffff;
+  stroke: #222;
+}
+.exam-mono .ex-kid-body { fill: #e5e7eb; stroke: #111; }
+.exam-mono .ex-mine-num,
+.exam-mono .ex-mine-mark { fill: #111; }
+
+/* ==================== 首页底部 4 键彩色卡通徽章图标升级 ==================== */
+
+.s3d-dock-badge {
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: rgb(255 255 255 / 0.12);
+  border: 1px solid rgb(255 255 255 / 0.22);
+  box-shadow: inset 0 1px 2px rgb(255 255 255 / 0.35), 0 4px 10px rgb(5 10 35 / 0.32);
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.16s ease;
+}
+
+.s3d-dock-btn.is-arith .s3d-dock-badge {
+  background: linear-gradient(145deg, rgb(251 191 36 / 0.32), rgb(249 115 22 / 0.22));
+  border-color: rgb(253 224 71 / 0.45);
+}
+.s3d-dock-btn.is-comp .s3d-dock-badge {
+  background: linear-gradient(145deg, rgb(56 189 248 / 0.34), rgb(37 99 235 / 0.24));
+  border-color: rgb(125 211 252 / 0.45);
+}
+.s3d-dock-btn.is-cabin .s3d-dock-badge {
+  background: linear-gradient(145deg, rgb(192 132 252 / 0.34), rgb(99 102 241 / 0.24));
+  border-color: rgb(216 180 254 / 0.45);
+}
+.s3d-dock-btn.is-learn .s3d-dock-badge {
+  background: linear-gradient(145deg, rgb(52 211 153 / 0.34), rgb(13 148 136 / 0.24));
+  border-color: rgb(110 231 183 / 0.45);
+}
+
+.s3d-dock-btn:hover .s3d-dock-badge {
+  transform: translateY(-2px) scale(1.07);
+}
+
+.s3d-dock-badge .s3d-dock-ico {
+  inline-size: 24px;
+  block-size: 24px;
+  filter: drop-shadow(0 2px 3px rgb(15 23 42 / 0.35));
+}
+
+@media (max-height: 560px) {
+  .s3d-dock-badge {
+    inline-size: 26px;
+    block-size: 26px;
+    border-radius: 9px;
+  }
+  .s3d-dock-badge .s3d-dock-ico {
+    inline-size: 20px;
+    block-size: 20px;
+  }
+}
+
+@media (max-height: 460px) and (min-aspect-ratio: 6/5) {
+  .s3d-dock-badge {
+    inline-size: 24px;
+    block-size: 24px;
+    border-radius: 8px;
+  }
+  .s3d-dock-badge .s3d-dock-ico {
+    inline-size: 18px;
+    block-size: 18px;
+  }
+}
+
+/* ==================== 我的太空舱 v2（卡通游戏大厅模块化风格） ==================== */
+
+.cabin-v2 {
+  max-inline-size: 760px;
+  margin-inline: auto;
+  padding-block-end: 1.2rem;
+}
+
+.cabin-page[hidden] {
+  display: none !important;
+}
+
+.cabin-page {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.cabin-topbar,
+.cabin-subbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.cabin-subbar-title {
+  font-size: 1.12rem;
+  font-weight: 900;
+  color: #1e293b;
+}
+
+.cabin-top-pills {
+  display: flex;
+  align-items: center;
+  gap: 0.42rem;
+  flex-wrap: wrap;
+}
+
+.cabin-candy-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.28rem 0.72rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 900;
+  border: 2px solid transparent;
+  box-shadow: 0 3px 0 rgb(15 23 42 / 0.08);
+}
+
+.cabin-candy-pill.is-gold {
+  background: #fef3c7;
+  border-color: #fbbf24;
+  color: #92400e;
+}
+.cabin-candy-pill.is-fire {
+  background: #ffedd5;
+  border-color: #fb923c;
+  color: #9a3412;
+}
+.cabin-candy-pill.is-sky {
+  background: #e0f2fe;
+  border-color: #38bdf8;
+  color: #0369a1;
+}
+.cabin-candy-pill.is-green {
+  background: #dcfce7;
+  border-color: #4ade80;
+  color: #166534;
+}
+.cabin-candy-pill.is-shield-btn {
+  background: linear-gradient(135deg, #fde047, #f59e0b);
+  border-color: #d97706;
+  color: #451a03;
+  cursor: pointer;
+}
+
+/* 卡通太空舱主舞台卡片 */
+.cabin-stage-card {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.15rem 1.25rem;
+  border-radius: 26px;
+  background: linear-gradient(135deg, #1d3573 0%, #312e81 52%, #4c1d95 100%);
+  border: 2.5px solid #818cf8;
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.25), 0 10px 24px rgb(30 27 75 / 0.24);
+  color: #ffffff;
+}
+
+.cabin-stage-stars {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.35;
+  font-size: 0.9rem;
+  color: #fde047;
+}
+.cabin-stage-stars span:nth-child(1) { position: absolute; top: 12px; left: 26%; }
+.cabin-stage-stars span:nth-child(2) { position: absolute; top: 18px; right: 24%; font-size: 1.1rem; }
+.cabin-stage-stars span:nth-child(3) { position: absolute; bottom: 14px; left: 48%; }
+
+.cabin-float-ship {
+  position: relative;
+  z-index: 1;
+  inline-size: 82px;
+  block-size: 82px;
+  border-radius: 24px;
+  border: 2.5px solid rgb(255 255 255 / 0.42);
+  background: radial-gradient(circle at 35% 30%, rgb(255 255 255 / 0.32), rgb(99 102 241 / 0.35));
+  box-shadow: 0 8px 18px rgb(15 23 42 / 0.32);
+  font-size: 2.9rem;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  animation: cabinFloat 2.8s ease-in-out infinite;
+}
+
+.cabin-float-ship.is-boing {
+  animation: cabinBoing 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes cabinFloat {
+  0%, 100% { transform: translateY(0) rotate(-3deg); }
+  50% { transform: translateY(-6px) rotate(3deg); }
+}
+
+@keyframes cabinBoing {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.22) translateY(-10px) rotate(10deg); }
+  70% { transform: scale(0.92) translateY(2px); }
+  100% { transform: scale(1); }
+}
+
+.cabin-stage-info {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.52rem;
+  min-inline-size: 0;
+}
+
+.cabin-ship-title {
+  font-size: 1.24rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  color: #ffffff;
+  text-shadow: 0 2px 6px rgb(15 23 42 / 0.35);
+}
+
+.cabin-mini-gauges {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.cabin-mini-gauge {
+  display: flex;
+  flex-direction: column;
+  gap: 0.24rem;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #e0e7ff;
+}
+
+.cabin-mini-bar {
+  block-size: 9px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.2);
+  overflow: hidden;
+}
+
+.cabin-mini-fill {
+  block-size: 100%;
+  border-radius: 999px;
+  transition: inline-size 0.35s ease;
+}
+.cabin-mini-fill.is-daily { background: linear-gradient(90deg, #38bdf8, #4ade80); }
+.cabin-mini-fill.is-planet { background: linear-gradient(90deg, #fde047, #fb923c); }
+
+.cabin-go-jelly {
+  position: relative;
+  z-index: 1;
+  border: 0;
+  border-radius: 18px;
+  padding: 0.72rem 1.2rem;
+  background: linear-gradient(180deg, #ff9f43 0%, #f97316 55%, #ea580c 100%);
+  color: #ffffff;
+  font-size: 1.02rem;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: inset 0 2px 4px rgb(255 255 255 / 0.55), 0 5px 0 #9a3412, 0 10px 20px rgb(234 88 12 / 0.42);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.cabin-go-jelly:active {
+  transform: translateY(3px);
+  box-shadow: inset 0 2px 4px rgb(255 255 255 / 0.4), 0 2px 0 #9a3412;
+}
+
+/* 4 大卡通模块化入口瓷砖 */
+.cabin-tile-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.cabin-tile {
+  position: relative;
+  border: 2.5px solid transparent;
+  border-radius: 24px;
+  padding: 1.15rem 0.9rem 1.05rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.14s ease;
+}
+
+.cabin-tile:hover {
+  transform: translateY(-3px);
+}
+.cabin-tile:active {
+  transform: translateY(2px) scale(0.98);
+}
+
+.cabin-tile.is-ships {
+  background: linear-gradient(150deg, #fff7ed 0%, #ffedd5 100%);
+  border-color: #fdba74;
+  box-shadow: 0 6px 0 #f97316, 0 10px 20px rgb(249 115 22 / 0.16);
+  color: #9a3412;
+}
+.cabin-tile.is-sky {
+  background: linear-gradient(150deg, #f0f9ff 0%, #dbeafe 100%);
+  border-color: #7dd3fc;
+  box-shadow: 0 6px 0 #0ea5e9, 0 10px 20px rgb(14 165 233 / 0.16);
+  color: #075985;
+}
+.cabin-tile.is-stickers {
+  background: linear-gradient(150deg, #fefce8 0%, #fef3c7 100%);
+  border-color: #fcd34d;
+  box-shadow: 0 6px 0 #eab308, 0 10px 20px rgb(234 179 8 / 0.16);
+  color: #854d0e;
+}
+.cabin-tile.is-route {
+  background: linear-gradient(150deg, #faf5ff 0%, #ede9fe 100%);
+  border-color: #c4b5fd;
+  box-shadow: 0 6px 0 #8b5cf6, 0 10px 20px rgb(139 92 246 / 0.16);
+  color: #5b21b6;
+}
+
+.cabin-tile-ico {
+  font-size: 2.65rem;
+  line-height: 1.05;
+  filter: drop-shadow(0 4px 6px rgb(15 23 42 / 0.12));
+}
+
+.cabin-tile strong {
+  font-size: 1.12rem;
+  font-weight: 900;
+}
+
+.cabin-tile-badge {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  padding: 0.14rem 0.52rem;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.85);
+  font-size: 0.74rem;
+  font-weight: 900;
+  color: inherit;
+  box-shadow: 0 2px 6px rgb(15 23 42 / 0.08);
+}
+
+/* 太空舱子页容器 */
+.cabin-subcard {
+  background: #ffffff;
+  border: 2px solid #e2e8f0;
+  border-radius: 24px;
+  padding: 1rem;
+  box-shadow: 0 8px 22px rgb(15 23 42 / 0.06);
+}
+
+.cabin-sky-big {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.cabin-sky-big .cabin-theme-btn.theme-pill {
+  padding: 1.35rem 0.65rem;
+  border-radius: 20px;
+  gap: 0.45rem;
+}
+
+.cabin-sky-big .ct-icon {
+  font-size: 2.5rem;
+}
+
+.cabin-route-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.7rem;
+}
+
+.cabin-planet-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 0.25rem;
+  padding: 0.85rem 0.5rem;
+  border-radius: 18px;
+}
+
+.cabin-planet-card .ps-icon {
+  font-size: 2.1rem;
+  line-height: 1;
+}
+
+.cabin-planet-card strong {
+  font-size: 0.92rem;
+  font-weight: 900;
+}
+
+.cabin-planet-card .ps-req {
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+@media (max-width: 640px) {
+  .cabin-stage-card {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 0.95rem 1rem;
+    gap: 0.75rem;
+  }
+  .cabin-float-ship {
+    inline-size: 68px;
+    block-size: 68px;
+    font-size: 2.4rem;
+  }
+  .cabin-go-jelly {
+    grid-column: 1 / -1;
+    width: 100%;
+    padding: 0.62rem 1rem;
+  }
+  .cabin-tile {
+    padding: 0.95rem 0.7rem;
+    border-radius: 20px;
+  }
+  .cabin-tile-ico {
+    font-size: 2.25rem;
+  }
+  .cabin-route-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cabin-sky-big {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==================== 藏宝舱大横幅、图鉴网格、首页小伙伴与全自动开箱仪式 ==================== */
+
+.cabin-stage-avatars {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+}
+
+.cabin-pet-mini {
+  margin-inline-start: -14px;
+  inline-size: 46px;
+  block-size: 46px;
+  border-radius: 50%;
+  border: 2.5px solid #fde047;
+  background: #ffffff;
+  box-shadow: 0 4px 12px rgb(15 23 42 / 0.3);
+  padding: 2px;
+  cursor: pointer;
+  overflow: hidden;
+  animation: cabinFloat 2.4s ease-in-out infinite reverse;
+}
+.cabin-pet-mini img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+/* 藏宝舱横幅入口 */
+.cabin-tile--hero.is-vault {
+  width: 100%;
+  flex-direction: row;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 0.9rem;
+  padding: 0.95rem 1.15rem;
+  background: linear-gradient(135deg, #fff1f2 0%, #fef3c7 52%, #ffedd5 100%);
+  border-color: #fb7185;
+  box-shadow: 0 6px 0 #e11d48, 0 10px 22px rgb(225 29 72 / 0.18);
+  color: #9f1239;
+}
+.cabin-tile--hero .cabin-tile-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  flex: 1 1 auto;
+}
+.cabin-tile--hero .cabin-tile-copy small {
+  font-size: 0.8rem;
+  font-weight: 700;
+  opacity: 0.85;
+}
+.cabin-tile--hero .cabin-tile-arrow {
+  font-size: 1.25rem;
+  font-weight: 900;
+  margin-inline-end: 0.15rem;
+}
+
+/* 藏宝舱主题筛选 + 图鉴网格 */
+.vault-theme-bar {
+  display: flex;
+  gap: 0.42rem;
+  overflow-x: auto;
+  padding-block: 0.15rem;
+  scrollbar-width: none;
+}
+.vault-theme-bar::-webkit-scrollbar { display: none; }
+
+.vault-theme-pill {
+  flex: 0 0 auto;
+  border: 2px solid #e2e8f0;
+  background: #ffffff;
+  color: #475569;
+  border-radius: 999px;
+  padding: 0.34rem 0.78rem;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.vault-theme-pill.is-active {
+  background: linear-gradient(135deg, #fb7185, #f97316);
+  border-color: #f43f5e;
+  color: #ffffff;
+  box-shadow: 0 4px 10px rgb(244 63 94 / 0.25);
+}
+
+.vault-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.72rem;
+}
+
+.vault-card {
+  position: relative;
+  border: 2px solid #e2e8f0;
+  border-radius: 20px;
+  background: #ffffff;
+  padding: 0.65rem 0.45rem 0.55rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.28rem;
+  cursor: pointer;
+  transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.14s ease;
+}
+.vault-card.is-owned {
+  border-color: #fed7aa;
+  background: linear-gradient(180deg, #ffffff 0%, #fffbeb 100%);
+  box-shadow: 0 4px 0 #fbbf24, 0 6px 14px rgb(251 191 36 / 0.14);
+}
+.vault-card.is-owned:hover {
+  transform: translateY(-3px);
+}
+.vault-card.is-rare {
+  border-color: #f59e0b;
+  background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+  box-shadow: 0 4px 0 #d97706, 0 8px 18px rgb(245 158 11 / 0.25);
+}
+.vault-card.is-comp {
+  border-color: #38bdf8;
+  box-shadow: 0 4px 0 #0284c7, 0 8px 18px rgb(2 132 199 / 0.22);
+}
+.vault-card.is-locked {
+  background: #f1f5f9;
+  border-style: dashed;
+  border-color: #cbd5e1;
+  cursor: default;
+}
+.vault-card.is-locked .vault-thumb img {
+  filter: brightness(0) opacity(0.18);
+}
+.vault-lock-q {
+  position: absolute;
+  top: 34%;
+  font-size: 1.5rem;
+  font-weight: 900;
+  color: #94a3b8;
+}
+.vault-thumb {
+  inline-size: 86px;
+  block-size: 86px;
+  border-radius: 16px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: #ffffff;
+}
+.vault-thumb img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+  display: block;
+}
+.vault-name {
+  font-size: 0.8rem;
+  font-weight: 900;
+  color: #334155;
+  text-align: center;
+  line-height: 1.2;
+}
+.vault-card.is-locked .vault-name { color: #94a3b8; }
+.vault-crown {
+  position: absolute;
+  top: 5px;
+  left: 7px;
+  z-index: 4;
+  font-size: 0.95rem;
+  pointer-events: none;
+}
+.vault-comp-tag {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  z-index: 4;
+  padding: 0.1rem 0.42rem;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #0ea5e9, #0284c7);
+  color: #ffffff;
+  font-size: 0.64rem;
+  font-weight: 900;
+  box-shadow: 0 2px 6px rgb(2 132 199 / 0.35);
+  pointer-events: none;
+}
+
+/* 萌物待机动效 */
+.anim-bob img { animation: toyBob 2.6s ease-in-out infinite; }
+.anim-float img { animation: toyFloat 3s ease-in-out infinite; }
+.anim-glow img { animation: toyFloat 2.4s ease-in-out infinite; filter: drop-shadow(0 0 8px rgb(250 204 21 / 0.65)); }
+
+@keyframes toyBob {
+  0%, 100% { transform: translateY(0) rotate(-1.5deg); }
+  50% { transform: translateY(-4px) rotate(1.5deg); }
+}
+@keyframes toyFloat {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-6px) scale(1.03); }
+}
+
+/* 首页星际小伙伴常驻陪伴气泡（严格定位在主控制区左上方，绝不产生滚动条） */
+.s3d-companion-pill {
+  pointer-events: auto;
+  position: absolute;
+  inset-inline-start: 0.75rem;
+  inset-block-end: calc(100% + 0.5rem);
+  inline-size: 48px;
+  block-size: 48px;
+  border-radius: 50%;
+  border: 2.5px solid #fde047;
+  background: #ffffff;
+  padding: 2px;
+  box-shadow: 0 6px 16px rgb(4 9 30 / 0.42);
+  cursor: pointer;
+  animation: cabinFloat 2.8s ease-in-out infinite;
+}
+.s3d-companion-pill.is-boing {
+  animation: cabinBoing 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.s3d-comp-img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+  border-radius: 50%;
+  display: block;
+}
+.s3d-comp-bubble {
+  position: absolute;
+  inset-inline-start: 54px;
+  inset-block-end: 6px;
+  min-inline-size: 150px;
+  max-inline-size: 210px;
+  padding: 0.36rem 0.62rem;
+  border-radius: 14px 14px 14px 4px;
+  background: rgb(255 255 255 / 0.96);
+  color: #1e293b;
+  font-size: 0.76rem;
+  font-weight: 800;
+  text-align: left;
+  line-height: 1.3;
+  box-shadow: 0 6px 16px rgb(15 23 42 / 0.32);
+  pointer-events: none;
+}
+
+/* 全自动环节过场遮罩（零点击、自动跳转！） */
+.voyage-warp-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at center, rgb(30 41 107 / 0.92), rgb(15 23 42 / 0.96));
+  backdrop-filter: blur(8px);
+}
+.voyage-warp-overlay[hidden] { display: none !important; }
+.voyage-warp-card {
+  width: min(88vw, 340px);
+  padding: 1.8rem 1.4rem;
+  border-radius: 28px;
+  background: linear-gradient(155deg, #1e3a8a 0%, #4c1d95 100%);
+  border: 2.5px solid #a5b4fc;
+  box-shadow: 0 20px 44px rgb(0 0 0 / 0.45);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+  color: #ffffff;
+  text-align: center;
+}
+.voyage-warp-emoji {
+  font-size: 3.6rem;
+  line-height: 1;
+  animation: cabinBoing 0.7s ease-in-out infinite;
+}
+.voyage-warp-title {
+  font-size: 1.38rem;
+  font-weight: 900;
+}
+.voyage-warp-sub {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #e0e7ff;
+}
+.voyage-warp-bar {
+  margin-block-start: 0.45rem;
+  inline-size: 100%;
+  block-size: 10px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.2);
+  overflow: hidden;
+}
+.voyage-warp-fill {
+  block-size: 100%;
+  inline-size: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #fde047, #fb923c, #f472b6);
+}
+
+/* 游戏化「🎁 打开星际宝箱」弹窗 */
+.chest-dialog {
+  padding: 0;
+  border: 0;
+  border-radius: 30px;
+  width: min(92vw, 388px);
+  background: transparent;
+  overflow: visible;
+  box-shadow: none;
+}
+.chest-dialog::backdrop {
+  background: radial-gradient(circle at center, rgb(30 27 75 / 0.85), rgb(9 13 38 / 0.92));
+  backdrop-filter: blur(6px);
+}
+.chest-stage {
+  position: relative;
+  overflow: hidden;
+  border-radius: 30px;
+  padding: 1.55rem 1.25rem 1.35rem;
+  background: linear-gradient(165deg, #fffbeb 0%, #fff7ed 50%, #fef2f2 100%);
+  border: 3px solid #fbbf24;
+  box-shadow: 0 22px 48px rgb(0 0 0 / 0.42);
+  text-align: center;
+}
+.chest-closed-view,
+.chest-reveal-view {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.65rem;
+}
+.chest-closed-view[hidden],
+.chest-reveal-view[hidden] { display: none !important; }
+
+.chest-pill-tag,
+.chest-rarity-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.26rem 0.85rem;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fde047, #fb923c);
+  color: #451a03;
+  font-size: 0.86rem;
+  font-weight: 900;
+  box-shadow: 0 3px 10px rgb(251 146 60 / 0.35);
+}
+
+.chest-box-btn {
+  position: relative;
+  margin-block: 0.6rem;
+  inline-size: 168px;
+  block-size: 168px;
+  border-radius: 50%;
+  border: 0;
+  background: radial-gradient(circle, rgb(254 240 138 / 0.78) 0%, rgb(251 191 36 / 0.12) 70%);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  animation: chestWobble 1.6s ease-in-out infinite;
+}
+.chest-box-btn.is-shake-1 { animation: chestHit 0.35s ease; }
+.chest-box-btn.is-shake-2 { animation: chestHit 0.35s ease; transform: scale(1.1); }
+.chest-emoji {
+  font-size: 6.2rem;
+  line-height: 1;
+  filter: drop-shadow(0 12px 18px rgb(217 119 6 / 0.38));
+}
+@keyframes chestWobble {
+  0%, 100% { transform: scale(1) rotate(-4deg); }
+  50% { transform: scale(1.07) rotate(4deg); }
+}
+@keyframes chestHit {
+  0% { transform: scale(1); }
+  30% { transform: scale(1.22) rotate(-12deg); }
+  65% { transform: scale(0.92) rotate(10deg); }
+  100% { transform: scale(1.06); }
+}
+
+.chest-tap-dots {
+  display: flex;
+  gap: 0.5rem;
+}
+.ct-dot {
+  inline-size: 14px;
+  block-size: 14px;
+  border-radius: 50%;
+  background: #e2e8f0;
+  border: 2px solid #cbd5e1;
+  transition: all 0.18s ease;
+}
+.ct-dot.is-lit {
+  background: #f97316;
+  border-color: #ea580c;
+  transform: scale(1.2);
+  box-shadow: 0 0 10px rgb(249 115 22 / 0.55);
+}
+
+.chest-cta-hint {
+  font-size: 1.12rem;
+  font-weight: 900;
+  color: #b45309;
+}
+
+.chest-toy-stage {
+  position: relative;
+  inline-size: 196px;
+  block-size: 196px;
+  border-radius: 28px;
+  border: 3px solid #fde68a;
+  background: #ffffff;
+  box-shadow: 0 12px 26px rgb(245 158 11 / 0.24);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  overflow: visible;
+  padding: 8px;
+}
+.chest-toy-stage.is-rare {
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 4px rgb(253 224 71 / 0.45), 0 14px 32px rgb(245 158 11 / 0.36);
+}
+.chest-toy-stage.is-boing {
+  animation: cabinBoing 0.46s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.chest-toy-img {
+  inline-size: 174px;
+  block-size: 174px;
+  object-fit: contain;
+  display: block;
+}
+.chest-toy-name {
+  margin: 0.1rem 0 0;
+  font-size: 1.38rem;
+  font-weight: 900;
+  color: #1e293b;
+}
+.chest-toy-line {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #64748b;
+  min-block-size: 1.4em;
+}
+.chest-actions {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-block-start: 0.25rem;
+}
+.chest-act-btn {
+  border-radius: 14px;
+  font-weight: 900;
+  padding: 0.58rem 0.5rem;
+  font-size: 0.88rem;
+}
+.chest-act-btn.is-wide {
+  grid-column: 1 / -1;
+  padding: 0.72rem 0.8rem;
+  font-size: 0.98rem;
+}
+.chest-act-home {
+  grid-column: 1 / -1;
+  font-size: 0.85rem;
+  font-weight: 800;
+  padding: 0.32rem;
+}
+
+.chest-confetti {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 1;
+}
+.cc-piece {
+  position: absolute;
+  top: -12px;
+  inline-size: 9px;
+  block-size: 13px;
+  border-radius: 3px;
+  animation: confettiDrop 1.4s ease-out forwards;
+}
+@keyframes confettiDrop {
+  0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(340px) rotate(320deg); opacity: 0; }
+}
+.chest-poke-hearts {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.cp-heart {
+  position: absolute;
+  left: 50%;
+  top: 24%;
+  font-size: 1.35rem;
+  animation: heartFloat 0.85s ease-out forwards;
+}
+@keyframes heartFloat {
+  0% { transform: translate(-50%, 0) scale(0.5); opacity: 1; }
+  100% { transform: translate(calc(-50% + var(--dx, 0px)), -72px) scale(1.25); opacity: 0; }
+}
+
+@media (max-width: 640px) {
+  .vault-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.55rem;
+  }
+  .vault-thumb {
+    inline-size: 72px;
+    block-size: 72px;
+  }
+}
+
+
+/* ==========================================================================
+   🗺️ 星际藏宝大地图（5 大主题星云 × 30 宝箱点位 + 伴飞火箭 + 顶栏双锁徽章）
+   ========================================================================== */
+.home-star-map {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+  background:
+    radial-gradient(circle at 22% 18%, rgb(59 130 246 / 0.24), transparent 42%),
+    radial-gradient(circle at 80% 72%, rgb(168 85 247 / 0.22), transparent 44%),
+    linear-gradient(180deg, #0b1338 0%, #141d52 48%, #0e163f 100%);
+}
+.home-star-map.is-dragging { cursor: grabbing; }
+.home-star-map.is-paused *,
+.home-star-map.is-paused *::before,
+.home-star-map.is-paused *::after {
+  animation-play-state: paused !important;
+}
+
+.smap-parallax {
+  position: absolute;
+  inset: -120px;
+  pointer-events: none;
+  will-change: transform;
+}
+.smap-bg-star {
+  position: absolute;
+  border-radius: 50%;
+  background: #ffffff;
+  opacity: 0.72;
+  animation: smapTwinkle 3.2s ease-in-out infinite;
+}
+@keyframes smapTwinkle {
+  0%, 100% { opacity: 0.35; transform: scale(0.85); }
+  50% { opacity: 0.95; transform: scale(1.25); }
+}
+
+.smap-world {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform;
+}
+.smap-routes-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* 5 大主题星云发光岛群 + 6/6 满星彩虹环 */
+.smap-nebula {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--neb-glow) 0%, rgb(15 23 42 / 0) 70%);
+  pointer-events: none;
+}
+.smap-nebula-ring {
+  position: absolute;
+  inset: 14%;
+  border-radius: 50%;
+  border: 2px dashed rgb(255 255 255 / 0.16);
+}
+.smap-nebula.is-complete .smap-nebula-ring {
+  inset: 8%;
+  border: 3.5px solid transparent;
+  background:
+    linear-gradient(#141d52, #141d52) padding-box,
+    conic-gradient(#fde047, #fb7185, #c084fc, #38bdf8, #4ade80, #fde047) border-box;
+  opacity: 0.85;
+  filter: drop-shadow(0 0 16px rgb(253 224 71 / 0.55));
+  animation: smapRainbowSpin 12s linear infinite;
+}
+@keyframes smapRainbowSpin {
+  to { transform: rotate(360deg); }
+}
+
+.smap-zone-badge {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.24rem 0.7rem;
+  border-radius: 999px;
+  background: rgb(15 23 42 / 0.62);
+  border: 1.5px solid rgb(255 255 255 / 0.26);
+  color: #f8fafc;
+  font-size: 0.78rem;
+  font-weight: 900;
+  white-space: nowrap;
+  backdrop-filter: blur(6px);
+}
+.smap-zone-badge strong {
+  color: #fde047;
+  font-size: 0.74rem;
+}
+.smap-nebula.is-complete .smap-zone-badge {
+  border-color: #fde047;
+  box-shadow: 0 0 14px rgb(253 224 71 / 0.4);
+}
+
+/* 3 个绘本星空小彩蛋 */
+.smap-egg {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border: 0;
+  background: transparent;
+  font-size: 1.9rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0.25rem;
+  filter: drop-shadow(0 4px 10px rgb(0 0 0 / 0.4));
+  animation: cabinFloat 3.4s ease-in-out infinite;
+  z-index: 3;
+}
+.smap-egg.is-ufo { animation-duration: 3.1s; }
+.smap-egg.is-meteor { animation-duration: 2.7s; animation-delay: 0.6s; }
+.smap-egg.is-planet { animation-duration: 3.8s; animation-delay: 1.1s; }
+.smap-egg.is-boing {
+  animation: smapEggSpin 0.62s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+}
+@keyframes smapEggSpin {
+  0% { transform: translate(-50%, -50%) scale(1) rotate(0deg); }
+  45% { transform: translate(-50%, -50%) scale(1.45) rotate(220deg); }
+  100% { transform: translate(-50%, -50%) scale(1) rotate(360deg); }
+}
+
+/* 30 个宝箱 / 已安家萌物点位 */
+.smap-nodes {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+}
+.smap-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border: 0;
+  background: transparent;
+  padding: 0;
+  width: 78px;
+  height: 78px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.smap-node:active {
+  transform: translate(-50%, -50%) scale(0.92);
+}
+.smap-island-pad {
+  position: absolute;
+  bottom: 8px;
+  width: 66px;
+  height: 22px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, rgb(147 197 253 / 0.55), rgb(59 130 246 / 0.22));
+  border: 1.5px solid rgb(255 255 255 / 0.3);
+  pointer-events: none;
+}
+.smap-island-pad.is-empty {
+  background: radial-gradient(circle at 50% 35%, rgb(255 255 255 / 0.22), rgb(99 102 241 / 0.18));
+  border-style: dashed;
+}
+
+.smap-chest-svg {
+  position: relative;
+  z-index: 2;
+  width: 56px;
+  height: 56px;
+  filter: drop-shadow(0 6px 10px rgb(4 9 30 / 0.55));
+  animation: smapChestIdle 3.2s ease-in-out infinite;
+}
+@keyframes smapChestIdle {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+.smap-node.is-recommended::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(253 224 71 / 0.52) 0%, transparent 72%);
+  animation: smapRecPulse 1.7s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes smapRecPulse {
+  0%, 100% { transform: scale(0.95); opacity: 0.7; }
+  50% { transform: scale(1.25); opacity: 1; }
+}
+
+.smap-node.is-half-unlocked::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(56 189 248 / 0.55) 0%, transparent 72%);
+  animation: smapRecPulse 1.3s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.smap-rec-tag,
+.smap-half-tag {
+  position: absolute;
+  bottom: -11px;
+  z-index: 5;
+  padding: 0.1rem 0.48rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 900;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 4px 10px rgb(0 0 0 / 0.35);
+}
+.smap-rec-tag {
+  background: linear-gradient(135deg, #fde047, #fb923c);
+  color: #451a03;
+  animation: cabinFloat 1.5s ease-in-out infinite;
+}
+.smap-half-tag {
+  background: linear-gradient(135deg, #38bdf8, #2563eb);
+  color: #ffffff;
+  border: 1.5px solid #bae6fd;
+}
+
+.smap-node.is-shaking .smap-chest-svg {
+  animation: chestHit 0.46s ease !important;
+}
+.smap-node.is-just-homed {
+  animation: smapHomePop 0.75s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes smapHomePop {
+  0% { transform: translate(-50%, -50%) scale(0.3); }
+  65% { transform: translate(-50%, -50%) scale(1.24); }
+  100% { transform: translate(-50%, -50%) scale(1); }
+}
+
+/* 已安家萌物点位 */
+.smap-toy-wrap {
+  position: relative;
+  z-index: 2;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2.5px solid #fde047;
+  box-shadow: 0 6px 14px rgb(4 9 30 / 0.46);
+  padding: 3px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+.smap-node.is-rare .smap-toy-wrap {
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 3px rgb(253 224 71 / 0.4), 0 8px 18px rgb(245 158 11 / 0.45);
+}
+.smap-toy-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.smap-node-name {
+  position: relative;
+  z-index: 3;
+  margin-top: 2px;
+  padding: 0.06rem 0.36rem;
+  border-radius: 999px;
+  background: rgb(15 23 42 / 0.76);
+  color: #f8fafc;
+  font-size: 0.66rem;
+  font-weight: 800;
+  white-space: nowrap;
+  max-width: 90px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.smap-node-crown {
+  position: absolute;
+  top: -6px;
+  left: 4px;
+  z-index: 5;
+  font-size: 0.92rem;
+  pointer-events: none;
+}
+.smap-greet-pop {
+  position: absolute;
+  top: -12px;
+  right: 2px;
+  z-index: 5;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.95);
+  display: grid;
+  place-items: center;
+  font-size: 0.78rem;
+  box-shadow: 0 4px 10px rgb(0 0 0 / 0.25);
+  animation: smapGreetBob 2.8s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes smapGreetBob {
+  0%, 100% { transform: translateY(0) scale(0.95); }
+  50% { transform: translateY(-5px) scale(1.1); }
+}
+
+/* 火箭 & 伴飞小伙伴 & 尾焰粒子 */
+.smap-rocket {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 64px;
+  height: 76px;
+  z-index: 8;
+  pointer-events: none;
+  will-change: transform;
+  filter: drop-shadow(0 8px 14px rgb(4 9 30 / 0.55));
+}
+.smap-rocket-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.smap-rocket:not(.is-flying) .smap-rocket-svg {
+  animation: cabinFloat 2.4s ease-in-out infinite;
+}
+.smap-rocket.is-flying .smap-rocket-flame {
+  transform-origin: 36px 58px;
+  animation: smapFlameJet 0.16s ease-in-out infinite alternate;
+}
+@keyframes smapFlameJet {
+  from { transform: scaleY(0.92); }
+  to { transform: scaleY(1.38); }
+}
+
+.smap-sidekick {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 2.5px solid #fde047;
+  background: #ffffff;
+  padding: 2px;
+  z-index: 7;
+  pointer-events: none;
+  will-change: transform;
+  box-shadow: 0 0 14px rgb(253 224 71 / 0.55), 0 4px 10px rgb(0 0 0 / 0.35);
+}
+.smap-sidekick img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 50%;
+  display: block;
+}
+
+.smap-trail-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+}
+.smap-trail-dot {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fef08a, #fb923c);
+  transform: translate(-50%, -50%);
+  animation: smapTrailFade 0.5s ease-out forwards;
+}
+.smap-trail-dot.is-gold {
+  width: 7px;
+  height: 7px;
+  background: radial-gradient(circle, #ffffff, #38bdf8);
+}
+@keyframes smapTrailFade {
+  0% { opacity: 0.95; transform: translate(-50%, -50%) scale(1.1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(0.15); }
+}
+.smap-burst-sp {
+  position: absolute;
+  font-size: 1.15rem;
+  transform: translate(-50%, -50%);
+  animation: smapBurstOut 0.8s ease-out forwards;
+}
+@keyframes smapBurstOut {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(0.4); }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--bx)), calc(-50% + var(--by))) scale(1.25); }
+}
+
+/* 极简糖果解锁气泡（防误触 + 摇一摇线索 + 🔑 解锁按钮） */
+.smap-bubble {
+  position: absolute;
+  z-index: 15;
+  width: 226px;
+  transform: translate(-50%, -100%);
+  padding: 0.72rem 0.78rem 0.75rem;
+  border-radius: 22px;
+  background: linear-gradient(165deg, #fffdf7 0%, #fff7ed 100%);
+  border: 2.5px solid #fbbf24;
+  box-shadow: 0 14px 32px rgb(4 9 30 / 0.52);
+  color: #1e293b;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  animation: smapBubblePop 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.smap-bubble[hidden] { display: none !important; }
+.smap-bubble.is-below {
+  transform: translate(-50%, 0);
+}
+@keyframes smapBubblePop {
+  from { opacity: 0; transform: translate(-50%, -88%) scale(0.84); }
+  to { opacity: 1; transform: translate(-50%, -100%) scale(1); }
+}
+.smap-b-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+}
+.smap-b-zone {
+  font-size: 0.82rem;
+  font-weight: 900;
+  color: #9a3412;
+}
+.smap-b-shake,
+.smap-b-close {
+  border: 1.5px solid #fed7aa;
+  background: #ffffff;
+  color: #c2410c;
+  border-radius: 999px;
+  padding: 0.16rem 0.48rem;
+  font-size: 0.72rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+.smap-b-clue {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #475569;
+  background: rgb(255 255 255 / 0.88);
+  padding: 0.38rem 0.52rem;
+  border-radius: 12px;
+  border: 1px solid #fde68a;
+}
+.smap-b-locks {
+  display: flex;
+  gap: 0.35rem;
+  justify-content: center;
+}
+.smap-lock-pill {
+  flex: 1 1 0;
+  text-align: center;
+  padding: 0.22rem 0.3rem;
+  border-radius: 10px;
+  background: #f1f5f9;
+  color: #334155;
+  font-size: 0.74rem;
+  font-weight: 900;
+}
+.smap-lock-pill.is-done {
+  background: #dcfce7;
+  color: #166534;
+}
+.smap-lock-pill.is-next {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+.smap-lock-pill.is-bonus {
+  background: #fef3c7;
+  color: #b45309;
+}
+.smap-b-cta {
+  width: 100%;
+  border: 0;
+  border-radius: 14px;
+  padding: 0.58rem 0.7rem;
+  background: linear-gradient(180deg, #ff8a2b 0%, #ea580c 100%);
+  color: #ffffff;
+  font-size: 0.94rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 4px 0 #c2410c, 0 8px 16px rgb(234 88 12 / 0.32);
+}
+.smap-b-cta:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #c2410c;
+}
+.smap-b-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.38rem;
+}
+.smap-b-btn {
+  border-radius: 12px;
+  padding: 0.44rem 0.32rem;
+  font-size: 0.76rem;
+  font-weight: 900;
+  cursor: pointer;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+}
+.smap-b-btn.is-primary {
+  background: linear-gradient(135deg, #0ea5e9, #2563eb);
+  border-color: #0284c7;
+  color: #ffffff;
+}
+
+/* 📍 找火箭悬浮胶囊 */
+.smap-locate-btn {
+  position: absolute;
+  inset-inline-end: 0.85rem;
+  inset-block-end: 8.6rem;
+  z-index: 18;
+  border: 2px solid #fde047;
+  border-radius: 999px;
+  padding: 0.42rem 0.82rem;
+  background: rgb(15 23 42 / 0.86);
+  color: #fef08a;
+  font-size: 0.82rem;
+  font-weight: 900;
+  box-shadow: 0 8px 20px rgb(0 0 0 / 0.4);
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+}
+.smap-locate-btn[hidden] { display: none !important; }
+
+/* 轻巧悬浮版「🚀 一键出发」（不挡大地图） */
+.space3d-bottom-ui.is-compact-map {
+  gap: 0.48rem;
+  padding-block-end: max(0.55rem, env(safe-area-inset-bottom));
+}
+.s3d-launch-wrap.is-map-fab {
+  width: auto;
+  max-width: none;
+}
+.s3d-launch-btn.is-map-fab {
+  min-width: 172px;
+  padding: 0.56rem 1.3rem;
+  font-size: 1rem;
+  border-radius: 999px;
+}
+
+/* 做题界面顶部进度条「实时目标宝箱双锁」迷你徽章（零增高，一屏零滚动） */
+.quest-chest-badge {
+  position: absolute;
+  inset-inline-end: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.16rem;
+  padding: 0.08rem 0.42rem;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fef08a, #fb923c);
+  border: 1.5px solid #ffffff;
+  color: #451a03;
+  font-size: 0.72rem;
+  font-weight: 900;
+  line-height: 1.1;
+  box-shadow: 0 2px 8px rgb(234 88 12 / 0.35);
+  pointer-events: none;
+}
+.quest-chest-badge[hidden] { display: none !important; }
+.quest-chest-badge.is-pulse {
+  animation: questChestPop 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes questChestPop {
+  0% { transform: translateY(-50%) scale(1); }
+  45% { transform: translateY(-50%) scale(1.28) rotate(-6deg); }
+  100% { transform: translateY(-50%) scale(1); }
+}
+
+@media (max-height: 460px) {
+  .smap-locate-btn {
+    inset-block-end: 6.4rem;
+  }
+  .s3d-launch-btn.is-map-fab {
+    padding: 0.42rem 1.05rem;
+    font-size: 0.9rem;
+  }
 }
