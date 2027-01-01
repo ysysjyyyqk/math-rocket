@@ -313,6 +313,7 @@
           secretPractice: localState.secretPractice || {},
         },
         paper_sheets: (localState.paperSheets || []).slice(0, 20),
+        daily_missions: (localState.dailyMissions || []).slice(0, 40),
       }),
     });
   }
@@ -342,6 +343,14 @@
 
   async function fetchPaperSheets(studentId) {
     return request(`/api/students/${studentId}/paper-sheets`, { method: 'GET' });
+  }
+
+  async function saveDailyMission(studentId, missionPayload) {
+    return requestWithQueue(`/api/students/${studentId}/daily-missions`, 'POST', missionPayload);
+  }
+
+  async function fetchDailyMissions(studentId) {
+    return request(`/api/students/${studentId}/daily-missions`, { method: 'GET' });
   }
 
   async function reviewPaperSheet(studentId, seedCode, payload) {
@@ -476,6 +485,8 @@
     logPaperCheckin,
     savePaperSheets,
     fetchPaperSheets,
+    saveDailyMission,
+    fetchDailyMissions,
     reviewPaperSheet,
     resetStats,
     fetchDiagnosis,

@@ -14,7 +14,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
-  <link rel="stylesheet" href="styles.css?v=20261231e">
+  <link rel="stylesheet" href="styles.css?v=20270101a">
 </head>
 <body class="view-home is-home-3d">
   <!-- 极简顶栏（仅在首页菜单/秘籍/太空舱/家长模式显示；进入做题专注模式时自动完全隐藏！） -->
@@ -327,9 +327,65 @@
       <div class="phome-container">
         <h2 id="parent-home-heading" class="visually-hidden">家长工作台</h2>
 
-        <!-- 第 0 级：先选大类（干净 4 大类别卡片，一眼看全，绝不堆砌） -->
+        <!-- 第 0 级：今日任务分析 + 先选大类（干净直观，一眼看全） -->
         <div class="pcat-view" id="pcat-root">
           <div class="phome-status-pill" id="phome-status-summary">今日已练 0 题 · 连续 0 天</div>
+
+          <!-- 今日任务完成分析与历史记录卡片 -->
+          <article class="card phome-mission-card" id="phome-mission-card" aria-labelledby="pmis-heading">
+            <header class="pmis-head">
+              <div class="pmis-title-group">
+                <h3 id="pmis-heading">🚀 今日任务分析</h3>
+                <span class="pmis-status-badge" id="pmis-status-badge">今日未完成</span>
+              </div>
+              <div class="pmis-picker-wrap">
+                <label for="select-mission-history" class="visually-hidden">选择今日任务或历史记录</label>
+                <select id="select-mission-history" name="mission_history" class="pmis-history-select"></select>
+              </div>
+            </header>
+
+            <div class="pmis-empty" id="pmis-empty" hidden>
+              <p class="pmis-empty-text" id="pmis-empty-text">小朋友今天还没有开始今日任务（10 道口算 + 5 道综合思维）。</p>
+              <button type="button" class="btn btn-sm btn-secondary" id="btn-pmis-view-latest" hidden>查看最近一次记录 ›</button>
+            </div>
+
+            <div class="pmis-body" id="pmis-body" hidden>
+              <div class="pmis-kpi-grid" role="list" aria-label="本次今日任务核心数据">
+                <div class="pmis-kpi" role="listitem">
+                  <span class="pmis-kpi-label">完成情况</span>
+                  <strong class="pmis-kpi-val" id="pmis-val-done">0 题</strong>
+                  <small class="pmis-kpi-sub" id="pmis-sub-done">--</small>
+                </div>
+                <div class="pmis-kpi" role="listitem">
+                  <span class="pmis-kpi-label">错误率</span>
+                  <strong class="pmis-kpi-val" id="pmis-val-err">0%</strong>
+                  <small class="pmis-kpi-sub" id="pmis-sub-err">--</small>
+                </div>
+                <div class="pmis-kpi" role="listitem">
+                  <span class="pmis-kpi-label">做题速度</span>
+                  <strong class="pmis-kpi-val" id="pmis-val-speed">--</strong>
+                  <small class="pmis-kpi-sub" id="pmis-sub-speed">--</small>
+                </div>
+                <div class="pmis-kpi" role="listitem">
+                  <span class="pmis-kpi-label">本次用时</span>
+                  <strong class="pmis-kpi-val" id="pmis-val-time">--</strong>
+                  <small class="pmis-kpi-sub" id="pmis-sub-time">--</small>
+                </div>
+              </div>
+
+              <p class="pmis-summary-line" id="pmis-summary-line"></p>
+
+              <details class="pmis-details" id="pmis-details">
+                <summary class="pmis-details-summary">查看本次每题详情</summary>
+                <div class="pmis-detail-content" id="pmis-detail-content"></div>
+              </details>
+            </div>
+
+            <footer class="pmis-footer">
+              <span class="pmis-footer-meta" id="pmis-footer-meta">完成后自动生成分析与历史记录</span>
+              <button type="button" class="pmis-diag-link" id="btn-pmis-open-diag">完整学情 ›</button>
+            </footer>
+          </article>
 
           <p class="pcat-lead">请选择您要做的事</p>
 
@@ -2365,17 +2421,17 @@
     </div>
   </dialog>
 
-  <script defer src="math-engine.js?v=20261231e"></script>
-  <script defer src="treasure-vault.js?v=20261231e"></script>
-  <script defer src="star-map.js?v=20261231e"></script>
-  <script defer src="svg-helpers.js?v=20261231e"></script>
-  <script defer src="exam-svg.js?v=20261231e"></script>
-  <script defer src="exam-engine.js?v=20261231e"></script>
-  <script defer src="coach-stage.js?v=20261231e"></script>
-  <script defer src="comprehensive-hub.js?v=20261231e"></script>
-  <script defer src="reminder.js?v=20261231e"></script>
-  <script defer src="api-client.js?v=20261231e"></script>
-  <script defer src="learn-hub.js?v=20261231e"></script>
-  <script defer src="app.js?v=20261231e"></script>
+  <script defer src="math-engine.js?v=20270101a"></script>
+  <script defer src="treasure-vault.js?v=20270101a"></script>
+  <script defer src="star-map.js?v=20270101a"></script>
+  <script defer src="svg-helpers.js?v=20270101a"></script>
+  <script defer src="exam-svg.js?v=20270101a"></script>
+  <script defer src="exam-engine.js?v=20270101a"></script>
+  <script defer src="coach-stage.js?v=20270101a"></script>
+  <script defer src="comprehensive-hub.js?v=20270101a"></script>
+  <script defer src="reminder.js?v=20270101a"></script>
+  <script defer src="api-client.js?v=20270101a"></script>
+  <script defer src="learn-hub.js?v=20270101a"></script>
+  <script defer src="app.js?v=20270101a"></script>
 </body>
 </html>

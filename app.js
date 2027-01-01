@@ -921,6 +921,7 @@
       } else if (target === 'parent-home') {
         renderParentHome();
         openParentCategory(parentCat);
+        refreshDailyMissionsFromCloud();
       } else if (target === 'parent-ai') {
         ensureParentAiWelcome();
         updateParentTopBar();
@@ -1332,6 +1333,20 @@
     if (saveable.length > 0) {
       MathEngine.savePrintedSheetsToState(state, saveable);
       const activeStudent = ApiClient && ApiClient.getActiveStudent();
+      if (quiz.isVoyageLeg1 && !quiz.isRevenge) {
+        if (!Array.isArray(quiz.missionAttempts)) quiz.missionAttempts = [];
+        const rawNetMs = coachDwellMs > 0 && elapsedMs > coachDwellMs ? (elapsedMs - coachDwellMs) : elapsedMs;
+        quiz.missionAttempts.push({
+          factId: p.id,
+          label: formatProblemShortLabel(p),
+          ok: isFirstTry,
+          netMs: Math.min(30000, Math.max(400, rawNetMs)),
+          totalMs: Math.min(60000, Math.max(400, elapsedMs)),
+          wrongInputs: (quiz.currentWrongInputs || []).slice(0, 4),
+          hintLevel: quiz.hintLevel || 0,
+          revealed: Boolean(revealed),
+        });
+      }
       if (activeStudent) {
         ApiClient.savePaperSheets(
           activeStudent.id,
@@ -1768,6 +1783,398 @@
     oral_chat: '🚗 生成 3 分钟亲子口头思维题（免打印）',
   };
 
+  let selectedParentMissionId = '';
+
+  function formatMissionDuration(sec) {
+    const s = Math.max(0, Math.round(Number(sec) || 0));
+    if (s < 60) return `${s}秒`;
+    const m = Math.floor(s / 60);
+    const rem = s % 60;
+    return rem > 0 ? `${m}分${rem}秒` : `${m}分钟`;
+  }
+
+  function formatMissionClock(tsMs) {
+    if (!tsMs) return '';
+    const d = new Date(Number(tsMs));
+    if (Number.isNaN(d.getTime())) return '';
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    return `${hh}:${mm}`;
+  }
+
+  function formatProblemShortLabel(p) {
+    if (!p) return '';
+    if (p.kind === 'compare' && p.displayLeft) {
+      return String(p.displayLeft).replace(/\s+/g, ' ').trim();
+    }
+    if (p.kind === 'chain' && p.promptText) {
+      return String(p.promptText).replace(/\s*=\s*\??\s*$/, '').trim();
+    }
+    if (p.kind && String(p.kind).startsWith('unknown-') && p.promptText) {
+      return String(p.promptText).trim();
+    }
+    if (p.kind === 'make10-blank') {
+      return `${p.a} + ( ) = 10`;
+    }
+    const opSym = p.op === '-' ? '−' : (p.op || '+');
+    return `${p.a}${opSym}${p.b}`;
+  }
+
+  function buildLeg1MissionSummary(attempts = [], roundSec = 0, stars = 0) {
+    const list = Array.isArray(attempts) ? attempts : [];
+    let netSum = 0;
+    let durSum = 0;
+    let correct = 0;
+    let hints = 0;
+    let reveals = 0;
+    let completedCount = 0;
+    const items = list.map((x) => {
+      const net = Math.min(30000, Math.max(400, Number(x.netMs) || 400));
+      const tot = Math.min(60000, Math.max(400, Number(x.totalMs) || net));
+      if (x.ok) correct += 1;
+      if ((Number(x.hintLevel) || 0) > 0) hints += 1;
+      if (x.revealed) reveals += 1;
+      else completedCount += 1;
+      netSum += net;
+      durSum += tot;
+      return {
+        label: String(x.label || x.factId || ''),
+        ok: Boolean(x.ok),
+        sec: Number((net / 1000).toFixed(1)),
+        hint: Number(x.hintLevel) || 0,
+        revealed: Boolean(x.revealed),
+        wrongInputs: Array.isArray(x.wrongInputs) ? x.wrongInputs.slice(0, 4) : [],
+      };
+    });
+    const cnt = items.length;
+    const wrong = Math.max(0, cnt - correct);
+    const calcDur = Math.max(1, Math.round(durSum / 1000));
+    const safeDur = roundSec > 0 ? Math.min(roundSec, Math.max(calcDur, roundSec > 1800 ? calcDur : roundSec)) : calcDur;
+    return {
+      done: true,
+      completedCount,
+      count: cnt,
+      correct,
+      wrong,
+      errorRatePct: cnt > 0 ? Math.round((wrong / cnt) * 100) : 0,
+      hintCount: hints,
+      revealCount: reveals,
+      avgSec: cnt > 0 ? Number((netSum / cnt / 1000).toFixed(1)) : 0,
+      durationSec: safeDur,
+      stars: Number(stars) || 0,
+      items: items.slice(0, 24),
+    };
+  }
+
+  function buildLeg2MissionSummary(attempts = [], durationSec = 0, stars = 0) {
+    const list = Array.isArray(attempts) ? attempts : [];
+    let netSum = 0;
+    let durSum = 0;
+    let correct = 0;
+    let hints = 0;
+    let reveals = 0;
+    let completedCount = 0;
+    const items = list.map((x) => {
+      const net = Math.min(90000, Math.max(500, Number(x.netMs) || 500));
+      const tot = Math.min(120000, Math.max(500, Number(x.totalMs) || net));
+      if (x.ok) correct += 1;
+      if ((Number(x.helpTier) || 0) > 0) hints += 1;
+      if (x.revealed) reveals += 1;
+      else completedCount += 1;
+      netSum += net;
+      durSum += tot;
+      const meta = LOCAL_COMP_KIND_NAMES[x.kindKey];
+      return {
+        label: (meta && meta[1]) || String(x.kindKey || '综合题'),
+        kindKey: String(x.kindKey || ''),
+        module: String(x.module || (meta && meta[0]) || 'space'),
+        ok: Boolean(x.ok),
+        sec: Number((net / 1000).toFixed(1)),
+        hint: Number(x.helpTier) || 0,
+        revealed: Boolean(x.revealed),
+        wrongCount: Number(x.wrongCount) || 0,
+      };
+    });
+    const cnt = items.length;
+    const wrong = Math.max(0, cnt - correct);
+    const calcDur = Math.max(1, Math.round(durSum / 1000));
+    const safeDur = durationSec > 0 ? Math.min(durationSec, Math.max(calcDur, durationSec > 2400 ? calcDur : durationSec)) : calcDur;
+    return {
+      done: true,
+      completedCount,
+      count: cnt,
+      correct,
+      wrong,
+      errorRatePct: cnt > 0 ? Math.round((wrong / cnt) * 100) : 0,
+      hintCount: hints,
+      revealCount: reveals,
+      avgSec: cnt > 0 ? Number((netSum / cnt / 1000).toFixed(1)) : 0,
+      durationSec: safeDur,
+      stars: Number(stars) || 0,
+      items: items.slice(0, 16),
+    };
+  }
+
+  function syncDailyMissionToCloud(record) {
+    const activeStudent = ApiClient && ApiClient.getActiveStudent && ApiClient.getActiveStudent();
+    if (!activeStudent || !record || !record.id || typeof ApiClient.saveDailyMission !== 'function') return;
+    ApiClient.saveDailyMission(activeStudent.id, record).catch(() => {});
+  }
+
+  async function refreshDailyMissionsFromCloud() {
+    const activeStudent = ApiClient && ApiClient.getActiveStudent && ApiClient.getActiveStudent();
+    if (!activeStudent || !ApiClient.isBackendAvailable() || typeof ApiClient.fetchDailyMissions !== 'function') return;
+    try {
+      const res = await ApiClient.fetchDailyMissions(activeStudent.id);
+      if (res && Array.isArray(res.missions)) {
+        MathEngine.mergeDailyMissions(state, res.missions);
+        MathEngine.saveState(state);
+        if (activeParentTab === 'parent-home') {
+          renderParentMissionCard();
+        }
+      }
+    } catch {
+      // keep local history if offline
+    }
+  }
+
+  function buildMissionOptionLabel(rec, todayStr, indexInDay, dayTotal) {
+    const isToday = rec.dateStr === todayStr;
+    const datePart = isToday ? '今天' : String(rec.dateStr || '').slice(5);
+    const clock = rec.isLegacy ? '' : formatMissionClock(rec.completedAt);
+    const seqPart = dayTotal > 1 ? ` 第${dayTotal - indexInDay}次` : '';
+    const statusTxt = rec.status === 'leg1_only' ? '仅第1站' : `错率${rec.errorRatePct}%`;
+    return `${datePart}${clock ? ' ' + clock : ''}${seqPart} · ${statusTxt}`;
+  }
+
+  function renderMissionItemChip(item, slowThresholdSec) {
+    const isSlow = item.ok && Number(item.sec) > slowThresholdSec;
+    const cls = !item.ok ? 'is-err' : (isSlow ? 'is-slow' : 'is-ok');
+    let mark = '✓';
+    if (item.revealed) mark = '👀';
+    else if (!item.ok) mark = '✗';
+    else if (item.hint > 0) mark = '💡';
+    else if (isSlow) mark = '🐢';
+
+    const wrongExtra = !item.ok && Array.isArray(item.wrongInputs) && item.wrongInputs.length > 0
+      ? ` (错填${escHtml(item.wrongInputs.join('/'))})`
+      : (item.revealed ? ' (看答案)' : '');
+    return `<span class="pmis-item-chip ${cls}">${mark} ${escHtml(item.label)}${wrongExtra} <span class="pmis-item-sec">${Number(item.sec || 0).toFixed(1)}s</span></span>`;
+  }
+
+  function renderParentMissionCard() {
+    const card = $('#phome-mission-card');
+    if (!card) return;
+    const todayStr = MathEngine.getTodayStr();
+    const history = MathEngine.getDailyMissionHistory(
+      state,
+      (k) => (LOCAL_COMP_KIND_NAMES[k] && LOCAL_COMP_KIND_NAMES[k][1]) || k
+    );
+    const todayMissions = history.filter((m) => m.dateStr === todayStr);
+    const hasToday = todayMissions.length > 0;
+
+    // 统计每天有多少次记录，方便同日多次做今日任务时标出「第1次 / 第2次」
+    const dayCounts = {};
+    history.forEach((m) => {
+      dayCounts[m.dateStr] = (dayCounts[m.dateStr] || 0) + 1;
+    });
+    const daySeen = {};
+
+    const sel = $('#select-mission-history');
+    if (sel) {
+      const opts = [];
+      if (!hasToday) {
+        opts.push(`<option value="__today_empty__">今天 · 暂未完成</option>`);
+      }
+      history.forEach((rec) => {
+        const idxInDay = daySeen[rec.dateStr] || 0;
+        daySeen[rec.dateStr] = idxInDay + 1;
+        const lbl = buildMissionOptionLabel(rec, todayStr, idxInDay, dayCounts[rec.dateStr] || 1);
+        opts.push(`<option value="${escHtml(rec.id)}">${escHtml(lbl)}</option>`);
+      });
+      sel.innerHTML = opts.join('');
+
+      // 默认选中逻辑：若用户尚未手动选过，或上次选的已不存在，则今天有记录优先看今天最新一次，否则展示「今天·暂未完成」
+      const validIds = new Set(history.map((m) => m.id));
+      if (!hasToday) validIds.add('__today_empty__');
+      if (!selectedParentMissionId || !validIds.has(selectedParentMissionId)) {
+        selectedParentMissionId = hasToday ? todayMissions[0].id : '__today_empty__';
+      }
+      sel.value = selectedParentMissionId;
+      sel.disabled = opts.length <= 1;
+    }
+
+    const badgeEl = $('#pmis-status-badge');
+    const emptyEl = $('#pmis-empty');
+    const bodyEl = $('#pmis-body');
+    const footerMeta = $('#pmis-footer-meta');
+    const viewLatestBtn = $('#btn-pmis-view-latest');
+
+    const activeRec = selectedParentMissionId === '__today_empty__'
+      ? null
+      : (history.find((m) => m.id === selectedParentMissionId) || null);
+
+    if (!activeRec) {
+      if (badgeEl) {
+        badgeEl.className = 'pmis-status-badge';
+        badgeEl.textContent = '今日未完成';
+      }
+      if (emptyEl) emptyEl.hidden = false;
+      if (bodyEl) bodyEl.hidden = true;
+      if (viewLatestBtn) {
+        if (history.length > 0) {
+          viewLatestBtn.hidden = false;
+          const latestDate = String(history[0].dateStr || '').slice(5);
+          viewLatestBtn.textContent = `查看上次记录（${latestDate}）›`;
+        } else {
+          viewLatestBtn.hidden = true;
+        }
+      }
+      if (footerMeta) {
+        footerMeta.textContent = history.length > 0
+          ? `共有 ${history.length} 条历史记录，可在右上角切换查看`
+          : '完成今日任务后将自动生成分析与历史记录';
+      }
+      return;
+    }
+
+    const isToday = activeRec.dateStr === todayStr;
+    const isCompleted = activeRec.status === 'completed';
+    if (badgeEl) {
+      if (isToday && isCompleted) {
+        badgeEl.className = 'pmis-status-badge is-done';
+        badgeEl.textContent = '✅ 今日已完成';
+      } else if (isToday && !isCompleted) {
+        badgeEl.className = 'pmis-status-badge is-partial';
+        badgeEl.textContent = '⏳ 进行中 · 已完第1站';
+      } else if (isCompleted) {
+        badgeEl.className = 'pmis-status-badge is-history';
+        badgeEl.textContent = `📅 ${String(activeRec.dateStr || '').slice(5)} 已完成`;
+      } else {
+        badgeEl.className = 'pmis-status-badge is-partial';
+        badgeEl.textContent = `📅 ${String(activeRec.dateStr || '').slice(5)} 仅第1站`;
+      }
+    }
+
+    if (emptyEl) emptyEl.hidden = true;
+    if (bodyEl) bodyEl.hidden = false;
+
+    const l1 = activeRec.leg1;
+    const l2 = activeRec.leg2;
+    const doneCnt = activeRec.completedCount != null ? activeRec.completedCount : activeRec.totalCount;
+
+    // 1. 完成情况
+    $('#pmis-val-done').textContent = `${doneCnt} 题`;
+    if (l1 && l2) {
+      $('#pmis-sub-done').textContent = `口算 ${l1.completedCount ?? l1.count} + 综合 ${l2.completedCount ?? l2.count}`;
+    } else if (l1) {
+      $('#pmis-sub-done').textContent = `第1站口算 ${l1.completedCount ?? l1.count} 题 · 待第2站`;
+    } else if (l2) {
+      $('#pmis-sub-done').textContent = `第2站综合 ${l2.completedCount ?? l2.count} 题`;
+    } else {
+      $('#pmis-sub-done').textContent = '已完成';
+    }
+
+    // 2. 错误率
+    const errValEl = $('#pmis-val-err');
+    const errPct = Number(activeRec.errorRatePct) || 0;
+    const accPct = activeRec.accuracyPct != null ? Number(activeRec.accuracyPct) : Math.max(0, 100 - errPct);
+    errValEl.textContent = `${errPct}%`;
+    errValEl.className = `pmis-kpi-val ${errPct === 0 ? 'is-good' : (errPct <= 20 ? 'is-mid' : 'is-warn')}`;
+    $('#pmis-sub-err').textContent = `错 ${activeRec.wrongCount || 0}/${activeRec.totalCount || 0} · 正确率 ${accPct}%`;
+
+    // 3. 做题速度
+    const avgSec = Number(activeRec.avgSecPerQ) || 0;
+    $('#pmis-val-speed').textContent = avgSec > 0 ? `${avgSec.toFixed(1)} 秒/题` : '--';
+    if (l1 && l2) {
+      $('#pmis-sub-speed').textContent = `口算 ${Number(l1.avgSec || 0).toFixed(1)}s · 综合 ${Number(l2.avgSec || 0).toFixed(1)}s`;
+    } else if (l1) {
+      $('#pmis-sub-speed').textContent = `口算均速 ${Number(l1.avgSec || 0).toFixed(1)} 秒/题`;
+    } else if (l2) {
+      $('#pmis-sub-speed').textContent = `综合均速 ${Number(l2.avgSec || 0).toFixed(1)} 秒/题`;
+    } else {
+      $('#pmis-sub-speed').textContent = '净作答均速';
+    }
+
+    // 4. 本次用时与独立性
+    $('#pmis-val-time').textContent = formatMissionDuration(activeRec.totalDurationSec || 0);
+    const helpParts = [];
+    if ((activeRec.revealCount || 0) > 0) helpParts.push(`看答案 ${activeRec.revealCount} 次`);
+    if ((activeRec.hintCount || 0) > 0) helpParts.push(`看提示 ${activeRec.hintCount} 次`);
+    $('#pmis-sub-time').textContent = helpParts.length > 0 ? helpParts.join(' · ') : '全程独立完成 ✨';
+
+    // 简明家长一句话总结
+    const wrongLabels = [];
+    const slowLabels = [];
+    if (l1 && Array.isArray(l1.items)) {
+      l1.items.forEach((it) => {
+        if (!it.ok) wrongLabels.push(it.label);
+        else if (Number(it.sec) > 5.0) slowLabels.push(`${it.label}(${Number(it.sec).toFixed(1)}s)`);
+      });
+    }
+    if (l2 && Array.isArray(l2.items)) {
+      l2.items.forEach((it) => {
+        if (!it.ok) wrongLabels.push(it.label);
+        else if (Number(it.sec) > 15.0) slowLabels.push(`${it.label}(${Number(it.sec).toFixed(1)}s)`);
+      });
+    }
+
+    const sumLine = $('#pmis-summary-line');
+    if (sumLine) {
+      if (wrongLabels.length === 0 && (activeRec.revealCount || 0) === 0) {
+        const speedNote = l1 ? `口算均速 ${Number(l1.avgSec || 0).toFixed(1)} 秒/题` : `平均 ${avgSec.toFixed(1)} 秒/题`;
+        sumLine.textContent = slowLabels.length > 0
+          ? `👏 本次全部一次答对（${speedNote}）！仅 ${slowLabels.slice(0, 2).join('、')} 思考稍慢，整体很稳。`
+          : `👏 表现超棒！本次全部一次独立答对（${speedNote}），节奏清晰又准确！`;
+      } else {
+        const wStr = wrongLabels.length > 0 ? `需留意错题：${wrongLabels.slice(0, 4).join('、')}${wrongLabels.length > 4 ? ' 等' : ''}` : '';
+        const sStr = slowLabels.length > 0 ? `偏慢：${slowLabels.slice(0, 2).join('、')}` : '';
+        const joiner = wStr && sStr ? '；' : '';
+        sumLine.textContent = `💡 ${wStr}${joiner}${sStr}。${!isCompleted ? '（第 2 站综合思维尚未完成）' : ''}`;
+      }
+    }
+
+    // 可折叠每题详情
+    const detailEl = $('#pmis-detail-content');
+    const detailsBox = $('#pmis-details');
+    if (detailEl && detailsBox) {
+      const blocks = [];
+      if (l1 && Array.isArray(l1.items) && l1.items.length > 0) {
+        blocks.push(`
+          <div class="pmis-leg-block">
+            <h4>⚡ 第 1 站 · 口算充能（${l1.count} 次作答 · 错率 ${l1.errorRatePct}% · 均速 ${Number(l1.avgSec || 0).toFixed(1)}s）</h4>
+            <div class="pmis-item-chips">${l1.items.map((it) => renderMissionItemChip(it, 5.0)).join('')}</div>
+          </div>
+        `);
+      }
+      if (l2 && Array.isArray(l2.items) && l2.items.length > 0) {
+        blocks.push(`
+          <div class="pmis-leg-block">
+            <h4>🧩 第 2 站 · 思维探宝（${l2.count} 次作答 · 错率 ${l2.errorRatePct}% · 均速 ${Number(l2.avgSec || 0).toFixed(1)}s）</h4>
+            <div class="pmis-item-chips">${l2.items.map((it) => renderMissionItemChip(it, 15.0)).join('')}</div>
+          </div>
+        `);
+      }
+      if (blocks.length > 0) {
+        detailEl.innerHTML = blocks.join('');
+        detailsBox.hidden = false;
+      } else {
+        detailsBox.hidden = true;
+      }
+    }
+
+    // 页脚元信息
+    if (footerMeta) {
+      const metaParts = [];
+      if (activeRec.stageName) metaParts.push(`主攻：${activeRec.stageName}`);
+      const clk = activeRec.isLegacy ? '历史汇总' : formatMissionClock(activeRec.completedAt);
+      if (clk) metaParts.push(activeRec.isLegacy ? clk : `${clk} 记录`);
+      if (activeRec.treasureName) metaParts.push(`🎁 ${activeRec.treasureName}`);
+      metaParts.push(`共 ${history.length} 条记录`);
+      footerMeta.textContent = metaParts.join(' · ');
+    }
+  }
+
   function renderParentHome() {
     const stageMeta = (MathEngine.STAGE_META && MathEngine.STAGE_META[state.lastStage || 'carry20']) || { title: '20以内进位加' };
     const weakList = MathEngine.getWeakAndSlowFacts(state);
@@ -1777,6 +2184,7 @@
       const child = state.childName ? `${state.childName}` : '小朋友';
       sumEl.textContent = `${child}今日 ${todayProg.online} 题 · 连续 ${MathEngine.getStreakDays(state)} 天 · 待加强 ${weakList.length} 题`;
     }
+    renderParentMissionCard();
     const dailyDesc = $('#phome-daily-arith-desc');
     if (dailyDesc) {
       const stgLabel = stageMeta.shortName || stageMeta.name || '20以内进位加';
@@ -2737,6 +3145,7 @@
     nudgeTriggered: false,
     opFlipped: false,
     usedReveal: false,
+    missionAttempts: [],
   };
 
   function flushArithCoachDwell() {
@@ -3057,6 +3466,7 @@
     quiz.active = true;
     quiz.locked = false;
     quiz.sessionId = `arith_${Date.now().toString(36)}`;
+    quiz.missionAttempts = [];
     quiz.idx = 0;
     quiz.input = '';
     quiz.correctCount = 0;
@@ -3540,6 +3950,20 @@
       );
 
       const activeStudent = ApiClient && ApiClient.getActiveStudent();
+      if (quiz.isVoyageLeg1 && !quiz.isRevenge) {
+        if (!Array.isArray(quiz.missionAttempts)) quiz.missionAttempts = [];
+        const rawNetMs = coachDwellMs > 0 && elapsedMs > coachDwellMs ? (elapsedMs - coachDwellMs) : elapsedMs;
+        quiz.missionAttempts.push({
+          factId: p.id,
+          label: formatProblemShortLabel(p),
+          ok: isFirstTry,
+          netMs: Math.min(30000, Math.max(400, rawNetMs)),
+          totalMs: Math.min(60000, Math.max(400, elapsedMs)),
+          wrongInputs: (quiz.currentWrongInputs || []).slice(0, 4),
+          hintLevel: quiz.hintLevel || 0,
+          revealed: Boolean(revealed),
+        });
+      }
       if (activeStudent) {
         ApiClient.logAttempt(activeStudent.id, {
           fact_id: p.id,
@@ -3821,13 +4245,27 @@
     // 若本轮是「🚀 今日星际航程 · 第 1 站（10 题能源充能）」，半路锁存第 1 把锁，并全自动过场跳入第 2 站（5 关综合）！
     if (quiz.isVoyageLeg1 && !quiz.isRevenge) {
       MathEngine.markVoyageLegDone(state, 'leg1', goldCount);
+      const voyageNow = MathEngine.getDailyVoyageState(state);
+      const leg1Summary = buildLeg1MissionSummary(quiz.missionAttempts, roundSec, goldCount);
+      const leg1Rec = MathEngine.recordDailyMissionLeg1(state, {
+        stage: voyageNow.primaryStage,
+        stageName: voyageNow.stageShortName,
+        themeName: voyageNow.theme ? voyageNow.theme.leg1Name : '',
+        startedAt: quiz.roundStartTime || Date.now(),
+        completedAt: Date.now(),
+        leg1: leg1Summary,
+      });
+      if (leg1Rec) {
+        selectedParentMissionId = leg1Rec.id;
+        syncDailyMissionToCloud(leg1Rec);
+      }
       if (window.TreasureVault) {
         window.TreasureVault.markQuestLegDone(state, 'leg1');
         MathEngine.saveState(state);
         syncPrefsToCloud({ treasureBox: state.treasureBox });
       }
       renderHomeView(false);
-      const voyage = MathEngine.getDailyVoyageState(state);
+      const voyage = voyageNow;
       const q = window.TreasureVault ? window.TreasureVault.getActiveQuest(state) : null;
       const slot = q && window.TreasureVault.SLOT_BY_ID.get(q.slotId);
       const chestLabel = slot ? `${slot.zoneIcon} ${slot.zoneShort}宝箱` : '星际宝箱';
@@ -4881,11 +5319,15 @@
       .join('');
   }
 
+  let lastPulledStudentId = null;
+
   async function pullActiveStudentFromCloud() {
     const st = ApiClient && ApiClient.getActiveStudent();
     if (!st || !ApiClient.isBackendAvailable()) return;
     try {
+      const switchedStudent = lastPulledStudentId !== null && lastPulledStudentId !== st.id;
       const cloud = await ApiClient.fetchStudentState(st.id);
+      lastPulledStudentId = st.id;
       state.childName = cloud.student.name;
       state.kidTheme = cloud.student.kid_theme || state.kidTheme || 'sky';
       state.soundEnabled = cloud.student.sound_enabled !== false;
@@ -4932,6 +5374,14 @@
           .slice(0, 20);
       }
 
+      if (switchedStudent) {
+        state.dailyMissions = Array.isArray(cloud.dailyMissions) ? cloud.dailyMissions.slice(0, 60) : [];
+        state.activeDailyMissionId = '';
+        selectedParentMissionId = '';
+      } else if (Array.isArray(cloud.dailyMissions) && cloud.dailyMissions.length > 0) {
+        MathEngine.mergeDailyMissions(state, cloud.dailyMissions);
+      }
+
       MathEngine.saveState(state);
 
       $('#input-child-name').value = state.childName || '';
@@ -4945,6 +5395,9 @@
       renderHeatmap();
       renderCheckinWall();
       renderReminderUI();
+      if (activeParentTab === 'parent-home') {
+        renderParentHome();
+      }
     } catch {
       // keep local state if offline
     }
@@ -5447,6 +5900,26 @@
     });
 
     // 家长端：极简返回键 + 4大类别钻取 + 三步出卷向导 + 单主题分屏切换
+    $('#select-mission-history')?.addEventListener('change', (e) => {
+      selectedParentMissionId = e.target.value || '';
+      renderParentMissionCard();
+    });
+    $('#btn-pmis-view-latest')?.addEventListener('click', () => {
+      const history = MathEngine.getDailyMissionHistory(
+        state,
+        (k) => (LOCAL_COMP_KIND_NAMES[k] && LOCAL_COMP_KIND_NAMES[k][1]) || k
+      );
+      if (history.length > 0) {
+        ReminderKit.playSound('tap', state.soundEnabled);
+        selectedParentMissionId = history[0].id;
+        renderParentMissionCard();
+      }
+    });
+    $('#btn-pmis-open-diag')?.addEventListener('click', () => {
+      ReminderKit.playSound('tap', state.soundEnabled);
+      switchTab('diagnosis');
+      setDiagPane('overview');
+    });
     $('#btn-parent-back')?.addEventListener('click', () => {
       ReminderKit.playSound('tap', state.soundEnabled);
       handleParentBack();
@@ -6193,9 +6666,15 @@
         }
         state.stats = {};
         state.localErrorLogs = [];
+        state.localAttemptLogs = [];
+        state.localCompLogs = [];
+        state.dailyMissions = [];
+        state.activeDailyMissionId = '';
+        selectedParentMissionId = '';
         MathEngine.saveState(state);
         updateHeaderStats();
         renderHeatmap();
+        renderParentMissionCard();
         refreshDiagnosisView();
       }
     });
@@ -6346,10 +6825,12 @@
           renderCheckinWall();
           renderCompDiagnosisRadar();
         },
-        onRoundFinish: async ({ total, gold, silver, modName, moduleKey, weakestModule, isVoyageLeg2 }) => {
+        onRoundFinish: async ({ total, gold, silver, modName, moduleKey, weakestModule, isVoyageLeg2, missionAttempts, durationSec }) => {
           // 🚀 选定星际宝箱 · 第 2 站圆满解开！全自动打开目标宝箱并在大地图原地安家！
           if (isVoyageLeg2) {
             MathEngine.markVoyageLegDone(state, 'leg2', gold);
+            const voyageNow = MathEngine.getDailyVoyageState(state);
+            const leg2Summary = buildLeg2MissionSummary(missionAttempts, durationSec, gold);
             const q = window.TreasureVault ? window.TreasureVault.getActiveQuest(state) : null;
             if (window.TreasureVault) window.TreasureVault.markQuestLegDone(state, 'leg2');
             const todayKey = MathEngine.getTodayStr();
@@ -6369,6 +6850,19 @@
               if (drawRes.isTodayRepeat) {
                 state.totalGoldStars = (state.totalGoldStars || 0) + 2;
               }
+              const finishedRec = MathEngine.recordDailyMissionLeg2(state, {
+                missionId: state.activeDailyMissionId,
+                stage: voyageNow.primaryStage,
+                stageName: voyageNow.stageShortName,
+                themeName: voyageNow.theme ? voyageNow.theme.leg2Name : '',
+                treasureName: drawRes && drawRes.item ? drawRes.item.name : '',
+                completedAt: Date.now(),
+                leg2: leg2Summary,
+              });
+              if (finishedRec) {
+                selectedParentMissionId = finishedRec.id;
+                syncDailyMissionToCloud(finishedRec);
+              }
               MathEngine.saveState(state);
               syncPrefsToCloud({ treasureBox: state.treasureBox, totalGoldStars: state.totalGoldStars });
               renderHomeView(false);
@@ -6376,6 +6870,18 @@
               renderCabinVault();
               openTreasureChestModal(drawRes, { startRevealed: false });
               return;
+            }
+            const finishedRec = MathEngine.recordDailyMissionLeg2(state, {
+              missionId: state.activeDailyMissionId,
+              stage: voyageNow.primaryStage,
+              stageName: voyageNow.stageShortName,
+              themeName: voyageNow.theme ? voyageNow.theme.leg2Name : '',
+              completedAt: Date.now(),
+              leg2: leg2Summary,
+            });
+            if (finishedRec) {
+              selectedParentMissionId = finishedRec.id;
+              syncDailyMissionToCloud(finishedRec);
             }
             renderHomeView(false);
             switchTab('home');

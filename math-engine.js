@@ -172,6 +172,8 @@
       learnedSecrets: [], // 已点亮的口算提速秘籍招式 ID
       secretPractice: {}, // 8 大秘籍试招/配对记录
       paperSheets: [], // 最近 20 份打印卷号档案（支持纸质卷错题回录）
+      dailyMissions: [], // 最近 60 次「今日任务」完成分析记录（支持家长查看与历史选择）
+      activeDailyMissionId: '', // 当前进行中（第1站已完成、等待第2站）的今日任务ID
       compStats: {}, // 综合练习四大模块掌握度：{ num/space/logic/apply: { attempts, correct } }
       compKindStats: {}, // 综合练习 28 细分题型汇总
       treasureBox: {
@@ -238,6 +240,8 @@
         localCompLogs: Array.isArray(parsed.localCompLogs) ? parsed.localCompLogs.slice(-150) : [],
         learnedSecrets: Array.isArray(parsed.learnedSecrets) ? parsed.learnedSecrets : [],
         paperSheets: Array.isArray(parsed.paperSheets) ? parsed.paperSheets.slice(0, 20) : [],
+        dailyMissions: Array.isArray(parsed.dailyMissions) ? parsed.dailyMissions.slice(0, 60) : [],
+        activeDailyMissionId: typeof parsed.activeDailyMissionId === 'string' ? parsed.activeDailyMissionId : '',
         totalGoldStars: Math.max(0, Number(parsed.totalGoldStars) || 0),
         lastStage: typeof parsed.lastStage === 'string' && parsed.lastStage ? parsed.lastStage : 'carry20',
         activeShip: typeof parsed.activeShip === 'string' && parsed.activeShip ? parsed.activeShip : '🚀',
@@ -1709,6 +1713,305 @@
     saveState(state);
   }
 
+  function recalcDailyMissionTotals(rec) {
+    if (!rec) return rec;
+    const l1 = rec.leg1 && typeof rec.leg1 === 'object' ? rec.leg1 : null;
+    const l2 = rec.leg2 && typeof rec.leg2 === 'object' ? rec.leg2 : null;
+    const l1Cnt = l1 ? Math.max(0, Number(l1.count) || 0) : 0;
+    const l2Cnt = l2 ? Math.max(0, Number(l2.count) || 0) : 0;
+    const totalCount = l1Cnt + l2Cnt;
+    const completedCount =
+      (l1 ? Math.max(0, Number(l1.completedCount != null ? l1.completedCount : l1Cnt) || 0) : 0) +
+      (l2 ? Math.max(0, Number(l2.completedCount != null ? l2.completedCount : l2Cnt) || 0) : 0);
+    const correctCount =
+      (l1 ? Math.max(0, Number(l1.correct) || 0) : 0) +
+      (l2 ? Math.max(0, Number(l2.correct) || 0) : 0);
+    const wrongCount = Math.max(0, totalCount - correctCount);
+    const errorRatePct = totalCount > 0 ? Math.round((wrongCount / totalCount) * 100) : 0;
+    const accuracyPct = totalCount > 0 ? Math.max(0, 100 - errorRatePct) : 0;
+    const hintCount =
+      (l1 ? Math.max(0, Number(l1.hintCount) || 0) : 0) +
+      (l2 ? Math.max(0, Number(l2.hintCount) || 0) : 0);
+    const revealCount =
+      (l1 ? Math.max(0, Number(l1.revealCount) || 0) : 0) +
+      (l2 ? Math.max(0, Number(l2.revealCount) || 0) : 0);
+    const totalDurationSec =
+      (l1 ? Math.max(0, Number(l1.durationSec) || 0) : 0) +
+      (l2 ? Math.max(0, Number(l2.durationSec) || 0) : 0);
+    const weightedSec =
+      (l1 ? (Number(l1.avgSec) || 0) * l1Cnt : 0) +
+      (l2 ? (Number(l2.avgSec) || 0) * l2Cnt : 0);
+    const avgSecPerQ = totalCount > 0 ? Number((weightedSec / totalCount).toFixed(1)) : 0;
+
+    rec.completedCount = completedCount;
+    rec.totalCount = totalCount;
+    rec.correctCount = correctCount;
+    rec.wrongCount = wrongCount;
+    rec.errorRatePct = errorRatePct;
+    rec.accuracyPct = accuracyPct;
+    rec.hintCount = hintCount;
+    rec.revealCount = revealCount;
+    rec.totalDurationSec = totalDurationSec;
+    rec.avgSecPerQ = avgSecPerQ;
+    rec.status = l1 && l2 ? 'completed' : (l1 ? 'leg1_only' : 'completed');
+    return rec;
+  }
+
+  function recordDailyMissionLeg1(state, payload = {}) {
+    if (!state) return null;
+    const now = Number(payload.completedAt) || Date.now();
+    const today = payload.dateStr || getTodayStr(new Date(now));
+    const id = `dm_${now.toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
+    const rec = recalcDailyMissionTotals({
+      id,
+      dateStr: today,
+      status: 'leg1_only',
+      stage: String(payload.stage || 'carry20'),
+      stageName: String(payload.stageName || ''),
+      themeName: String(payload.themeName || ''),
+      treasureName: '',
+      startedAt: Number(payload.startedAt) || now,
+      completedAt: now,
+      leg1: payload.leg1 || null,
+      leg2: null,
+    });
+    if (!Array.isArray(state.dailyMissions)) state.dailyMissions = [];
+    state.dailyMissions.unshift(rec);
+    state.dailyMissions = state.dailyMissions.slice(0, 60);
+    state.activeDailyMissionId = id;
+    saveState(state);
+    return rec;
+  }
+
+  function recordDailyMissionLeg2(state, payload = {}) {
+    if (!state) return null;
+    const now = Number(payload.completedAt) || Date.now();
+    const today = payload.dateStr || getTodayStr(new Date(now));
+    if (!Array.isArray(state.dailyMissions)) state.dailyMissions = [];
+
+    let target = null;
+    const preferredId = payload.missionId || state.activeDailyMissionId || '';
+    if (preferredId) {
+      target = state.dailyMissions.find((m) => m && m.id === preferredId && m.status === 'leg1_only') || null;
+    }
+    if (!target) {
+      target = state.dailyMissions.find((m) => m && m.dateStr === today && m.status === 'leg1_only') || null;
+    }
+
+    if (target) {
+      target.leg2 = payload.leg2 || null;
+      target.completedAt = now;
+      if (payload.treasureName) target.treasureName = String(payload.treasureName);
+      if (payload.themeName && !target.themeName) target.themeName = String(payload.themeName);
+      recalcDailyMissionTotals(target);
+      state.dailyMissions.sort((a, b) => (Number(b.completedAt) || 0) - (Number(a.completedAt) || 0));
+    } else {
+      const id = `dm_${now.toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
+      target = recalcDailyMissionTotals({
+        id,
+        dateStr: today,
+        status: 'completed',
+        stage: String(payload.stage || 'carry20'),
+        stageName: String(payload.stageName || ''),
+        themeName: String(payload.themeName || ''),
+        treasureName: String(payload.treasureName || ''),
+        startedAt: Number(payload.startedAt) || now,
+        completedAt: now,
+        leg1: null,
+        leg2: payload.leg2 || null,
+      });
+      state.dailyMissions.unshift(target);
+      state.dailyMissions = state.dailyMissions.slice(0, 60);
+    }
+
+    state.activeDailyMissionId = '';
+    saveState(state);
+    return target;
+  }
+
+  function mergeDailyMissions(state, incomingList = []) {
+    if (!state || !Array.isArray(incomingList)) return [];
+    const byId = new Map();
+    const existing = Array.isArray(state.dailyMissions) ? state.dailyMissions : [];
+    for (const m of existing) {
+      if (m && m.id) byId.set(String(m.id), m);
+    }
+    for (const m of incomingList) {
+      if (!m || !m.id) continue;
+      const key = String(m.id);
+      const prev = byId.get(key);
+      if (!prev) {
+        byId.set(key, m);
+      } else {
+        const prevScore = (prev.status === 'completed' ? 2 : 1) * 1e13 + (Number(prev.completedAt) || 0);
+        const nextScore = (m.status === 'completed' ? 2 : 1) * 1e13 + (Number(m.completedAt) || 0);
+        if (nextScore >= prevScore) byId.set(key, m);
+      }
+    }
+    // 如果同一日期已有正式记录，去除该日的 legacy_ 兜底汇总避免重复
+    const realDates = new Set();
+    for (const m of byId.values()) {
+      if (!m.isLegacy && m.dateStr) realDates.add(String(m.dateStr));
+    }
+    const merged = Array.from(byId.values())
+      .filter((m) => !(m.isLegacy && m.dateStr && realDates.has(String(m.dateStr))))
+      .sort((a, b) => (Number(b.completedAt) || 0) - (Number(a.completedAt) || 0))
+      .slice(0, 60);
+    state.dailyMissions = merged;
+    return merged;
+  }
+
+  function getDailyMissionHistory(state, compKindLabelFn = null) {
+    const list = Array.isArray(state && state.dailyMissions) ? state.dailyMissions.slice() : [];
+    const coveredDates = new Set(list.map((m) => String(m && m.dateStr || '')).filter(Boolean));
+
+    // 为离线本地已完成的旧今日任务（localAttemptLogs / localCompLogs）补全历史记录
+    const aLogs = Array.isArray(state && state.localAttemptLogs) ? state.localAttemptLogs : [];
+    const cLogs = Array.isArray(state && state.localCompLogs) ? state.localCompLogs : [];
+    const legacyByDate = {};
+
+    for (const a of aLogs) {
+      if (!a || a.stage !== 'daily') continue;
+      const tsMs = (Number(a.created_at) || 0) * 1000;
+      if (!tsMs) continue;
+      const dStr = getTodayStr(new Date(tsMs));
+      if (coveredDates.has(dStr)) continue;
+      if (!legacyByDate[dStr]) legacyByDate[dStr] = { leg1: [], leg2: [] };
+      legacyByDate[dStr].leg1.push(a);
+    }
+    for (const c of cLogs) {
+      if (!c || c.source !== 'voyage_leg2') continue;
+      const tsMs = (Number(c.created_at) || 0) * 1000;
+      if (!tsMs) continue;
+      const dStr = getTodayStr(new Date(tsMs));
+      if (coveredDates.has(dStr)) continue;
+      if (!legacyByDate[dStr]) legacyByDate[dStr] = { leg1: [], leg2: [] };
+      legacyByDate[dStr].leg2.push(c);
+    }
+
+    for (const [dStr, bucket] of Object.entries(legacyByDate)) {
+      let leg1 = null;
+      let leg2 = null;
+      let latestTs = 0;
+
+      if (bucket.leg1.length > 0) {
+        let netSum = 0;
+        let durSum = 0;
+        let correct = 0;
+        let hints = 0;
+        let reveals = 0;
+        let compCnt = 0;
+        const items = bucket.leg1.map((x) => {
+          const ts = (Number(x.created_at) || 0) * 1000;
+          if (ts > latestTs) latestTs = ts;
+          const tot = Math.min(60000, Math.max(400, Number(x.total_ms) || 0));
+          const dwell = Math.max(0, Number(x.coach_dwell_ms) || 0);
+          const net = Math.min(30000, Math.max(400, tot > dwell ? tot - dwell : tot));
+          const ok = Boolean(x.is_correct) && !Boolean(x.revealed_answer);
+          if (ok) correct += 1;
+          if ((Number(x.hint_level) || 0) > 0) hints += 1;
+          if (x.revealed_answer) reveals += 1;
+          else compCnt += 1;
+          netSum += net;
+          durSum += tot;
+          return {
+            label: String(x.fact_id || ''),
+            ok,
+            sec: Number((net / 1000).toFixed(1)),
+            hint: Number(x.hint_level) || 0,
+            revealed: Boolean(x.revealed_answer),
+            wrongInputs: Array.isArray(x.wrong_inputs) ? x.wrong_inputs.slice(0, 4) : [],
+          };
+        });
+        const cnt = items.length;
+        const wrong = Math.max(0, cnt - correct);
+        leg1 = {
+          done: true,
+          completedCount: compCnt,
+          count: cnt,
+          correct,
+          wrong,
+          errorRatePct: cnt ? Math.round((wrong / cnt) * 100) : 0,
+          hintCount: hints,
+          revealCount: reveals,
+          avgSec: cnt ? Number((netSum / cnt / 1000).toFixed(1)) : 0,
+          durationSec: Math.max(1, Math.round(durSum / 1000)),
+          stars: correct,
+          items: items.slice(-20),
+        };
+      }
+
+      if (bucket.leg2.length > 0) {
+        let netSum = 0;
+        let durSum = 0;
+        let correct = 0;
+        let hints = 0;
+        let reveals = 0;
+        let compCnt = 0;
+        const items = bucket.leg2.map((x) => {
+          const ts = (Number(x.created_at) || 0) * 1000;
+          if (ts > latestTs) latestTs = ts;
+          const tot = Math.min(120000, Math.max(500, Number(x.total_ms) || 0));
+          const dwell = Math.max(0, Number(x.coach_dwell_ms) || 0);
+          const net = Math.min(90000, Math.max(500, tot > dwell ? tot - dwell : tot));
+          const ok = Boolean(x.is_correct) && !Boolean(x.revealed_answer);
+          if (ok) correct += 1;
+          if ((Number(x.help_tier) || 0) > 0) hints += 1;
+          if (x.revealed_answer) reveals += 1;
+          else compCnt += 1;
+          netSum += net;
+          durSum += tot;
+          const kKey = String(x.kind_key || '');
+          const label = typeof compKindLabelFn === 'function' ? compKindLabelFn(kKey) : kKey;
+          return {
+            label: label || kKey,
+            kindKey: kKey,
+            module: String(x.module || 'space'),
+            ok,
+            sec: Number((net / 1000).toFixed(1)),
+            hint: Number(x.help_tier) || 0,
+            revealed: Boolean(x.revealed_answer),
+            wrongCount: Number(x.wrong_count) || 0,
+          };
+        });
+        const cnt = items.length;
+        const wrong = Math.max(0, cnt - correct);
+        leg2 = {
+          done: true,
+          completedCount: compCnt,
+          count: cnt,
+          correct,
+          wrong,
+          errorRatePct: cnt ? Math.round((wrong / cnt) * 100) : 0,
+          hintCount: hints,
+          revealCount: reveals,
+          avgSec: cnt ? Number((netSum / cnt / 1000).toFixed(1)) : 0,
+          durationSec: Math.max(1, Math.round(durSum / 1000)),
+          stars: correct,
+          items: items.slice(-12),
+        };
+      }
+
+      if (leg1 || leg2) {
+        list.push(recalcDailyMissionTotals({
+          id: `legacy_${dStr}`,
+          dateStr: dStr,
+          stage: 'daily',
+          stageName: '今日星际航程',
+          themeName: '',
+          treasureName: '',
+          startedAt: latestTs,
+          completedAt: latestTs,
+          leg1,
+          leg2,
+          isLegacy: true,
+        }));
+      }
+    }
+
+    return list.sort((a, b) => (Number(b.completedAt) || 0) - (Number(a.completedAt) || 0)).slice(0, 60);
+  }
+
   /**
    * 获取今日星际航程进度（每天 10 题算术 + 5 题综合 = 15 题，或两小站均通关，或完成 1 份纸质卷即达标）
    */
@@ -2143,6 +2446,10 @@
     generateDailyMission,
     getDailyVoyageState,
     markVoyageLegDone,
+    recordDailyMissionLeg1,
+    recordDailyMissionLeg2,
+    mergeDailyMissions,
+    getDailyMissionHistory,
     getTodayGoalProgress,
     getStreakShieldStatus,
     applyStreakShield,

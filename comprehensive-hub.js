@@ -1185,6 +1185,8 @@
       proactiveHelp: false,
       usedExplode: false,
       pendingReplaceRevealed: false,
+      missionAttempts: [],
+      roundStartTime: 0,
     };
 
     function flushCompCoachDwell() {
@@ -1784,6 +1786,20 @@
         ? 'voyage_leg2'
         : (q && q.isAiCustom ? 'ai_custom' : (q && q.isFollowup ? 'similar' : 'practice'));
 
+      if (ctx.isVoyageLeg2) {
+        if (!Array.isArray(ctx.missionAttempts)) ctx.missionAttempts = [];
+        ctx.missionAttempts.push({
+          kindKey,
+          module: modKey,
+          ok: effCorrect,
+          netMs: Math.min(90000, Math.max(500, netMs)),
+          totalMs: Math.min(120000, Math.max(500, totalMs)),
+          wrongCount: ctx.wrongCount || 0,
+          helpTier: helpTier || 0,
+          revealed: Boolean(revealed),
+        });
+      }
+
       if (st) {
         if (!st.compStats || typeof st.compStats !== 'object') st.compStats = {};
         if (!st.compStats[modKey]) st.compStats[modKey] = { attempts: 0, correct: 0, hint1: 0, stuck2: 0, revealed3: 0 };
@@ -2306,6 +2322,8 @@
           moduleKey: ctx.moduleKey,
           weakestModule,
           isVoyageLeg2: ctx.isVoyageLeg2,
+          missionAttempts: ctx.isVoyageLeg2 ? (ctx.missionAttempts || []).slice() : [],
+          durationSec: ctx.roundStartTime ? Math.max(1, Math.round((Date.now() - ctx.roundStartTime) / 1000)) : 0,
         });
       } else {
         startSession();
@@ -2528,6 +2546,8 @@
         ctx.difficulty = diff || 'standard';
         ctx.isVoyageLeg2 = true;
         ctx.sessionId = `voy2_${Date.now().toString(36)}`;
+        ctx.missionAttempts = [];
+        ctx.roundStartTime = Date.now();
         ctx.questions = buildDailyVoyageQuestions(ctx.difficulty, bonusMod, 5);
         ctx.idx = 0;
         ctx.results = [];

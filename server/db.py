@@ -204,6 +204,30 @@ def init_db(db_path: Path = DEFAULT_DB_PATH) -> None:
                 PRIMARY KEY (student_id, kind_key),
                 FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
             );
+
+            CREATE TABLE IF NOT EXISTS daily_missions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                student_id INTEGER NOT NULL,
+                mission_id TEXT NOT NULL,
+                date_str TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'completed',
+                stage TEXT NOT NULL DEFAULT 'carry20',
+                stage_name TEXT NOT NULL DEFAULT '',
+                total_count INTEGER NOT NULL DEFAULT 0,
+                correct_count INTEGER NOT NULL DEFAULT 0,
+                wrong_count INTEGER NOT NULL DEFAULT 0,
+                error_rate_pct INTEGER NOT NULL DEFAULT 0,
+                avg_sec REAL NOT NULL DEFAULT 0.0,
+                duration_sec INTEGER NOT NULL DEFAULT 0,
+                payload_json TEXT NOT NULL DEFAULT '{}',
+                completed_at INTEGER NOT NULL DEFAULT 0,
+                created_at INTEGER NOT NULL,
+                UNIQUE(student_id, mission_id),
+                FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_daily_missions_student_time
+                ON daily_missions(student_id, completed_at DESC);
             """
         )
         # 幂等迁移：为已有生产库补充新增列

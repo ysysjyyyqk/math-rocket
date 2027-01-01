@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from server.adaptive import (
+    COMP_KIND_CATALOG,
     build_diagnosis_report,
     classify_mastery_status,
     compute_comp_mastery_update,
@@ -186,6 +187,31 @@ class SyncLocalReq(BaseModel):
     checkins: dict[str, Any] = Field(default_factory=dict)
     prefs: dict[str, Any] = Field(default_factory=dict)
     paper_sheets: list[dict[str, Any]] = Field(default_factory=list)
+    daily_missions: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class DailyMissionReq(BaseModel):
+    id: str = Field(..., min_length=2, max_length=48)
+    dateStr: str = Field(default="", max_length=16)
+    status: str = Field(default="completed", max_length=20)
+    stage: str = Field(default="carry20", max_length=24)
+    stageName: str = Field(default="", max_length=48)
+    themeName: str = Field(default="", max_length=48)
+    treasureName: str = Field(default="", max_length=48)
+    startedAt: int = Field(default=0, ge=0)
+    completedAt: int = Field(default=0, ge=0)
+    completedCount: int = Field(default=0, ge=0, le=200)
+    totalCount: int = Field(default=0, ge=0, le=200)
+    correctCount: int = Field(default=0, ge=0, le=200)
+    wrongCount: int = Field(default=0, ge=0, le=200)
+    errorRatePct: int = Field(default=0, ge=0, le=100)
+    accuracyPct: int = Field(default=0, ge=0, le=100)
+    hintCount: int = Field(default=0, ge=0, le=200)
+    revealCount: int = Field(default=0, ge=0, le=200)
+    avgSecPerQ: float = Field(default=0.0, ge=0.0, le=600.0)
+    totalDurationSec: int = Field(default=0, ge=0, le=7200)
+    leg1: dict[str, Any] | None = None
+    leg2: dict[str, Any] | None = None
 
 
 class AiTtsReq(BaseModel):
@@ -307,6 +333,334 @@ def _today_str() -> str:
     # 使用东八区日期（与本地家庭使用习惯一致）
     tz = datetime.timezone(datetime.timedelta(hours=8))
     return datetime.datetime.now(tz).strftime("%Y-%m-%d")
+
+
+def _ts_to_date_str(ts_sec: int) -> str:
+    tz = datetime.timezone(datetime.timedelta(hours=8))
+    return datetime.datetime.fromtimestamp(int(ts_sec or 0), tz=tz).strftime("%Y-%m-%d")
+
+
+def _upsert_daily_mission(conn, student_id: int, rec: dict[str, Any], now_sec: int) -> None:
+    mission_id = str(rec.get("id") or "").strip()[:48]
+    if not mission_id:
+        return
+    date_str = str(rec.get("dateStr") or "")[:16]
+    if not re.match(r"^\d{4}-\d{2}-\d{2}$", date_str):
+        date_str = _today_str()
+    status = str(rec.get("status") or "completed")[:20]
+    stage = str(rec.get("stage") or "carry20")[:24]
+    stage_name = str(rec.get("stageName") or "")[:48]
+    total_count = int(rec.get("totalCount") or 0)
+    correct_count = int(rec.get("correctCount") or 0)
+    wrong_count = int(rec.get("wrongCount") or 0)
+    error_rate_pct = int(rec.get("errorRatePct") or 0)
+    avg_sec = float(rec.get("avgSecPerQ") or 0.0)
+    duration_sec = int(rec.get("totalDurationSec") or 0)
+    completed_ms = int(rec.get("completedAt") or 0)
+    completed_sec = int(completed_ms / 1000) if completed_ms > 10_000_000_000 else (completed_ms or now_sec)
+
+    clean_payload = {
+        "id": mission_id,
+        "dateStr": date_str,
+        "status": status,
+        "stage": stage,
+        "stageName": stage_name,
+        "themeName": str(rec.get("themeName") or "")[:48],
+        "treasureName": str(rec.get("treasureName") or "")[:48],
+        "startedAt": int(rec.get("startedAt") or completed_sec * 1000),
+        "completedAt": completed_sec * 1000,
+        "completedCount": int(rec.get("completedCount") or total_count),
+        "totalCount": total_count,
+        "correctCount": correct_count,
+        "wrongCount": wrong_count,
+        "errorRatePct": error_rate_pct,
+        "accuracyPct": int(rec.get("accuracyPct") if rec.get("accuracyPct") is not None else max(0, 100 - error_rate_pct)),
+        "hintCount": int(rec.get("hintCount") or 0),
+        "revealCount": int(rec.get("revealCount") or 0),
+        "avgSecPerQ": round(avg_sec, 1),
+        "totalDurationSec": duration_sec,
+        "leg1": rec.get("leg1") if isinstance(rec.get("leg1"), dict) else None,
+        "leg2": rec.get("leg2") if isinstance(rec.get("leg2"), dict) else None,
+    }
+    conn.execute(
+        """
+        INSERT INTO daily_missions (
+            student_id, mission_id, date_str, status, stage, stage_name,
+            total_count, correct_count, wrong_count, error_rate_pct,
+            avg_sec, duration_sec, payload_json, completed_at, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(student_id, mission_id)
+        DO UPDATE SET
+            date_str = excluded.date_str,
+            status = excluded.status,
+            stage = excluded.stage,
+            stage_name = excluded.stage_name,
+            total_count = excluded.total_count,
+            correct_count = excluded.correct_count,
+            wrong_count = excluded.wrong_count,
+            error_rate_pct = excluded.error_rate_pct,
+            avg_sec = excluded.avg_sec,
+            duration_sec = excluded.duration_sec,
+            payload_json = excluded.payload_json,
+            completed_at = MAX(daily_missions.completed_at, excluded.completed_at)
+        """,
+        (
+            student_id,
+            mission_id,
+            date_str,
+            status,
+            stage,
+            stage_name,
+            total_count,
+            correct_count,
+            wrong_count,
+            error_rate_pct,
+            round(avg_sec, 1),
+            duration_sec,
+            json.dumps(clean_payload, ensure_ascii=False),
+            completed_sec,
+            now_sec,
+        ),
+    )
+
+
+def _list_daily_missions(conn, student_id: int, limit: int = 60) -> list[dict[str, Any]]:
+    rows = conn.execute(
+        """
+        SELECT mission_id, date_str, status, stage, stage_name,
+               total_count, correct_count, wrong_count, error_rate_pct,
+               avg_sec, duration_sec, payload_json, completed_at
+        FROM daily_missions
+        WHERE student_id = ?
+        ORDER BY completed_at DESC, id DESC
+        LIMIT ?
+        """,
+        (student_id, limit),
+    ).fetchall()
+
+    missions: list[dict[str, Any]] = []
+    covered_dates: set[str] = set()
+    for r in rows:
+        try:
+            payload = json.loads(r["payload_json"] or "{}")
+            if not isinstance(payload, dict):
+                payload = {}
+        except Exception:
+            payload = {}
+        item = {
+            "id": r["mission_id"],
+            "dateStr": r["date_str"],
+            "status": r["status"],
+            "stage": r["stage"],
+            "stageName": r["stage_name"],
+            "totalCount": int(r["total_count"]),
+            "correctCount": int(r["correct_count"]),
+            "wrongCount": int(r["wrong_count"]),
+            "errorRatePct": int(r["error_rate_pct"]),
+            "accuracyPct": max(0, 100 - int(r["error_rate_pct"])),
+            "avgSecPerQ": float(r["avg_sec"]),
+            "totalDurationSec": int(r["duration_sec"]),
+            "completedAt": int(r["completed_at"] or 0) * 1000,
+            **payload,
+        }
+        missions.append(item)
+        if item.get("dateStr"):
+            covered_dates.add(str(item["dateStr"]))
+
+    # 兼容历史数据：为升级前已做的今日任务（stage='daily' / source='voyage_leg2'）按日汇总补全历史记录
+    a_rows = conn.execute(
+        """
+        SELECT fact_id, a, b, op, is_correct, total_ms, coach_dwell_ms,
+               hint_level, revealed_answer, wrong_inputs_json, created_at
+        FROM attempt_logs
+        WHERE student_id = ? AND stage = 'daily'
+        ORDER BY created_at DESC
+        LIMIT 300
+        """,
+        (student_id,),
+    ).fetchall()
+    c_rows = conn.execute(
+        """
+        SELECT module, kind_key, is_correct, wrong_count, total_ms,
+               coach_dwell_ms, help_tier, revealed_answer, created_at
+        FROM comp_attempt_logs
+        WHERE student_id = ? AND source = 'voyage_leg2'
+        ORDER BY created_at DESC
+        LIMIT 200
+        """,
+        (student_id,),
+    ).fetchall()
+
+    legacy_by_date: dict[str, dict[str, list[Any]]] = {}
+    for ar in a_rows:
+        d = _ts_to_date_str(ar["created_at"])
+        if d in covered_dates:
+            continue
+        legacy_by_date.setdefault(d, {"leg1": [], "leg2": []})["leg1"].append(ar)
+    for cr in c_rows:
+        d = _ts_to_date_str(cr["created_at"])
+        if d in covered_dates:
+            continue
+        legacy_by_date.setdefault(d, {"leg1": [], "leg2": []})["leg2"].append(cr)
+
+    for d_str, buckets in legacy_by_date.items():
+        l1_raw = list(reversed(buckets["leg1"]))
+        l2_raw = list(reversed(buckets["leg2"]))
+        if not l1_raw and not l2_raw:
+            continue
+
+        def _build_leg1(items_rows: list[Any]) -> dict[str, Any] | None:
+            if not items_rows:
+                return None
+            items_out = []
+            net_sum = 0
+            dur_sum = 0
+            correct = 0
+            hints = 0
+            reveals = 0
+            completed_cnt = 0
+            for x in items_rows:
+                tot = max(400, min(int(x["total_ms"] or 0), 60000))
+                dwell = max(0, int(x["coach_dwell_ms"] or 0))
+                net = max(400, min(tot - dwell if tot > dwell else tot, 30000))
+                ok = bool(x["is_correct"]) and not bool(x["revealed_answer"])
+                if ok:
+                    correct += 1
+                if int(x["hint_level"] or 0) > 0:
+                    hints += 1
+                if bool(x["revealed_answer"]):
+                    reveals += 1
+                else:
+                    completed_cnt += 1
+                net_sum += net
+                dur_sum += tot
+                try:
+                    wrongs = json.loads(x["wrong_inputs_json"] or "[]")
+                except Exception:
+                    wrongs = []
+                items_out.append({
+                    "label": str(x["fact_id"]),
+                    "ok": ok,
+                    "sec": round(net / 1000.0, 1),
+                    "hint": int(x["hint_level"] or 0),
+                    "revealed": bool(x["revealed_answer"]),
+                    "wrongInputs": wrongs[:4] if isinstance(wrongs, list) else [],
+                })
+            cnt = len(items_rows)
+            wrong = max(0, cnt - correct)
+            return {
+                "done": True,
+                "completedCount": completed_cnt,
+                "count": cnt,
+                "correct": correct,
+                "wrong": wrong,
+                "errorRatePct": round((wrong / cnt) * 100) if cnt else 0,
+                "hintCount": hints,
+                "revealCount": reveals,
+                "avgSec": round((net_sum / cnt) / 1000.0, 1) if cnt else 0.0,
+                "durationSec": max(1, round(dur_sum / 1000.0)),
+                "stars": correct,
+                "items": items_out[:20],
+            }
+
+        def _build_leg2(items_rows: list[Any]) -> dict[str, Any] | None:
+            if not items_rows:
+                return None
+            items_out = []
+            net_sum = 0
+            dur_sum = 0
+            correct = 0
+            hints = 0
+            reveals = 0
+            completed_cnt = 0
+            for x in items_rows:
+                tot = max(500, min(int(x["total_ms"] or 0), 120000))
+                dwell = max(0, int(x["coach_dwell_ms"] or 0))
+                net = max(500, min(tot - dwell if tot > dwell else tot, 90000))
+                ok = bool(x["is_correct"]) and not bool(x["revealed_answer"])
+                if ok:
+                    correct += 1
+                if int(x["help_tier"] or 0) > 0:
+                    hints += 1
+                if bool(x["revealed_answer"]):
+                    reveals += 1
+                else:
+                    completed_cnt += 1
+                net_sum += net
+                dur_sum += tot
+                meta = COMP_KIND_CATALOG.get(str(x["kind_key"]), {})
+                items_out.append({
+                    "label": meta.get("short") or str(x["kind_key"]),
+                    "kindKey": str(x["kind_key"]),
+                    "module": str(x["module"]),
+                    "ok": ok,
+                    "sec": round(net / 1000.0, 1),
+                    "hint": int(x["help_tier"] or 0),
+                    "revealed": bool(x["revealed_answer"]),
+                    "wrongCount": int(x["wrong_count"] or 0),
+                })
+            cnt = len(items_rows)
+            wrong = max(0, cnt - correct)
+            return {
+                "done": True,
+                "completedCount": completed_cnt,
+                "count": cnt,
+                "correct": correct,
+                "wrong": wrong,
+                "errorRatePct": round((wrong / cnt) * 100) if cnt else 0,
+                "hintCount": hints,
+                "revealCount": reveals,
+                "avgSec": round((net_sum / cnt) / 1000.0, 1) if cnt else 0.0,
+                "durationSec": max(1, round(dur_sum / 1000.0)),
+                "stars": correct,
+                "items": items_out[:12],
+            }
+
+        leg1_obj = _build_leg1(l1_raw)
+        leg2_obj = _build_leg2(l2_raw)
+        tot_cnt = (leg1_obj["count"] if leg1_obj else 0) + (leg2_obj["count"] if leg2_obj else 0)
+        comp_cnt = (leg1_obj["completedCount"] if leg1_obj else 0) + (leg2_obj["completedCount"] if leg2_obj else 0)
+        corr_cnt = (leg1_obj["correct"] if leg1_obj else 0) + (leg2_obj["correct"] if leg2_obj else 0)
+        wrg_cnt = max(0, tot_cnt - corr_cnt)
+        err_pct = round((wrg_cnt / tot_cnt) * 100) if tot_cnt else 0
+        hint_cnt = (leg1_obj["hintCount"] if leg1_obj else 0) + (leg2_obj["hintCount"] if leg2_obj else 0)
+        rev_cnt = (leg1_obj["revealCount"] if leg1_obj else 0) + (leg2_obj["revealCount"] if leg2_obj else 0)
+        dur_sec = (leg1_obj["durationSec"] if leg1_obj else 0) + (leg2_obj["durationSec"] if leg2_obj else 0)
+        weighted_sec = (
+            ((leg1_obj["avgSec"] * leg1_obj["count"]) if leg1_obj else 0.0)
+            + ((leg2_obj["avgSec"] * leg2_obj["count"]) if leg2_obj else 0.0)
+        )
+        avg_sec = round(weighted_sec / tot_cnt, 1) if tot_cnt else 0.0
+        latest_ts = max(
+            [int(x["created_at"]) for x in l1_raw] + [int(x["created_at"]) for x in l2_raw]
+        )
+        missions.append({
+            "id": f"legacy_{d_str}",
+            "dateStr": d_str,
+            "status": "completed" if (leg1_obj and leg2_obj) else ("leg1_only" if leg1_obj and not leg2_obj else "completed"),
+            "stage": "daily",
+            "stageName": "今日星际航程",
+            "themeName": "",
+            "treasureName": "",
+            "startedAt": latest_ts * 1000,
+            "completedAt": latest_ts * 1000,
+            "completedCount": comp_cnt,
+            "totalCount": tot_cnt,
+            "correctCount": corr_cnt,
+            "wrongCount": wrg_cnt,
+            "errorRatePct": err_pct,
+            "accuracyPct": max(0, 100 - err_pct),
+            "hintCount": hint_cnt,
+            "revealCount": rev_cnt,
+            "avgSecPerQ": avg_sec,
+            "totalDurationSec": dur_sec,
+            "leg1": leg1_obj,
+            "leg2": leg2_obj,
+            "isLegacy": True,
+        })
+
+    missions.sort(key=lambda m: (int(m.get("completedAt") or 0), str(m.get("dateStr") or "")), reverse=True)
+    return missions[:limit]
 
 
 def _clean_code(raw: str) -> str:
@@ -800,6 +1154,7 @@ def get_student_state(student_id: int, request: Request) -> dict[str, Any]:
             "compKindStats": comp_kind_map,
             "checkins": checkins_map,
             "paperSheets": paper_sheets,
+            "dailyMissions": _list_daily_missions(conn, student_id),
             "totalPrintedSheets": total_printed,
             "streakDays": _compute_streak(checkins_map),
         }
@@ -1198,6 +1553,7 @@ def reset_student_stats(student_id: int, req: ResetStatsReq, request: Request) -
         conn.execute("DELETE FROM attempt_logs WHERE student_id = ?", (student_id,))
         conn.execute("DELETE FROM comp_attempt_logs WHERE student_id = ?", (student_id,))
         conn.execute("DELETE FROM comp_kind_mastery WHERE student_id = ?", (student_id,))
+        conn.execute("DELETE FROM daily_missions WHERE student_id = ?", (student_id,))
         return {"ok": True}
 
 
@@ -1294,7 +1650,30 @@ def sync_local_to_cloud(student_id: int, req: SyncLocalReq, request: Request) ->
                 ),
             )
 
+        for dm in (req.daily_missions or [])[:40]:
+            if isinstance(dm, dict) and dm.get("id"):
+                _upsert_daily_mission(conn, student_id, dm, now)
+
     return {"ok": True, "merged_facts": merged_facts, "merged_days": merged_days}
+
+
+@app.post("/api/students/{student_id}/daily-missions")
+def save_daily_mission(student_id: int, req: DailyMissionReq, request: Request) -> dict[str, Any]:
+    """保存或更新一次「今日任务」完成分析记录，供家长端跨设备查看与历史选择。"""
+    now = int(time.time())
+    with db_session() as conn:
+        fam = _get_current_family(request, conn)
+        _get_owned_student(conn, fam["id"], student_id)
+        _upsert_daily_mission(conn, student_id, req.model_dump(), now)
+    return {"ok": True, "id": req.id}
+
+
+@app.get("/api/students/{student_id}/daily-missions")
+def list_daily_missions(student_id: int, request: Request) -> dict[str, Any]:
+    with db_session() as conn:
+        fam = _get_current_family(request, conn)
+        _get_owned_student(conn, fam["id"], student_id)
+        return {"missions": _list_daily_missions(conn, student_id)}
 
 
 @app.post("/api/students/{student_id}/paper-sheets")
