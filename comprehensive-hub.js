@@ -2016,6 +2016,8 @@
       if (!q) return;
 
       const modMeta = global.ExamEngine.MODULES_META[q.module];
+      const arenaCard = $('#comp-arena-card');
+      if (arenaCard) arenaCard.dataset.compModule = q.module || 'space';
       $('#comp-q-badge').textContent = q.isHotFollowup
         ? `🔥 趁热巩固 · ${q.badge}`
         : `${modMeta.icon} ${modMeta.name} · ${q.badge}`;

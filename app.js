@@ -3233,6 +3233,9 @@
     const card = $('#quiz-card');
     if (card) card.dataset.theme = valid;
 
+    const compCard = $('#comp-arena-card');
+    if (compCard) compCard.dataset.theme = valid;
+
     $$('.theme-pill').forEach((btn) => {
       const active = btn.dataset.kidTheme === valid;
       btn.classList.toggle('is-active', active);
@@ -3248,10 +3251,24 @@
     $$('.stage-bg-decor .decor-item').forEach((el, i) => {
       el.textContent = icons[i] || '✨';
     });
+
+    const compDecorMap = {
+      sky: ['🧩', '☁️', '🫧', '✨'],
+      meadow: ['🧭', '🌿', '🦋', '🍀'],
+      space: ['🪐', '✨', '🔮', '🌙'],
+    };
+    const compIcons = compDecorMap[valid] || compDecorMap.sky;
+    $$('.comp-stage-decor .decor-item').forEach((el, i) => {
+      el.textContent = compIcons[i] || '✨';
+    });
+
+    const themeIcon = valid === 'sky' ? '☁️' : (valid === 'meadow' ? '🌿' : '✨');
     const cycleIcon = $('#theme-cycle-icon');
-    if (cycleIcon) {
-      cycleIcon.textContent = valid === 'sky' ? '☁️' : (valid === 'meadow' ? '🌿' : '✨');
-    }
+    if (cycleIcon) cycleIcon.textContent = themeIcon;
+    const compCycleIcon = $('#comp-theme-cycle-icon');
+    if (compCycleIcon) compCycleIcon.textContent = themeIcon;
+    const themeLabel = valid === 'sky' ? '晴空主题' : (valid === 'meadow' ? '草地主题' : '星空主题');
+    $('#btn-comp-theme-cycle')?.setAttribute('title', `切换护眼背景主题（当前：${themeLabel}）`);
   }
 
   function setKidFocusMode(enabled) {
@@ -6495,6 +6512,13 @@
       const order = ['sky', 'meadow', 'space'];
       const curr = state.kidTheme || 'sky';
       const next = order[(order.indexOf(curr) + 1) % order.length];
+      applyKidTheme(next);
+    });
+    $('#btn-comp-theme-cycle')?.addEventListener('click', () => {
+      const order = ['sky', 'meadow', 'space'];
+      const curr = state.kidTheme || 'sky';
+      const next = order[(order.indexOf(curr) + 1) % order.length];
+      ReminderKit.playSound('tap', state.soundEnabled);
       applyKidTheme(next);
     });
     $('#btn-hint-close')?.addEventListener('click', () => {

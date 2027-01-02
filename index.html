@@ -14,7 +14,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
-  <link rel="stylesheet" href="styles.css?v=20270101a">
+  <link rel="stylesheet" href="styles.css?v=20270102a">
 </head>
 <body class="view-home is-home-3d">
   <!-- 极简顶栏（仅在首页菜单/秘籍/太空舱/家长模式显示；进入做题专注模式时自动完全隐藏！） -->
@@ -1349,10 +1349,10 @@
     <!-- ==================== 视图 3C：儿童端「🧩 综合练习」全屏专注闯关 ==================== -->
     <section class="tab-panel" id="panel-comprehensive" hidden aria-labelledby="comp-heading">
       <div class="comp-container">
-        <div class="card comp-arena-card">
+        <div class="card comp-arena-card" id="comp-arena-card" data-theme="sky" data-comp-module="space">
           <h2 id="comp-heading" class="visually-hidden">一年级数学综合思维在线闯关</h2>
 
-          <!-- 极简单行专注顶条：左返回菜单 + 中题目进度与星星 + 右换一组/自动读 -->
+          <!-- 极简单行专注顶条：左返回菜单 + 中题目进度与星星 + 右题型徽章/换主题/换一组 -->
           <div class="comp-focus-bar">
             <div class="comp-focus-left">
               <button type="button" class="btn btn-sm btn-secondary focus-back-btn" id="btn-comp-home" data-tab="home" aria-label="返回首页菜单">← 菜单</button>
@@ -1361,6 +1361,9 @@
             <span class="star-collector" id="comp-star-row" aria-label="本轮已获星星"></span>
             <div class="comp-focus-right">
               <span class="tag tag-blue" id="comp-q-badge">🧱 图形与空间</span>
+              <button type="button" class="btn btn-sm btn-secondary comp-mini-btn comp-theme-btn" id="btn-comp-theme-cycle" title="切换护眼背景主题" aria-label="切换护眼背景主题">
+                <span id="comp-theme-cycle-icon" aria-hidden="true">☁️</span>
+              </button>
               <button type="button" class="btn btn-sm btn-secondary comp-mini-btn" id="btn-comp-restart" title="换一组新题" aria-label="换一组新题">🔄</button>
             </div>
           </div>
@@ -1373,7 +1376,13 @@
             <span class="quest-chest-badge" id="comp-quest-chest" hidden aria-label="目标宝箱解锁进度">🎁 🔓🔒</span>
           </div>
 
-          <div class="comp-question-stage">
+          <div class="comp-question-stage" id="comp-question-stage">
+            <div class="comp-stage-decor" aria-hidden="true">
+              <span class="decor-item decor-1">🧩</span>
+              <span class="decor-item decor-2">☁️</span>
+              <span class="decor-item decor-3">🫧</span>
+              <span class="decor-item decor-4">✨</span>
+            </div>
             <div class="comp-prompt-bar">
               <p class="comp-q-prompt" id="comp-q-prompt">正在准备题目…</p>
             </div>
@@ -2421,17 +2430,17 @@
     </div>
   </dialog>
 
-  <script defer src="math-engine.js?v=20270101a"></script>
-  <script defer src="treasure-vault.js?v=20270101a"></script>
-  <script defer src="star-map.js?v=20270101a"></script>
-  <script defer src="svg-helpers.js?v=20270101a"></script>
-  <script defer src="exam-svg.js?v=20270101a"></script>
-  <script defer src="exam-engine.js?v=20270101a"></script>
-  <script defer src="coach-stage.js?v=20270101a"></script>
-  <script defer src="comprehensive-hub.js?v=20270101a"></script>
-  <script defer src="reminder.js?v=20270101a"></script>
-  <script defer src="api-client.js?v=20270101a"></script>
-  <script defer src="learn-hub.js?v=20270101a"></script>
-  <script defer src="app.js?v=20270101a"></script>
+  <script defer src="math-engine.js?v=20270102a"></script>
+  <script defer src="treasure-vault.js?v=20270102a"></script>
+  <script defer src="star-map.js?v=20270102a"></script>
+  <script defer src="svg-helpers.js?v=20270102a"></script>
+  <script defer src="exam-svg.js?v=20270102a"></script>
+  <script defer src="exam-engine.js?v=20270102a"></script>
+  <script defer src="coach-stage.js?v=20270102a"></script>
+  <script defer src="comprehensive-hub.js?v=20270102a"></script>
+  <script defer src="reminder.js?v=20270102a"></script>
+  <script defer src="api-client.js?v=20270102a"></script>
+  <script defer src="learn-hub.js?v=20270102a"></script>
+  <script defer src="app.js?v=20270102a"></script>
 </body>
 </html>

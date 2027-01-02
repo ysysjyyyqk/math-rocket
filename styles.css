@@ -121,7 +121,8 @@ body {
     color: #22262e;
   }
 
-  .quiz-card[data-theme="space"] {
+  .quiz-card[data-theme="space"],
+  .comp-arena-card[data-theme="space"] {
     color-scheme: only dark;
     background-color: #1a2340;
     color: #f2f5ff;
@@ -3212,7 +3213,8 @@ dialog::backdrop {
 @media (orientation: landscape) and (max-height: 450px) {
   .brand-copy,
   .quiz-progress-bar,
-  .stage-bg-decor {
+  .stage-bg-decor,
+  .comp-stage-decor {
     display: none;
   }
 
@@ -7851,8 +7853,9 @@ dialog::backdrop {
 
 .comp-arena-card {
   padding: 1.15rem 1.35rem;
-  background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+  background-color: #ffffff;
   border: 1.5px solid #dbe8f8;
+  transition: background-color 0.28s ease, border-color 0.28s ease, color 0.28s ease;
 }
 
 .progress-goal-static {
@@ -7866,11 +7869,420 @@ dialog::backdrop {
 }
 
 .comp-question-stage {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.95rem;
   margin-block-start: 0.9rem;
+  padding: clamp(0.65rem, 1.8dvh, 1.35rem) clamp(0.75rem, 2vw, 1.5rem);
+  border-radius: 20px;
+  border: 2px solid transparent;
+  overflow: hidden;
+  transition: background 0.35s ease, border-color 0.35s ease;
+}
+
+.comp-stage-decor {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+
+.comp-stage-decor .decor-item {
+  opacity: 0.24;
+}
+
+.comp-question-stage > :not(.comp-stage-decor) {
+  position: relative;
+  z-index: 2;
+}
+
+/* ==================== 综合练习多色调护眼舞台主题（联动整站「换天空」+ 四大模块柔和氛围调） ==================== */
+
+/* 主题 1：☁️ 星雾晴蓝（默认浅色护眼；区别于口算暖阳蓝，融入整站综合蓝 + 太空舱星雾紫 + 四大模块微调） */
+.comp-arena-card[data-theme="sky"] {
+  color-scheme: only light;
+  background-color: #ffffff;
+  color: #22262e;
+  border-color: #d8e4f7;
+}
+
+.comp-arena-card[data-theme="sky"] .comp-question-stage {
+  color-scheme: only light;
+  --comp-mod-glow-a: rgb(147 197 253 / 0.34);
+  --comp-mod-glow-b: rgb(196 181 253 / 0.28);
+  background-color: #edf4ff;
+  background-image:
+    radial-gradient(circle at 12% 14%, var(--comp-mod-glow-a) 0%, transparent 40%),
+    radial-gradient(circle at 88% 84%, var(--comp-mod-glow-b) 0%, transparent 44%),
+    linear-gradient(155deg, #e5f1ff 0%, #f1edff 52%, #fef7ec 100%);
+  border-color: #c9d8f8;
+}
+
+/* 晴空主题下按四大思维模块呈现柔和区分的绘本氛围调 */
+.comp-arena-card[data-theme="sky"][data-comp-module="num"] .comp-question-stage {
+  --comp-mod-glow-a: rgb(253 224 140 / 0.42);
+  --comp-mod-glow-b: rgb(165 216 255 / 0.34);
+  background-image:
+    radial-gradient(circle at 14% 16%, var(--comp-mod-glow-a) 0%, transparent 42%),
+    radial-gradient(circle at 86% 84%, var(--comp-mod-glow-b) 0%, transparent 44%),
+    linear-gradient(155deg, #e8f4ff 0%, #f5f4ff 48%, #fff4de 100%);
+  border-color: #d7dcf2;
+}
+
+.comp-arena-card[data-theme="sky"][data-comp-module="space"] .comp-question-stage {
+  --comp-mod-glow-a: rgb(147 197 253 / 0.4);
+  --comp-mod-glow-b: rgb(196 181 253 / 0.32);
+  background-image:
+    radial-gradient(circle at 12% 16%, var(--comp-mod-glow-a) 0%, transparent 42%),
+    radial-gradient(circle at 88% 84%, var(--comp-mod-glow-b) 0%, transparent 44%),
+    linear-gradient(155deg, #e2f0ff 0%, #eef2ff 52%, #f4efff 100%);
+  border-color: #c4d7f7;
+}
+
+.comp-arena-card[data-theme="sky"][data-comp-module="logic"] .comp-question-stage {
+  --comp-mod-glow-a: rgb(196 181 253 / 0.42);
+  --comp-mod-glow-b: rgb(251 207 232 / 0.34);
+  background-image:
+    radial-gradient(circle at 14% 15%, var(--comp-mod-glow-a) 0%, transparent 42%),
+    radial-gradient(circle at 86% 85%, var(--comp-mod-glow-b) 0%, transparent 44%),
+    linear-gradient(155deg, #eeeaff 0%, #f5f1ff 50%, #fff1f6 100%);
+  border-color: #d4c8fa;
+}
+
+.comp-arena-card[data-theme="sky"][data-comp-module="apply"] .comp-question-stage {
+  --comp-mod-glow-a: rgb(167 243 208 / 0.42);
+  --comp-mod-glow-b: rgb(254 215 170 / 0.34);
+  background-image:
+    radial-gradient(circle at 14% 16%, var(--comp-mod-glow-a) 0%, transparent 42%),
+    radial-gradient(circle at 86% 84%, var(--comp-mod-glow-b) 0%, transparent 44%),
+    linear-gradient(155deg, #e2f6f0 0%, #effaf6 50%, #fff7ea 100%);
+  border-color: #bce4d7;
+}
+
+.comp-arena-card[data-theme="sky"] .comp-prompt-bar {
+  background: rgb(255 255 255 / 0.92);
+  border-color: #d5e1f8;
+  box-shadow: 0 3px 12px rgb(36 86 168 / 0.06);
+}
+
+.comp-arena-card[data-theme="sky"] .comp-opt-btn {
+  background: rgb(255 255 255 / 0.96);
+  border-color: #c9d8f4;
+  box-shadow: 0 3px 0 #b7cae9;
+}
+
+.comp-arena-card[data-theme="sky"] .comp-opt-btn:hover:not(:disabled) {
+  border-color: #4f86f7;
+  background: #f5f9ff;
+}
+
+.comp-arena-card[data-theme="sky"] .comp-theme-btn {
+  background-color: #eaf4ff;
+  border-color: #bdd8fa;
+}
+
+.comp-arena-card[data-theme="sky"][data-comp-module="num"] .comp-prompt-bar {
+  border-color: #eadbb9;
+}
+
+.comp-arena-card[data-theme="sky"][data-comp-module="num"] .comp-opt-btn {
+  border-color: #e6d5b5;
+  box-shadow: 0 3px 0 #d8c29a;
+}
+
+.comp-arena-card[data-theme="sky"][data-comp-module="logic"] .comp-prompt-bar {
+  border-color: #dbd0fa;
+}
+
+.comp-arena-card[data-theme="sky"][data-comp-module="logic"] .comp-opt-btn {
+  border-color: #d6c8f8;
+  box-shadow: 0 3px 0 #c1afea;
+}
+
+.comp-arena-card[data-theme="sky"][data-comp-module="apply"] .comp-prompt-bar {
+  border-color: #c5e6d9;
+}
+
+.comp-arena-card[data-theme="sky"][data-comp-module="apply"] .comp-opt-btn {
+  border-color: #bce2d3;
+  box-shadow: 0 3px 0 #a1d3bf;
+}
+
+/* 模块徽章轻柔配色（浅色主题共用） */
+.comp-arena-card:not([data-theme="space"])[data-comp-module="num"] #comp-q-badge {
+  background: #fff4db;
+  color: #a15407;
+  border: 1px solid #f7d996;
+}
+
+.comp-arena-card:not([data-theme="space"])[data-comp-module="space"] #comp-q-badge {
+  background: #e8f3ff;
+  color: #1d63ab;
+  border: 1px solid #bedaf8;
+}
+
+.comp-arena-card:not([data-theme="space"])[data-comp-module="logic"] #comp-q-badge {
+  background: #f3ecff;
+  color: #6d28d9;
+  border: 1px solid #d8c6fc;
+}
+
+.comp-arena-card:not([data-theme="space"])[data-comp-module="apply"] #comp-q-badge {
+  background: #e6f8f0;
+  color: #15803d;
+  border: 1px solid #b5e7cf;
+}
+
+/* 主题 2：🌿 森林薄荷奇境（护眼翡翠薄荷调，呼应整站秘籍绿） */
+.comp-arena-card[data-theme="meadow"] {
+  color-scheme: only light;
+  background-color: #ffffff;
+  color: #1d3a2a;
+  border-color: #cce6d8;
+}
+
+.comp-arena-card[data-theme="meadow"] .status-chip {
+  background-color: #ebf7f0;
+  color: #1d4430;
+}
+
+.comp-arena-card[data-theme="meadow"] .comp-theme-btn {
+  background-color: #e6f6ed;
+  border-color: #b4dfc8;
+}
+
+.comp-arena-card[data-theme="meadow"] .comp-question-stage {
+  color-scheme: only light;
+  --comp-mod-glow: rgb(255 247 196 / 0.55);
+  background-color: #eaf8f1;
+  background-image:
+    radial-gradient(circle at 86% 14%, var(--comp-mod-glow) 0%, transparent 40%),
+    radial-gradient(circle at 12% 86%, rgb(167 238 205 / 0.45) 0%, transparent 44%),
+    linear-gradient(158deg, #e4f7ef 0%, #effaf3 50%, #fdf8e6 100%);
+  border-color: #b6e0cc;
+}
+
+.comp-arena-card[data-theme="meadow"][data-comp-module="num"] .comp-question-stage {
+  --comp-mod-glow: rgb(254 240 168 / 0.62);
+}
+
+.comp-arena-card[data-theme="meadow"][data-comp-module="space"] .comp-question-stage {
+  --comp-mod-glow: rgb(186 230 253 / 0.52);
+}
+
+.comp-arena-card[data-theme="meadow"][data-comp-module="logic"] .comp-question-stage {
+  --comp-mod-glow: rgb(221 214 254 / 0.52);
+}
+
+.comp-arena-card[data-theme="meadow"][data-comp-module="apply"] .comp-question-stage {
+  --comp-mod-glow: rgb(167 243 208 / 0.58);
+}
+
+.comp-arena-card[data-theme="meadow"] .comp-prompt-bar {
+  background: rgb(255 255 255 / 0.92);
+  border-color: #c3e4d4;
+  box-shadow: 0 3px 12px rgb(22 101 52 / 0.06);
+}
+
+.comp-arena-card[data-theme="meadow"] .comp-q-prompt,
+.comp-arena-card[data-theme="meadow"] .comp-opt-lbl {
+  color: #183626;
+}
+
+.comp-arena-card[data-theme="meadow"] .comp-opt-btn {
+  background: rgb(255 255 255 / 0.96);
+  border-color: #b8decb;
+  box-shadow: 0 3px 0 #9fd0b7;
+}
+
+.comp-arena-card[data-theme="meadow"] .comp-opt-btn:hover:not(:disabled) {
+  border-color: #1d9a66;
+  background: #f1fcf6;
+}
+
+/* 主题 3：✨ 星云秘境（呼应整站 3D 星际藏宝图的深邃靛紫星云调） */
+.comp-arena-card[data-theme="space"] {
+  color-scheme: only dark;
+  background-color: #192042;
+  border-color: #364278;
+  color: #f2f5ff;
+}
+
+.comp-arena-card[data-theme="space"] .status-chip {
+  background-color: #263160;
+  color: #e6ecff;
+}
+
+.comp-arena-card[data-theme="space"] .focus-back-btn,
+.comp-arena-card[data-theme="space"] .comp-mini-btn {
+  background-color: #263160;
+  border-color: #41518d;
+  color: #eef2ff;
+}
+
+.comp-arena-card[data-theme="space"] .focus-back-btn:hover,
+.comp-arena-card[data-theme="space"] .comp-mini-btn:hover {
+  background-color: #32407a;
+  border-color: #6277c4;
+}
+
+.comp-arena-card[data-theme="space"] .comp-theme-btn {
+  background-color: #2f3d78;
+  border-color: #6176c9;
+}
+
+.comp-arena-card[data-theme="space"] .quiz-progress-bar {
+  background-color: #2b376b;
+}
+
+.comp-arena-card[data-theme="space"] .star-slot:not(.is-earned) {
+  color: #4e5e96;
+}
+
+.comp-arena-card[data-theme="space"] #comp-q-badge {
+  background-color: #2a3970;
+  color: #bfdbfe;
+  border: 1px solid #4d63ad;
+}
+
+.comp-arena-card[data-theme="space"][data-comp-module="num"] #comp-q-badge {
+  background-color: #3d3258;
+  color: #fde68a;
+  border-color: #826940;
+}
+
+.comp-arena-card[data-theme="space"][data-comp-module="logic"] #comp-q-badge {
+  background-color: #362a66;
+  color: #ddd6fe;
+  border-color: #6f55b8;
+}
+
+.comp-arena-card[data-theme="space"][data-comp-module="apply"] #comp-q-badge {
+  background-color: #1f3c52;
+  color: #a7f3d0;
+  border-color: #377d70;
+}
+
+.comp-arena-card[data-theme="space"] .comp-question-stage {
+  color-scheme: only dark;
+  --comp-nebula-a: rgb(96 135 255 / 0.28);
+  --comp-nebula-b: rgb(168 85 247 / 0.24);
+  background-color: #1d2450;
+  background-image:
+    radial-gradient(circle at 16% 16%, var(--comp-nebula-a) 0%, transparent 42%),
+    radial-gradient(circle at 86% 84%, var(--comp-nebula-b) 0%, transparent 44%),
+    linear-gradient(155deg, #1b2049 0%, #262e63 52%, #192448 100%);
+  border-color: #445190;
+}
+
+.comp-arena-card[data-theme="space"][data-comp-module="num"] .comp-question-stage {
+  --comp-nebula-a: rgb(251 191 36 / 0.2);
+  --comp-nebula-b: rgb(96 165 250 / 0.24);
+}
+
+.comp-arena-card[data-theme="space"][data-comp-module="logic"] .comp-question-stage {
+  --comp-nebula-a: rgb(192 132 252 / 0.28);
+  --comp-nebula-b: rgb(244 114 182 / 0.2);
+}
+
+.comp-arena-card[data-theme="space"][data-comp-module="apply"] .comp-question-stage {
+  --comp-nebula-a: rgb(52 211 153 / 0.22);
+  --comp-nebula-b: rgb(96 165 250 / 0.24);
+}
+
+.comp-arena-card[data-theme="space"] .comp-prompt-bar {
+  background: rgb(22 30 62 / 0.9);
+  border-color: #4b5ea6;
+  box-shadow: 0 4px 16px rgb(9 13 32 / 0.28);
+}
+
+.comp-arena-card[data-theme="space"] .comp-q-prompt {
+  color: #f4f7ff;
+}
+
+/* 星空主题下为黑线矢量图示提供洁净星光白瓷托板，确保积木/钟表/小棒/天平 100% 锐利可读 */
+.comp-arena-card[data-theme="space"] .comp-q-visual:not([hidden]) {
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  justify-self: center;
+  background: rgb(249 251 255 / 0.96);
+  border: 1.5px solid rgb(165 180 252 / 0.55);
+  border-radius: 16px;
+  padding: clamp(0.28rem, 0.9dvh, 0.62rem) clamp(0.55rem, 1.6vw, 1rem);
+  box-shadow: 0 6px 20px rgb(9 13 32 / 0.34);
+  color: #1e293b;
+}
+
+.comp-arena-card[data-theme="space"] .comp-grid-tip {
+  color: #cbd5f5;
+}
+
+.comp-arena-card[data-theme="space"] .comp-opt-btn {
+  background: #283666;
+  border-color: #485b9c;
+  box-shadow: 0 3px 0 #131b38;
+  color: #f8fafc;
+}
+
+.comp-arena-card[data-theme="space"] .comp-opt-btn:hover:not(:disabled) {
+  background: #32437c;
+  border-color: #7dd3fc;
+}
+
+.comp-arena-card[data-theme="space"] .comp-opt-btn:active:not(:disabled) {
+  box-shadow: 0 1px 0 #131b38;
+}
+
+.comp-arena-card[data-theme="space"] .comp-opt-lbl {
+  color: #f8fafc;
+}
+
+.comp-arena-card[data-theme="space"] .comp-opt-art {
+  background: rgb(248 250 255 / 0.96);
+  border-radius: 10px;
+  padding: 0.2rem 0.42rem;
+}
+
+.comp-arena-card[data-theme="space"] .comp-opt-btn.is-correct {
+  background: #14532d;
+  border-color: #4ade80;
+  box-shadow: 0 3px 0 #15803d;
+}
+
+.comp-arena-card[data-theme="space"] .comp-opt-btn.is-correct .comp-opt-lbl {
+  color: #dcfce7;
+}
+
+.comp-arena-card[data-theme="space"] .comp-opt-btn.is-wrong {
+  background: #4c1d24;
+  border-color: #f87171;
+}
+
+.comp-arena-card[data-theme="space"] .comp-opt-btn.is-wrong .comp-opt-lbl {
+  color: #fecaca;
+}
+
+.comp-arena-card[data-theme="space"] .comp-feedback.is-ok {
+  color: #6ee7b7;
+}
+
+.comp-arena-card[data-theme="space"] .comp-feedback.is-err {
+  color: #fdba74;
+}
+
+.comp-arena-card[data-theme="space"] .comp-action-bar .btn-hint {
+  background: #313f73;
+  border-color: #f0b84f;
+  color: #ffe8a3;
+}
+
+.comp-arena-card[data-theme="space"] .comp-action-bar .btn-secondary {
+  background: #273463;
+  border-color: #4a5d9c;
+  color: #eef2ff;
 }
 
 .comp-prompt-bar {
@@ -10327,6 +10739,17 @@ body.view-comprehensive.is-focus-view .app-main {
   animation: csPulseRing 1.3s ease-in-out infinite;
 }
 
+.comp-arena-card[data-theme="space"] .comp-opt-btn.is-eliminated {
+  background: #1b2447 !important;
+  border-color: #3d4b80 !important;
+}
+
+.comp-arena-card[data-theme="space"] .comp-opt-btn.is-guide-glow {
+  border-color: #34d399 !important;
+  background: #114539 !important;
+  box-shadow: 0 0 0 4px rgb(52 211 153 / 0.3);
+}
+
 /* 算术第 2 级降维托底：「👆 点一点数小星星」互动面板 */
 .arith-tap-wrap {
   display: flex;
@@ -10984,7 +11407,7 @@ body.view-comprehensive.is-focus-view .app-main {
   }
 
   #comp-q-badge {
-    max-inline-size: 138px;
+    max-inline-size: 112px;
     overflow: hidden;
     text-overflow: ellipsis;
   }
@@ -12794,11 +13217,20 @@ body.view-comprehensive .comp-action-bar .btn {
     border-radius: 14px;
   }
 
+  body.view-comprehensive .comp-question-stage {
+    padding: 0.42rem 0.48rem;
+    border-radius: 14px;
+  }
+
   body.view-comprehensive .comp-opt-grid {
     gap: 0.45rem;
   }
 
   @media (max-height: 620px) {
+    body.view-comprehensive .comp-question-stage {
+      padding: 0.32rem 0.4rem;
+    }
+
     body.view-comprehensive .comp-q-visual svg {
       max-block-size: 16dvh;
     }
@@ -12840,6 +13272,8 @@ body.view-comprehensive .comp-action-bar .btn {
     row-gap: 0.35rem;
     align-items: center;
     margin-block-start: 0.3rem;
+    padding: 0.42rem 0.68rem;
+    border-radius: 14px;
   }
 
   body.view-comprehensive .comp-question-stage .comp-prompt-bar {
